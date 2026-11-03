@@ -1,0 +1,18 @@
+# Cơ sở dữ liệu cho máy local. Chạy: docker compose up -d
+# Lần đầu tạo dữ liệu, Postgres tự chạy các file trong backend/db/sql theo thứ tự tên;
+# 002_enable_audit.sql cần chạy lại sau migration (xem README).
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: lovespot
+      POSTGRES_USER: lovespot
+      POSTGRES_PASSWORD: lovespot
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/db/sql/001_audit_logs.sql:/docker-entrypoint-initdb.d/001_audit_logs.sql:ro
+
+volumes:
+  pgdata:

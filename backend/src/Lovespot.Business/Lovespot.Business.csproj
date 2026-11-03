@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Lớp Business Logic (BLL): quy tắc nghiệp vụ (mã BR), use case, DTO, validation, phân quyền.
+    Chỉ tham chiếu lớp Data Access.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Lovespot.DataAccess\Lovespot.DataAccess.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+  </ItemGroup>
+</Project>

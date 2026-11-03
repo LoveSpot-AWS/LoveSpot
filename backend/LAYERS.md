@@ -1,0 +1,60 @@
+# Backend ba lớp
+
+```
+Lovespot.Api          Presentation   Controller, xác thực JWT, SignalR hub, hẹn giờ việc định kỳ, đổi lỗi sang ProblemDetails
+      │ chỉ gọi
+      ▼
+Lovespot.Business     Business Logic Service theo use case, quy tắc BR, DTO, validation, phân quyền, nội dung việc định kỳ
+      │ chỉ gọi
+      ▼
+Lovespot.DataAccess   Data Access    Entity, AppDbContext, repository, IUnitOfWork, khóa advisory, dịch vụ ngoài
+      │
+      ▼
+PostgreSQL, email, SMS, AI, cổng thanh toán
+```
+
+Quy tắc phụ thuộc, được test `LayerDependencyTests` kiểm tra:
+
+- API chỉ dùng kiểu của Business. Không dùng entity, DbContext hay repository.
+- Business chỉ dùng kiểu của Data Access. Không biết gì về HTTP.
+- Data Access không dùng lớp nào khác của Lovespot.
+
+## Mỗi lớp được làm gì
+
+| | API | Business | Data Access |
+| --- | --- | --- | --- |
+| Nhận và trả | Request HTTP, DTO của Business | DTO vào, DTO ra | Entity |
+| Quy tắc nghiệp vụ (BR-…) | Không | **Có**, ghi mã BR trong comment | Không |
+| Kiểm tra quyền | Chặn thô bằng `[Authorize]` | **Kiểm tra đầy đủ** (chủ sở hữu, trạng thái chặn, vai trò) | Không |
+| Validation | Không | FluentValidation | Ràng buộc cơ sở dữ liệu (unique, FK) |
+| Transaction | Không | Gọi `IUnitOfWork.SaveChangesAsync` một lần cuối use case | Cung cấp transaction, trigger nhật ký |
+| Lỗi | Đổi `AppException` sang ProblemDetails | Ném `AppException` có mã `MODULE_LY_DO` | Ném lỗi kỹ thuật |
+
+## Module
+
+Module là thư mục cùng tên ở cả ba lớp. Chỉ `Places` đã có code mẫu đầu-cuối.
+
+| Module | Use case (SRS) | Bảng chính | Trạng thái |
+| --- | --- | --- | --- |
+| Accounts | UC-ACC-01..07 | users, user_identities, consents, genders, user_seeking_genders, user_interests | Có entity User, AgePolicy |
+| Relationships | UC-MAT-01..12 | swipes, matches, couples, connections, follows, blocks | Chưa làm |
+| Messaging | UC-MSG-01..04 | conversations, messages | Chưa làm; ChatHub đã có khung |
+| Places | UC-PLC-01..09 | places, categories, tags, place_tags, place_images, saved_places, shops | **Mẫu**: xem danh sách, chi tiết |
+| Social | UC-SOC-01..11 | posts, post_images, comments, reactions, reaction_types, mentions, saved_posts | Chưa làm |
+| AiPlans | UC-AI-01..03 | ai_requests, date_plans, plan_items | Chưa làm; có IAiClient |
+| Billing | UC-AI-04..07 | packages, subscriptions, payments | Chưa làm; có IPaymentGateway, việc gói hết hạn |
+| Bookings | UC-BKG-01..06 | bookings | Chưa làm; có việc tự đóng đơn |
+| Moderation | UC-MOD-01..08 | reports, user_sanctions, violation_types, appeals | Chưa làm; có việc tự mở khóa |
+| Admin | UC-ADM-01..04 | audit_logs (chỉ đọc), thống kê | Chưa làm |
+| Notifications | Dùng chung | notifications | Chưa làm |
+
+## Thêm một use case, theo mẫu Places
+
+1. **Data Access**: entity trong `Entities/`, cấu hình bảng trong `Persistence/Configurations.cs`,
+   `DbSet` trong `AppDbContext`, repository trong `Repositories/` và đăng ký trong `DataAccessRegistration`.
+   Rồi chạy `dotnet ef migrations add <Tên> -p src/Lovespot.DataAccess -s src/Lovespot.Api`.
+   Repository chỉ đọc ghi; điều kiện nghiệp vụ truyền xuống bằng tham số.
+2. **Business**: DTO, validator, service trong `<Module>/`; đăng ký trong `BusinessRegistration`.
+   Đổi entity sang DTO ở đây; entity không được trả lên API.
+3. **API**: controller mỏng trong `Controllers/`. API cho web quản trị đặt dưới `/api/admin`.
+4. **Test**: quy tắc nghiệp vụ trong `tests/Lovespot.UnitTests`.

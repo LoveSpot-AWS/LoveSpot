@@ -1,0 +1,23 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+
+# Node
+node_modules/
+dist/
+.expo/
+web-build/
+*.tsbuildinfo
+
+# Môi trường, bí mật
+.env
+.env.*
+!.env.example
+
+# Hệ điều hành, IDE
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

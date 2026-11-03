@@ -1,0 +1,188 @@
+# Lovespot – Kiến trúc FE và BE
+
+Oct 27, 2026 · @Dac
+
+Lovespot gồm một backend ASP.NET Core dạng modular monolith, một web người dùng React + Vite cho Guest, Member và Shop, và một web quản trị React + Vite cho Staff và Admin, cùng dùng PostgreSQL trên AWS. Phase 1 chỉ làm web; app mobile chưa làm. Tài liệu bám theo [SRS](https://claude.ai/artifact/VsnSBEcVYct1UXTmGKTZho) và [Business Rules](https://claude.ai/artifact/8GUHqxBay9Bzi8AsKpjYFy).
+
+## 1. Tổng quan
+
+&#91;embedded content: Kiến trúc tổng quan · 2 web, 1 API, 5 dịch vụ ngoài\]
+
+Hai ứng dụng chỉ nói chuyện với API; API là nơi duy nhất đọc ghi cơ sở dữ liệu và gọi dịch vụ ngoài, trừ bản đồ do trình duyệt gọi thẳng và ảnh do trình duyệt tải thẳng lên S3 bằng presigned URL.
+
+## 2. Công nghệ
+
+Năm lựa chọn đã chốt; các thư viện còn lại là đề xuất, duyệt ở mục 7.
+
+| Phần | Công nghệ | Trạng thái |
+| --- | --- | --- |
+| Backend | ASP.NET Core 10 (C#), Web API | Đã chốt |
+| Kiến trúc backend | Ba lớp: Presentation (Api) → Business Logic (Business) → Data Access (DataAccess) | Đã chốt |
+| Cơ sở dữ liệu | PostgreSQL trên AWS | Đã chốt |
+| Web người dùng (Guest, Member, Shop) | React + Vite, TypeScript; giao diện responsive cho cả máy tính và điện thoại | Đã chốt |
+| Web quản trị (Staff, Admin) | React + Vite, TypeScript | Đã chốt |
+| Truy cập dữ liệu | Entity Framework Core + Npgsql, tên bảng và cột dạng snake\_case | Đề xuất |
+| Xác thực | JWT access token ngắn hạn + refresh token; xác minh ID token của Google, Facebook ở server | Đề xuất |
+| Nhắn tin, thông báo thời gian thực | SignalR | Đề xuất |
+| Việc định kỳ | `BackgroundService` trong API (3 việc: tự đóng đơn, tự mở khóa, gói hết hạn) | Đề xuất |
+| Kiểm tra dữ liệu vào | FluentValidation | Đề xuất |
+| Hai web: điều hướng, gọi API | React Router; TanStack Query | Đề xuất |
+| Kiểu dữ liệu dùng chung FE | Sinh từ OpenAPI của backend | Đề xuất |
+
+## 3. Cấu trúc repo
+
+Một monorepo chứa cả ba ứng dụng, để một thay đổi API và màn hình dùng nó nằm chung một pull request.
+
+```text
+lovespot/
+├── backend/                      ASP.NET Core 10, ba lớp
+│   ├── Lovespot.slnx
+│   ├── LAYERS.md                    Quy tắc ba lớp, module, cách thêm use case
+│   ├── src/
+│   │   ├── Lovespot.Api/            Presentation: controller, JWT, SignalR hub, hẹn giờ việc định kỳ
+│   │   ├── Lovespot.Business/       Business Logic: service theo use case, quy tắc BR, DTO, validation
+│   │   └── Lovespot.DataAccess/     Data Access: entity, DbContext, repository, dịch vụ ngoài
+│   ├── tests/Lovespot.UnitTests/    Gồm test kiểm tra hướng phụ thuộc giữa các lớp
+│   └── db/sql/                      Script SQL viết tay (trigger nhật ký)
+├── web/                          React + Vite (Guest, Member, Shop)
+├── admin/                        React + Vite (Staff, Admin)
+├── docker-compose.yml            Postgres chạy local
+└── README.md
+```
+
+| Thư mục | Ai làm chủ yếu | Ghi chú |
+| --- | --- | --- |
+| `backend/` | Team BE | Ba lớp, phụ thuộc một chiều: Api → Business → DataAccess |
+| `web/` | Team FE | Gọi API dưới `/api/*`, không gọi `/api/admin/*`; một bản build cho Guest, Member, Shop, menu đổi theo `role` |
+| `admin/` | Team FE | Chỉ gọi API dưới `/api/admin/*` và các API dùng chung |
+
+## 4. Backend
+
+Backend chia ba lớp, mỗi lớp là một project; lớp trên chỉ gọi lớp ngay dưới, không gọi ngược và không nhảy cóc. Toàn bộ vẫn chạy trong một tiến trình, một cơ sở dữ liệu.
+
+**Ba lớp**
+
+| Lớp (project) | Chứa | Không được chứa |
+| --- | --- | --- |
+| Presentation (`Lovespot.Api`) | Controller, xác thực JWT và chặn quyền thô bằng `[Authorize]`, SignalR hub, hẹn giờ việc định kỳ, đổi lỗi sang ProblemDetails | Quy tắc nghiệp vụ; entity, DbContext, repository |
+| Business Logic (`Lovespot.Business`) | Service theo use case, quy tắc BR (ghi mã BR trong comment), kiểm tra quyền đầy đủ, validation, DTO, nội dung việc định kỳ | HTTP; SQL hay DbContext trực tiếp |
+| Data Access (`Lovespot.DataAccess`) | Entity, `AppDbContext`, repository, `IUnitOfWork`, khóa advisory, kết nối dịch vụ ngoài (email, SMS, AI, cổng thanh toán) | Quy tắc nghiệp vụ; điều kiện nghiệp vụ được truyền xuống bằng tham số |
+
+Dữ liệu đi qua các lớp: request → controller → service nhận và trả DTO → repository nhận và trả entity. Entity không đi lên tới lớp API. Test `LayerDependencyTests` kiểm tra hướng phụ thuộc mỗi lần chạy test.
+
+Hai điểm dở cần biết: lớp Business phụ thuộc trực tiếp lớp Data Access, nên test đơn vị cho service phải giả lập repository qua interface; và repository thêm một lớp bọc quanh EF Core, nên mỗi truy vấn mới phải thêm một hàm repository.
+
+Module là thư mục cùng tên ở cả ba lớp, khớp 9 nhóm use case trong SRS.
+
+**Module**
+
+| Module (thư mục) | Use case | Bảng chính |
+| --- | --- | --- |
+| `Accounts` | UC-ACC | users, consents, genders, user\_seeking\_genders, user\_interests |
+| `Relationships` | UC-MAT | swipes, matches, couples, connections, follows, blocks |
+| `Messaging` | UC-MSG | conversations, messages |
+| `Places` | UC-PLC | places, categories, tags, place\_tags, place\_images, saved\_places, shops |
+| `Social` | UC-SOC | posts, post\_images, comments, reactions, reaction\_types, mentions, saved\_posts |
+| `AiPlans` | UC-AI (AI, plan) | ai\_requests, date\_plans, plan\_items |
+| `Billing` | UC-AI (gói) | packages, subscriptions, payments |
+| `Bookings` | UC-BKG | bookings |
+| `Moderation` | UC-MOD | reports, user\_sanctions, violation\_types, appeals |
+| `Admin` | UC-ADM | audit\_logs (chỉ đọc), thống kê |
+| `Notifications` | Dùng chung | notifications |
+
+`AiPlans` và `Billing` tách khỏi nhóm 6 của SRS vì một bên gọi mô hình AI, một bên gọi cổng thanh toán; chúng chỉ gặp nhau ở việc đọc hạn mức AI của gói.
+
+**Quy ước**
+
+- **API**: REST dưới `/api`; API cho web quản trị dưới `/api/admin`; lỗi trả theo chuẩn ProblemDetails (RFC 9457) kèm mã lỗi nghiệp vụ, ví dụ `BKG_SHOP_NOT_APPROVED`.
+- **Phân quyền**: kiểm tra đầy đủ ở lớp Business, controller chỉ chặn thô; mọi quyền gửi tin, đặt chỗ, xem hồ sơ kiểm tra cả trạng thái chặn (BR-MSG-05, BR-MAT-11).
+- **Nhật ký**: trigger PostgreSQL ghi `audit_logs`. Mỗi request mở transaction và đặt `SET LOCAL lovespot.actor_type`, `lovespot.actor_id`; trigger đọc hai giá trị này để biết ai thay đổi (BR-ADM-03). Cột mật khẩu bị loại khỏi JSON (BR-ADM-04).
+- **Xóa mềm**: entity có `deleted_at` dùng global query filter của EF Core, nên truy vấn mặc định không thấy dòng đã xóa.
+- **Thời gian**: lưu `timestamptz` UTC; quy đổi giờ Việt Nam chỉ ở chỗ cần, như đếm hạn mức AI (BR-AI-02).
+- **Đồng thời**: thao tác dễ trùng (tạo match, chấp nhận Couple, ghi nhận giao dịch) dựa vào unique index và `SELECT … FOR UPDATE`, không dựa vào kiểm tra ở code.
+- **Phân trang**: bảng tin, tin nhắn, thông báo dùng phân trang theo con trỏ (cursor), không dùng số trang.
+- **Việc định kỳ**: chạy trong API bằng `BackgroundService`, mỗi việc lấy khóa advisory của PostgreSQL để nhiều bản API chạy cùng lúc không làm trùng.
+
+## 5. Frontend
+
+Hai web cùng React + Vite và TypeScript, cùng cách gọi API (TanStack Query qua một API client chung), nhưng tách hai bản build để trang quản trị không nằm trong web công khai. Phase 1 chưa làm app mobile; web người dùng dựng responsive để dùng được trên điện thoại.
+
+**Web người dùng (`web/`)**: dùng chung cho Guest, Member và Shop; sau khi đăng nhập, `role` quyết định menu.
+
+| Mục | Guest | Member | Shop |
+| --- | --- | --- | --- |
+| Khám phá | Bản đồ, địa điểm, chỉ đường | Thêm lưu, đề xuất địa điểm, AI gợi ý, plan | Thêm trang quán, cấu hình cọc |
+| Ghép đôi | Không | Quẹt, match, Couple, kết nối, chặn, tìm kiếm | Không |
+| Bảng tin | Xem | Đăng bài, reaction, bình luận, repost | Bài giới thiệu quán, bình luận |
+| Tin nhắn | Không | Với người dùng, với Shop | Với khách |
+| Đặt chỗ | Không | Đơn của tôi | Đơn của quán |
+| Tài khoản | Đăng ký, đăng nhập | Hồ sơ, gói, cài đặt | Hồ sơ quán, gói |
+
+```text
+web/src/
+├── app/        Router, layout, menu theo vai trò, chặn mục cần đăng nhập
+├── api/        API client, hook theo module
+├── auth/       Phiên đăng nhập, vai trò
+├── features/   places, matching, social, messaging, bookings, account
+└── components/ Thành phần dùng chung
+```
+
+**Web quản trị (`admin/`)**: dành cho Staff và Admin; menu ẩn mục mà Staff không có quyền.
+
+| Mục | Staff | Admin |
+| --- | --- | --- |
+| Báo cáo, xử phạt, kháng nghị | Có (trừ ban vĩnh viễn) | Có |
+| Duyệt địa điểm đề xuất | Có | Có |
+| Duyệt Shop | Không | Có |
+| Gói và tham số | Không | Có |
+| Tài khoản và Staff | Không | Có |
+| Thống kê | Không | Có |
+| Nhật ký và khôi phục | Không | Có |
+
+```text
+admin/src/
+├── app/        Router, layout, bảo vệ route theo vai trò
+├── api/        API client, hook theo module
+├── auth/       Phiên đăng nhập, vai trò
+├── features/   moderation, places, shops, billing, users, stats, audit
+└── components/ Bảng, form, hộp xác nhận dùng chung
+```
+
+Cả hai web giữ access token trong bộ nhớ và refresh token trong cookie `HttpOnly`. Thông báo khi đang mở web đi qua SignalR; khi không mở web thì gửi email.
+
+## 6. Môi trường và triển khai AWS
+
+Ba môi trường: máy local chạy Postgres bằng Docker, `staging` và `production` trên AWS; dịch vụ AWS dưới đây là **đề xuất**.
+
+| Thành phần | Dịch vụ AWS đề xuất | Lý do |
+| --- | --- | --- |
+| API ASP.NET Core | ECS Fargate sau Application Load Balancer | Chạy container, không quản lý máy chủ; ALB hỗ trợ WebSocket cho SignalR |
+| Cơ sở dữ liệu | RDS for PostgreSQL, Multi-AZ | Đơn giản và rẻ hơn Aurora ở quy mô đầu; chuyển Aurora sau nếu cần |
+| Ảnh (avatar, bài, quán) | S3 + CloudFront; trình duyệt tải ảnh lên bằng presigned URL | API không phải chuyển file |
+| Web người dùng, web quản trị | S3 + CloudFront, hai tên miền con riêng | Web tĩnh; tách tên miền để giới hạn truy cập trang quản trị |
+| Email | Amazon SES | Xác thực email, quên mật khẩu, thông báo khi không mở web |
+| SMS | Amazon SNS hoặc nhà mạng Việt Nam | Mã xác thực số điện thoại; chưa chọn |
+| Bí mật (chuỗi kết nối, khóa API) | AWS Secrets Manager | Không để bí mật trong code |
+| Log, cảnh báo | CloudWatch |  |
+| Dựng hạ tầng | Terraform hoặc AWS CDK | Chưa chọn |
+
+Thông báo đẩy trên trình duyệt (Web Push) chưa làm ở phase 1.
+
+## 7. Quyết định cần duyệt
+
+Những điểm dưới đây là đề xuất của tài liệu này; duyệt xong thì ghi vào tài liệu Bàn giao ngữ cảnh.
+
+- [x] Backend ba lớp (Api → Business → DataAccess) chạy trong một tiến trình, thay vì microservice; truy cập dữ liệu qua repository.
+- [ ] EF Core + Npgsql, đặt tên snake\_case khớp ERD.
+- [ ] Ghi người thay đổi cho trigger nhật ký bằng `SET LOCAL` trong mỗi transaction.
+- [ ] JWT + refresh token; refresh token web trong cookie `HttpOnly`.
+- [ ] SignalR cho nhắn tin và thông báo thời gian thực.
+- [ ] Việc định kỳ chạy trong API với khóa advisory, chưa dùng Hangfire hay hàng đợi riêng.
+- [x] Đăng nhập bằng Amazon Cognito theo kiến trúc AWS: USERS thêm `cognito_sub`, bỏ `password_hash`, không dùng `USER_IDENTITIES` (ERD bản 12).
+- [x] Backend (module `AiPlans`) kiểm tra lượt AI mỗi ngày trước khi gọi `couple-ai-api`; `couple-ai-api` chỉ chấm điểm, chọn quán và gọi Bedrock (BR-AI-02).
+- [x] Backend tạo dòng `users` ở lần gọi API hoàn tất hồ sơ đầu tiên và kiểm tra đủ 18 tuổi tại đó (BR-ACC-14); không dùng Lambda Post Confirmation.
+- [x] Tham số vận hành lưu ở bảng `system_settings`, Admin chỉnh trên web quản trị (BR-ADM-12).
+- [x] Không bật trigger nhật ký cho `swipes`, `reactions`, `messages`, `ai_requests` (BR-ADM-09).
+- [ ] Hai web tách riêng: web người dùng chung cho Guest, Member, Shop (menu đổi theo vai trò) và web quản trị cho Staff, Admin.
+- [ ] Dịch vụ AWS ở mục 6: ECS Fargate, RDS for PostgreSQL, S3 + CloudFront, SES.
+- [ ] AWS region (đề xuất Singapore) sau khi kiểm tra yêu cầu lưu dữ liệu trong nước.
