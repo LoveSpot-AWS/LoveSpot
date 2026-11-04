@@ -44,7 +44,8 @@ DECLARE
     actor_t text := NULLIF(current_setting('lovespot.actor_type', true), '');
     actor_i text := NULLIF(current_setting('lovespot.actor_id', true), '');
 BEGIN
-    -- BR-ADM-04: mật khẩu không bao giờ vào nhật ký.
+    -- BR-ADM-04: mật khẩu không bao giờ vào nhật ký. Mật khẩu do Cognito giữ, users không có cột này;
+    -- vẫn loại password_hash để phòng bảng nào sau này lỡ thêm.
     IF TG_OP IN ('UPDATE', 'DELETE') THEN
         old_j := to_jsonb(OLD) - 'password_hash';
     END IF;
@@ -52,7 +53,7 @@ BEGIN
         new_j := to_jsonb(NEW) - 'password_hash';
     END IF;
 
-    -- Không ghi khi chỉ đổi mật khẩu (sau khi bỏ password_hash, hai bản giống nhau).
+    -- Không ghi khi dữ liệu không đổi (UPDATE không làm thay đổi cột nào).
     IF TG_OP = 'UPDATE' AND old_j = new_j THEN
         RETURN NEW;
     END IF;

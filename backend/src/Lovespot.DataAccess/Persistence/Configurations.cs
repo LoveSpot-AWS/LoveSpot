@@ -11,6 +11,11 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
     public void Configure(EntityTypeBuilder<User> builder)
     {
         builder.HasKey(x => x.Id);
+
+        // Đăng nhập bằng Cognito: tra users qua cognito_sub.
+        builder.Property(x => x.CognitoSub).HasMaxLength(128).IsRequired();
+        builder.HasIndex(x => x.CognitoSub).IsUnique();
+
         builder.Property(x => x.Email).HasMaxLength(254).IsRequired();
         builder.HasIndex(x => x.Email).IsUnique();
 
@@ -18,7 +23,6 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(x => x.Phone).HasMaxLength(20);
         builder.HasIndex(x => x.Phone).IsUnique();
 
-        builder.Property(x => x.PasswordHash).HasMaxLength(255);
         builder.Property(x => x.FullName).HasMaxLength(100).IsRequired();
         builder.Property(x => x.AvatarUrl).HasMaxLength(500);
         builder.Property(x => x.Bio).HasMaxLength(1000);

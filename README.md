@@ -10,34 +10,66 @@ Monorepo cho Lovespot phase 1 (chỉ làm web, chưa có app mobile). Tài liệ
 
 ## Chạy local
 
-Cần: Docker, **.NET SDK 10.0.x** (cho khớp `backend/Dockerfile` dùng `sdk:10.0`), Node 22.
+Cần: **.NET SDK 10.0.x** (cho khớp `backend/Dockerfile` dùng `sdk:10.0`), Node 22, và PostgreSQL 17+ (cài sẵn trên máy hoặc chạy bằng Docker).
 
-```bash
-# 1. Cơ sở dữ liệu (lần đầu tự tạo bảng audit_logs và trigger nhật ký)
-docker compose up -d
+### 1. Cơ sở dữ liệu
 
-# 2. Backend
-cd backend
-dotnet tool install --global dotnet-ef           # một lần
-dotnet ef migrations add Init -p src/Lovespot.DataAccess -s src/Lovespot.Api
-dotnet ef database update -p src/Lovespot.DataAccess -s src/Lovespot.Api
-docker compose exec -T postgres psql -U lovespot -d lovespot < db/sql/002_enable_audit.sql
-dotnet run --project src/Lovespot.Api            # http://localhost:5080, OpenAPI ở /openapi/v1.json
-dotnet test
+Cần database `lovespot`, user `lovespot`, mật khẩu `lovespot` ở `localhost:5432` (khớp `appsettings.Development.json`). Chọn một trong hai cách.
 
-# 3. Web người dùng
-cd web && npm install && npm run dev             # http://localhost:5174
+**Cách A: PostgreSQL cài sẵn (không cần Docker).** Một lần, bằng tài khoản quản trị `postgres`:
 
-# 4. Web quản trị
-cd admin && npm install && npm run dev           # http://localhost:5173
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U postgres -c "CREATE ROLE lovespot LOGIN PASSWORD 'lovespot';" -c "CREATE DATABASE lovespot OWNER lovespot;"
 ```
 
-Lệnh `docker compose exec` ở bước 2 chạy từ thư mục gốc repo.
+Rồi tạo bảng `audit_logs` và hàm trigger nhật ký (chạy từ thư mục `backend/`, một lần trước migration đầu tiên):
+
+```powershell
+$env:PGPASSWORD = 'lovespot'; $env:PGCLIENTENCODING = 'UTF8'
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U lovespot -d lovespot -v ON_ERROR_STOP=1 -f db/sql/001_audit_logs.sql
+```
+
+**Cách B: Docker.** `docker compose up -d` ở thư mục gốc repo; lần đầu Postgres tự chạy `001_audit_logs.sql`.
+
+### 2. Backend
+
+Chạy trong thư mục `backend/`:
+
+```powershell
+dotnet tool restore                                                       # cài dotnet-ef theo dotnet-tools.json ở gốc repo
+dotnet tool run dotnet-ef database update -p src/Lovespot.DataAccess -s src/Lovespot.Api
+```
+
+Sau mỗi lần `database update` có bảng mới, bật lại trigger nhật ký bằng `002_enable_audit.sql`:
+
+```powershell
+# Cách A
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U lovespot -d lovespot -v ON_ERROR_STOP=1 -f db/sql/002_enable_audit.sql
+# Cách B (từ thư mục gốc repo)
+docker compose exec -T postgres psql -U lovespot -d lovespot < backend/db/sql/002_enable_audit.sql
+```
+
+Chạy API và test:
+
+```powershell
+dotnet run --project src/Lovespot.Api            # http://localhost:5080, OpenAPI ở /openapi/v1.json
+dotnet test
+```
+
+Migration nằm trong `src/Lovespot.DataAccess/Migrations` và đã commit. Không tạo lại migration đã push; thay đổi cấu trúc thì thêm migration mới: `dotnet tool run dotnet-ef migrations add <Tên> -p src/Lovespot.DataAccess -s src/Lovespot.Api`.
+
+### 3. Web
+
+```bash
+cd web && npm install && npm run dev             # Web người dùng, http://localhost:5174
+cd admin && npm install && npm run dev           # Web quản trị, http://localhost:5173
+```
 
 ## Kiểm tra nhanh
 
 - `GET http://localhost:5080/health` trả `Healthy`.
 - `GET http://localhost:5080/api/places` trả danh sách rỗng (chưa nạp dữ liệu).
+- Trigger nhật ký đã bật: `SELECT tgrelid::regclass, tgname FROM pg_trigger WHERE NOT tgisinternal;` có `audit_users`, `audit_places`, `audit_logs_no_update_delete`.
 - Web người dùng: chưa đăng nhập chỉ thấy Khám phá, Bảng tin; đăng nhập thử Member hoặc Shop thì menu đổi (Shop không có Ghép đôi).
 - Web quản trị: đăng nhập thử vai trò Admin hoặc Staff; menu đổi theo vai trò.
 
