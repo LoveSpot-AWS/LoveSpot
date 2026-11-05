@@ -36,23 +36,27 @@ Module là thư mục cùng tên ở cả ba lớp. Chỉ `Places` đã có code
 
 | Module | Use case (SRS) | Bảng chính | Trạng thái |
 | --- | --- | --- | --- |
-| Accounts | UC-ACC-01..07 | users, consents, genders, user_seeking_genders, user_interests | Có entity, AgePolicy; đăng nhập qua Cognito (users.cognito_sub), không có bảng user_identities |
-| Relationships | UC-MAT-01..12 | swipes, matches, couples, connections, follows, blocks | Chưa làm |
-| Messaging | UC-MSG-01..04 | conversations, messages | Chưa làm; ChatHub đã có khung |
-| Places | UC-PLC-01..09 | places, categories, tags, place_tags, place_images, saved_places, shops | **Mẫu**: xem danh sách, chi tiết |
-| Social | UC-SOC-01..11 | posts, post_images, comments, reactions, reaction_types, mentions, saved_posts | Chưa làm |
-| AiPlans | UC-AI-01..03 | ai_requests, date_plans, plan_items | Chưa làm; có IAiClient |
-| Billing | UC-AI-04..07 | packages, subscriptions, payments | Chưa làm; có IPaymentGateway, việc gói hết hạn |
-| Bookings | UC-BKG-01..06 | bookings | Chưa làm; có việc tự đóng đơn |
-| Moderation | UC-MOD-01..08 | reports, user_sanctions, violation_types, appeals | Chưa làm; có việc tự mở khóa |
-| Admin | UC-ADM-01..04 | audit_logs (chỉ đọc), thống kê | Chưa làm |
-| Notifications | Dùng chung | notifications | Chưa làm |
+| Accounts | UC-ACC-01..07 | users, consents, genders, user_seeking_genders, user_interests | Có entity, AgePolicy; chưa có service. Đăng nhập qua Cognito (users.cognito_sub), không có bảng user_identities |
+| Relationships | UC-MAT-01..12 | swipes, matches, couples, connections, follows, blocks | Có entity; chưa có service |
+| Messaging | UC-MSG-01..04 | conversations, messages | Có entity; chưa có service; ChatHub đã có khung |
+| Places | UC-PLC-01..09 | places, categories, tags, place_tags, place_images, saved_places, shops | **Mẫu**: xem danh sách, chi tiết; các bảng còn lại có entity |
+| Social | UC-SOC-01..11 | posts, post_images, comments, reactions, reaction_types, mentions, saved_posts | Có entity; chưa có service |
+| AiPlans | UC-AI-01..03 | ai_requests, date_plans, plan_items | Có entity; chưa có service; có IAiClient. Chưa có profiles, ai_suggestion_results |
+| Billing | UC-AI-04..07 | packages, subscriptions, payments | Có entity; chưa có service; có IPaymentGateway, việc gói hết hạn |
+| Bookings | UC-BKG-01..06 | bookings | Có entity; chưa có service; có việc tự đóng đơn |
+| Moderation | UC-MOD-01..08 | reports, user_sanctions, violation_types, appeals | Có entity; chưa có service; có việc tự mở khóa |
+| Admin | UC-ADM-01..04 | system_settings, audit_logs (chỉ đọc), thống kê | Có entity system_settings; chưa có service |
+| Notifications | Dùng chung | notifications | Có entity; chưa có service |
 
 ## Thêm một use case, theo mẫu Places
 
-1. **Data Access**: entity trong `Entities/`, cấu hình bảng trong `Persistence/Configurations.cs`,
-   `DbSet` trong `AppDbContext`, repository trong `Repositories/` và đăng ký trong `DataAccessRegistration`.
-   Rồi chạy `dotnet ef migrations add <Tên> -p src/Lovespot.DataAccess -s src/Lovespot.Api`.
+1. **Data Access**: entity trong `Entities/<Module>.cs`, cấu hình bảng trong `Persistence/<Module>Configurations.cs`,
+   `DbSet` trong `AppDbContext` (tên bảng lấy theo tên DbSet), repository trong `Repositories/` và đăng ký trong
+   `DataAccessRegistration`. Đổi cấu trúc thì thêm migration mới, không sửa migration đã push:
+   `dotnet tool run dotnet-ef migrations add <Tên> -p src/Lovespot.DataAccess -s src/Lovespot.Api`.
+   Bảng mới thêm vào `db/sql/002_enable_audit.sql` (trừ bảng thuộc BR-ADM-09) và vào danh sách trong `SchemaTests`.
+   Mọi khóa ngoại là Restrict (đặt chung trong `AppDbContext`). Ràng buộc EF không mô tả được (unique theo cặp
+   không phân biệt thứ tự, trigger) viết bằng `migrationBuilder.Sql` trong migration.
    Repository chỉ đọc ghi; điều kiện nghiệp vụ truyền xuống bằng tham số.
 2. **Business**: DTO, validator, service trong `<Module>/`; đăng ký trong `BusinessRegistration`.
    Đổi entity sang DTO ở đây; entity không được trả lên API.

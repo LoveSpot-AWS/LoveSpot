@@ -34,6 +34,8 @@ public class SchemaTests
         "violation_types", "reports", "user_sanctions", "appeals",
         // Notifications
         "notifications",
+        // Admin
+        "system_settings",
     ];
 
     private static AppDbContext NewContext() => new(

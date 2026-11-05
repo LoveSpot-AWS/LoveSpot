@@ -78,6 +78,9 @@ public sealed class AppDbContext : DbContext, IUnitOfWork
     // Notifications
     public DbSet<Notification> Notifications => Set<Notification>();
 
+    // Admin
+    public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
@@ -142,6 +145,15 @@ public sealed class AppDbContext : DbContext, IUnitOfWork
         foreach (var entry in ChangeTracker.Entries<IHasUpdatedAt>())
         {
             if (entry.State == EntityState.Modified)
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        // system_settings có updated_at không rỗng (không có created_at), nên không dùng IHasUpdatedAt.
+        foreach (var entry in ChangeTracker.Entries<SystemSetting>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified)
             {
                 entry.Entity.UpdatedAt = now;
             }

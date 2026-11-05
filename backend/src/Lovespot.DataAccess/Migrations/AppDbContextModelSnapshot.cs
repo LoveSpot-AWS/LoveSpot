@@ -1721,6 +1721,39 @@ namespace Lovespot.DataAccess.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.SystemSetting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("value");
+
+                    b.HasKey("Key")
+                        .HasName("pk_system_settings");
+
+                    b.HasIndex("UpdatedBy")
+                        .HasDatabaseName("ix_system_settings_updated_by");
+
+                    b.ToTable("system_settings");
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Tag", b =>
                 {
                     b.Property<int>("Id")
@@ -2587,6 +2620,15 @@ namespace Lovespot.DataAccess.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_swipes_users_to_user_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.SystemSetting", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_system_settings_users_updated_by");
                 });
 
             modelBuilder.Entity("Lovespot.DataAccess.Entities.User", b =>

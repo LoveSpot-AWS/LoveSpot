@@ -56,3 +56,6 @@ SELECT lovespot_enable_audit('appeals');
 
 -- Notifications (không nằm trong danh sách loại trừ của BR-ADM-09, nên vẫn bật)
 SELECT lovespot_enable_audit('notifications');
+
+-- Admin (BR-ADM-12: mọi lần chỉnh tham số được ghi nhật ký; record_id là key)
+SELECT lovespot_enable_audit('system_settings');
