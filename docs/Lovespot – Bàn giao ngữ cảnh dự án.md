@@ -92,6 +92,7 @@ Những quyết định dưới đây giải thích vì sao ERD có hình dạng
 | Tạo dòng USERS | Backend tạo dòng USERS ở lần gọi API hoàn tất hồ sơ đầu tiên (ngày sinh, giới tính), kiểm tra đủ 18 tuổi tại đây. Không dùng Lambda Post Confirmation | BR-ACC-14; bớt một Lambda phải quản lý |
 | Kiểm tra lượt AI | Backend (module AiPlans) đếm AI\_REQUESTS trong ngày và so với PACKAGES.ai\_quota trước khi gọi couple-ai-api; couple-ai-api chỉ chấm điểm, chọn quán và gọi Bedrock | BR-AI-02; khác bước 5 của PDF AWS |
 | Phạm vi nhật ký | Không bật trigger nhật ký cho SWIPES, REACTIONS, MESSAGES, AI\_REQUESTS | BR-ADM-09 |
+| Khóa bản ghi trong nhật ký | AUDIT\_LOGS.record\_id đổi từ uuid sang text: uuid và số ghi nguyên dạng chuỗi (ví dụ SYSTEM\_SETTINGS ghi key, CATEGORIES ghi "5"); khóa ghép ghi JSON các cột khóa theo thứ tự cột, ví dụ {"user\_id":"…","place\_id":"…"}. Trigger đọc khóa chính của bảng, không giả định cột id. Có index (table\_name, record\_id) | BR-ADM-02; các bảng khóa số, khóa chuỗi và khóa ghép vẫn tìm và khôi phục được; đổi lại là mất kiểm tra kiểu uuid |
 
 ## Mã nguồn ERD bản 12
 
@@ -164,7 +165,7 @@ erDiagram
   USERS ||--o{ PAYMENTS : "thanh toan"
   SUBSCRIPTIONS ||--o{ PAYMENTS : "duoc tra boi"
   USERS |o--o{ SYSTEM_SETTINGS : "cap nhat"
-  AUDIT_LOGS { bigint id PK string table_name uuid record_id enum action json old_data json new_data enum actor_type uuid actor_id bigint restored_from_log_id text reason datetime created_at }
+  AUDIT_LOGS { bigint id PK string table_name text record_id enum action json old_data json new_data enum actor_type uuid actor_id bigint restored_from_log_id text reason datetime created_at }
   USERS { uuid id PK string cognito_sub UK string email UK datetime email_verified_at string phone UK datetime phone_verified_at string full_name string avatar_url int gender_id FK date birth_date text bio enum role enum status datetime deactivated_at datetime created_at datetime updated_at datetime deleted_at }
   GENDERS { int id PK string name }
   USER_SEEKING_GENDERS { uuid user_id PK int gender_id PK datetime created_at }
