@@ -36,7 +36,7 @@ Module là thư mục cùng tên ở cả ba lớp. Chỉ `Places` đã có code
 
 | Module | Use case (SRS) | Bảng chính | Trạng thái |
 | --- | --- | --- | --- |
-| Accounts | UC-ACC-01..07 | users, user_identities, consents, genders, user_seeking_genders, user_interests | Có entity User, AgePolicy |
+| Accounts | UC-ACC-01..07 | users, consents, genders, user_seeking_genders, user_interests | Có entity, AgePolicy; đăng nhập qua Cognito (users.cognito_sub), không có bảng user_identities |
 | Relationships | UC-MAT-01..12 | swipes, matches, couples, connections, follows, blocks | Chưa làm |
 | Messaging | UC-MSG-01..04 | conversations, messages | Chưa làm; ChatHub đã có khung |
 | Places | UC-PLC-01..09 | places, categories, tags, place_tags, place_images, saved_places, shops | **Mẫu**: xem danh sách, chi tiết |

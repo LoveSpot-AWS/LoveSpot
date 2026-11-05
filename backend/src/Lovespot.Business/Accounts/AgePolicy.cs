@@ -1,6 +1,9 @@
 namespace Lovespot.Business.Accounts;
 
-/// <summary>BR-ACC-14: người dùng phải đủ 18 tuổi, tính theo ngày sinh tự khai.</summary>
+/// <summary>
+/// BR-ACC-14: người dùng phải đủ 18 tuổi, tính theo ngày sinh tự khai.
+/// BR-ACC-15: chỉ áp dụng cho Member; tài khoản Shop, Staff, Admin không có ngày sinh.
+/// </summary>
 public static class AgePolicy
 {
     public const int MinimumAge = 18;

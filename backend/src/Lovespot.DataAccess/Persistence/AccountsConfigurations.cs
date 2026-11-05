@@ -27,7 +27,58 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(x => x.AvatarUrl).HasMaxLength(500);
         builder.Property(x => x.Bio).HasMaxLength(1000);
 
-        // gender_id tham chiếu bảng genders; thêm khi có entity Gender.
+        builder.HasOne<Gender>().WithMany().HasForeignKey(x => x.GenderId);
+
         builder.HasIndex(x => new { x.Role, x.Status });
+
+        // BR-ACC-15: Member bắt buộc có giới tính và ngày sinh; Shop, Staff, Admin để trống được.
+        builder.ToTable(t => t.HasCheckConstraint(
+            "ck_users_member_profile",
+            "role <> 'member' OR (gender_id IS NOT NULL AND birth_date IS NOT NULL)"));
+    }
+}
+
+public sealed class GenderConfiguration : IEntityTypeConfiguration<Gender>
+{
+    public void Configure(EntityTypeBuilder<Gender> builder)
+    {
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Name).HasMaxLength(50).IsRequired();
+        builder.HasIndex(x => x.Name).IsUnique();
+    }
+}
+
+public sealed class UserSeekingGenderConfiguration : IEntityTypeConfiguration<UserSeekingGender>
+{
+    public void Configure(EntityTypeBuilder<UserSeekingGender> builder)
+    {
+        builder.HasKey(x => new { x.UserId, x.GenderId });
+        builder.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
+        builder.HasOne<Gender>().WithMany().HasForeignKey(x => x.GenderId);
+
+        // Ghép đôi lọc hai chiều theo giới tính muốn tìm (BR-MAT-01).
+        builder.HasIndex(x => new { x.GenderId, x.UserId });
+    }
+}
+
+public sealed class UserInterestConfiguration : IEntityTypeConfiguration<UserInterest>
+{
+    public void Configure(EntityTypeBuilder<UserInterest> builder)
+    {
+        builder.HasKey(x => new { x.UserId, x.TagId });
+        builder.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
+        builder.HasOne<Tag>().WithMany().HasForeignKey(x => x.TagId);
+        builder.HasIndex(x => x.TagId);
+    }
+}
+
+public sealed class ConsentConfiguration : IEntityTypeConfiguration<Consent>
+{
+    public void Configure(EntityTypeBuilder<Consent> builder)
+    {
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.PolicyVersion).HasMaxLength(50).IsRequired();
+        builder.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
+        builder.HasIndex(x => x.UserId);
     }
 }

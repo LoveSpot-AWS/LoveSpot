@@ -51,6 +51,65 @@ namespace Lovespot.DataAccess.Migrations
                     b.ToTable("categories");
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Consent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("PolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("policy_version");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_consents");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_consents_user_id");
+
+                    b.ToTable("consents");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Gender", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_genders");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_genders_name");
+
+                    b.ToTable("genders");
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Place", b =>
                 {
                     b.Property<Guid>("Id")
@@ -382,7 +441,7 @@ namespace Lovespot.DataAccess.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("bio");
 
-                    b.Property<DateOnly>("BirthDate")
+                    b.Property<DateOnly?>("BirthDate")
                         .HasColumnType("date")
                         .HasColumnName("birth_date");
 
@@ -420,7 +479,7 @@ namespace Lovespot.DataAccess.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("full_name");
 
-                    b.Property<int>("GenderId")
+                    b.Property<int?>("GenderId")
                         .HasColumnType("integer")
                         .HasColumnName("gender_id");
 
@@ -460,6 +519,9 @@ namespace Lovespot.DataAccess.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_users_email");
 
+                    b.HasIndex("GenderId")
+                        .HasDatabaseName("ix_users_gender_id");
+
                     b.HasIndex("Phone")
                         .IsUnique()
                         .HasDatabaseName("ix_users_phone");
@@ -467,7 +529,66 @@ namespace Lovespot.DataAccess.Migrations
                     b.HasIndex("Role", "Status")
                         .HasDatabaseName("ix_users_role_status");
 
-                    b.ToTable("users");
+                    b.ToTable("users", t =>
+                        {
+                            t.HasCheckConstraint("ck_users_member_profile", "role <> 'member' OR (gender_id IS NOT NULL AND birth_date IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.UserInterest", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("integer")
+                        .HasColumnName("tag_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("UserId", "TagId")
+                        .HasName("pk_user_interests");
+
+                    b.HasIndex("TagId")
+                        .HasDatabaseName("ix_user_interests_tag_id");
+
+                    b.ToTable("user_interests");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.UserSeekingGender", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("GenderId")
+                        .HasColumnType("integer")
+                        .HasColumnName("gender_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("UserId", "GenderId")
+                        .HasName("pk_user_seeking_genders");
+
+                    b.HasIndex("GenderId", "UserId")
+                        .HasDatabaseName("ix_user_seeking_genders_gender_id_user_id");
+
+                    b.ToTable("user_seeking_genders");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Consent", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_consents_users_user_id");
                 });
 
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Place", b =>
@@ -553,6 +674,49 @@ namespace Lovespot.DataAccess.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_shops_places_place_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.User", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.Gender", null)
+                        .WithMany()
+                        .HasForeignKey("GenderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_users_genders_gender_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.UserInterest", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.Tag", null)
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_interests_tags_tag_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_interests_users_user_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.UserSeekingGender", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.Gender", null)
+                        .WithMany()
+                        .HasForeignKey("GenderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_seeking_genders_genders_gender_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_seeking_genders_users_user_id");
                 });
 #pragma warning restore 612, 618
         }

@@ -4,6 +4,10 @@
 
 -- Accounts
 SELECT lovespot_enable_audit('users');
+SELECT lovespot_enable_audit('genders');
+SELECT lovespot_enable_audit('user_seeking_genders');
+SELECT lovespot_enable_audit('user_interests');
+SELECT lovespot_enable_audit('consents');
 
 -- Places
 SELECT lovespot_enable_audit('categories');
