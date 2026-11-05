@@ -26,6 +26,8 @@ public class SchemaTests
         "posts", "post_images", "reaction_types", "reactions", "comments", "saved_posts", "mentions",
         // AiPlans
         "ai_requests", "date_plans", "plan_items",
+        // Billing
+        "packages", "subscriptions", "payments",
     ];
 
     private static AppDbContext NewContext() => new(

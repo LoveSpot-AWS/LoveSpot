@@ -660,6 +660,138 @@ namespace Lovespot.DataAccess.Migrations
                     b.ToTable("messages");
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Package", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AiQuota")
+                        .HasColumnType("integer")
+                        .HasColumnName("ai_quota");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int?>("DurationDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_days");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Price")
+                        .HasColumnType("integer")
+                        .HasColumnName("price");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("target");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_packages");
+
+                    b.HasIndex("Target", "IsActive")
+                        .HasDatabaseName("ix_packages_target_is_active");
+
+                    b.ToTable("packages", t =>
+                        {
+                            t.HasCheckConstraint("ck_packages_ai_quota", "ai_quota >= 0");
+
+                            t.HasCheckConstraint("ck_packages_duration", "duration_days IS NULL OR duration_days > 0");
+
+                            t.HasCheckConstraint("ck_packages_price", "price >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Payment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("integer")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Gateway")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("gateway");
+
+                    b.Property<string>("GatewayTxnId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("gateway_txn_id");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<DateTime?>("RefundedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refunded_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("SubscriptionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subscription_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_payments");
+
+                    b.HasIndex("GatewayTxnId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payments_gateway_txn_id");
+
+                    b.HasIndex("SubscriptionId")
+                        .HasDatabaseName("ix_payments_subscription_id");
+
+                    b.HasIndex("UserId", "Status")
+                        .HasDatabaseName("ix_payments_user_id_status");
+
+                    b.ToTable("payments", t =>
+                        {
+                            t.HasCheckConstraint("ck_payments_amount", "amount >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Place", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1221,6 +1353,54 @@ namespace Lovespot.DataAccess.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Subscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("EndAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end_at");
+
+                    b.Property<int>("PackageId")
+                        .HasColumnType("integer")
+                        .HasColumnName("package_id");
+
+                    b.Property<DateTime>("StartAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_subscriptions");
+
+                    b.HasIndex("PackageId")
+                        .HasDatabaseName("ix_subscriptions_package_id");
+
+                    b.HasIndex("Status", "EndAt")
+                        .HasDatabaseName("ix_subscriptions_status_end_at");
+
+                    b.HasIndex("UserId", "Status")
+                        .HasDatabaseName("ix_subscriptions_user_id_status");
+
+                    b.ToTable("subscriptions");
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Swipe", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1688,6 +1868,23 @@ namespace Lovespot.DataAccess.Migrations
                         .HasConstraintName("fk_messages_users_sender_id");
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Payment", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.Subscription", null)
+                        .WithMany()
+                        .HasForeignKey("SubscriptionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payments_subscriptions_subscription_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payments_users_user_id");
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Place", b =>
                 {
                     b.HasOne("Lovespot.DataAccess.Entities.Category", "Category")
@@ -1872,6 +2069,23 @@ namespace Lovespot.DataAccess.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_shops_places_place_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Subscription", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.Package", null)
+                        .WithMany()
+                        .HasForeignKey("PackageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_subscriptions_packages_package_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_subscriptions_users_user_id");
                 });
 
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Swipe", b =>

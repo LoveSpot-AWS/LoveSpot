@@ -61,6 +61,11 @@ public sealed class AppDbContext : DbContext, IUnitOfWork
     public DbSet<DatePlan> DatePlans => Set<DatePlan>();
     public DbSet<PlanItem> PlanItems => Set<PlanItem>();
 
+    // Billing
+    public DbSet<Package> Packages => Set<Package>();
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
+    public DbSet<Payment> Payments => Set<Payment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);

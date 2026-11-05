@@ -39,3 +39,8 @@ SELECT lovespot_enable_audit('mentions');
 -- AiPlans (ai_requests không bật: BR-ADM-09)
 SELECT lovespot_enable_audit('date_plans');
 SELECT lovespot_enable_audit('plan_items');
+
+-- Billing
+SELECT lovespot_enable_audit('packages');
+SELECT lovespot_enable_audit('subscriptions');
+SELECT lovespot_enable_audit('payments');
