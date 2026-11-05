@@ -17,3 +17,10 @@ SELECT lovespot_enable_audit('place_tags');
 SELECT lovespot_enable_audit('place_images');
 SELECT lovespot_enable_audit('saved_places');
 SELECT lovespot_enable_audit('shops');
+
+-- Relationships (swipes không bật: BR-ADM-09)
+SELECT lovespot_enable_audit('blocks');
+SELECT lovespot_enable_audit('matches');
+SELECT lovespot_enable_audit('couples');
+SELECT lovespot_enable_audit('connections');
+SELECT lovespot_enable_audit('follows');

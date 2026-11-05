@@ -18,6 +18,8 @@ public class SchemaTests
         "users", "genders", "user_seeking_genders", "user_interests", "consents",
         // Places
         "categories", "places", "tags", "place_tags", "place_images", "saved_places", "shops",
+        // Relationships
+        "blocks", "swipes", "matches", "couples", "connections", "follows",
     ];
 
     private static AppDbContext NewContext() => new(

@@ -22,6 +22,32 @@ namespace Lovespot.DataAccess.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Block", b =>
+                {
+                    b.Property<Guid>("BlockerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("blocker_id");
+
+                    b.Property<Guid>("BlockedId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("blocked_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("BlockerId", "BlockedId")
+                        .HasName("pk_blocks");
+
+                    b.HasIndex("BlockedId")
+                        .HasDatabaseName("ix_blocks_blocked_id");
+
+                    b.ToTable("blocks", t =>
+                        {
+                            t.HasCheckConstraint("ck_blocks_not_self", "blocker_id <> blocked_id");
+                        });
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Category", b =>
                 {
                     b.Property<int>("Id")
@@ -49,6 +75,61 @@ namespace Lovespot.DataAccess.Migrations
                         .HasDatabaseName("ix_categories_name");
 
                     b.ToTable("categories");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Connection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AddresseeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("addressee_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<Guid?>("EndedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ended_by");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requester_id");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("responded_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_connections");
+
+                    b.HasIndex("EndedBy")
+                        .HasDatabaseName("ix_connections_ended_by");
+
+                    b.HasIndex("AddresseeId", "Status")
+                        .HasDatabaseName("ix_connections_addressee_id_status");
+
+                    b.HasIndex("RequesterId", "Status")
+                        .HasDatabaseName("ix_connections_requester_id_status");
+
+                    b.ToTable("connections", t =>
+                        {
+                            t.HasCheckConstraint("ck_connections_not_self", "requester_id <> addressee_id");
+                        });
                 });
 
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Consent", b =>
@@ -85,6 +166,129 @@ namespace Lovespot.DataAccess.Migrations
                     b.ToTable("consents");
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Couple", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("EndReason")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("end_reason");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<Guid?>("EndedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ended_by");
+
+                    b.Property<bool>("IsPublic")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_public");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("User1Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user1_id");
+
+                    b.Property<Guid>("User2Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user2_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_couples");
+
+                    b.HasIndex("EndedBy")
+                        .HasDatabaseName("ix_couples_ended_by");
+
+                    b.HasIndex("RequestedBy")
+                        .HasDatabaseName("ix_couples_requested_by");
+
+                    b.HasIndex("User1Id", "Status")
+                        .HasDatabaseName("ix_couples_user1_id_status");
+
+                    b.HasIndex("User2Id", "Status")
+                        .HasDatabaseName("ix_couples_user2_id_status");
+
+                    b.ToTable("couples", t =>
+                        {
+                            t.HasCheckConstraint("ck_couples_not_self", "user1_id <> user2_id");
+
+                            t.HasCheckConstraint("ck_couples_requested_by", "requested_by IN (user1_id, user2_id)");
+                        });
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Follow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("FollowerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("follower_id");
+
+                    b.Property<Guid?>("FollowingShopId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("following_shop_id");
+
+                    b.Property<Guid?>("FollowingUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("following_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_follows");
+
+                    b.HasIndex("FollowingShopId")
+                        .HasDatabaseName("ix_follows_following_shop_id");
+
+                    b.HasIndex("FollowingUserId")
+                        .HasDatabaseName("ix_follows_following_user_id");
+
+                    b.HasIndex("FollowerId", "FollowingShopId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_follows_follower_id_following_shop_id")
+                        .HasFilter("following_shop_id IS NOT NULL");
+
+                    b.HasIndex("FollowerId", "FollowingUserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_follows_follower_id_following_user_id")
+                        .HasFilter("following_user_id IS NOT NULL");
+
+                    b.ToTable("follows", t =>
+                        {
+                            t.HasCheckConstraint("ck_follows_not_self", "following_user_id IS NULL OR following_user_id <> follower_id");
+
+                            t.HasCheckConstraint("ck_follows_one_target", "num_nonnulls(following_user_id, following_shop_id) = 1");
+                        });
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Gender", b =>
                 {
                     b.Property<int>("Id")
@@ -108,6 +312,51 @@ namespace Lovespot.DataAccess.Migrations
                         .HasDatabaseName("ix_genders_name");
 
                     b.ToTable("genders");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Match", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("UnmatchedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("unmatched_at");
+
+                    b.Property<Guid>("User1Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user1_id");
+
+                    b.Property<Guid>("User2Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user2_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_matches");
+
+                    b.HasIndex("User2Id")
+                        .HasDatabaseName("ix_matches_user2_id");
+
+                    b.HasIndex("User1Id", "User2Id")
+                        .IsUnique()
+                        .HasDatabaseName("ix_matches_user1_id_user2_id");
+
+                    b.ToTable("matches", t =>
+                        {
+                            t.HasCheckConstraint("ck_matches_user_order", "user1_id < user2_id");
+                        });
                 });
 
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Place", b =>
@@ -389,6 +638,47 @@ namespace Lovespot.DataAccess.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Swipe", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("action");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("FromUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_user_id");
+
+                    b.Property<Guid>("ToUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_swipes");
+
+                    b.HasIndex("ToUserId")
+                        .HasDatabaseName("ix_swipes_to_user_id");
+
+                    b.HasIndex("FromUserId", "ToUserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_swipes_from_user_id_to_user_id");
+
+                    b.ToTable("swipes", t =>
+                        {
+                            t.HasCheckConstraint("ck_swipes_not_self", "from_user_id <> to_user_id");
+                        });
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Tag", b =>
                 {
                     b.Property<int>("Id")
@@ -581,6 +871,46 @@ namespace Lovespot.DataAccess.Migrations
                     b.ToTable("user_seeking_genders");
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Block", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("BlockedId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_blocks_users_blocked_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("BlockerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_blocks_users_blocker_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Connection", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("AddresseeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_connections_users_addressee_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("EndedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_connections_users_ended_by");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("RequesterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_connections_users_requester_id");
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Consent", b =>
                 {
                     b.HasOne("Lovespot.DataAccess.Entities.User", null)
@@ -589,6 +919,75 @@ namespace Lovespot.DataAccess.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_consents_users_user_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Couple", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("EndedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_couples_users_ended_by");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_couples_users_requested_by");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("User1Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_couples_users_user1_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("User2Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_couples_users_user2_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Follow", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("FollowerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_follows_users_follower_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.Shop", null)
+                        .WithMany()
+                        .HasForeignKey("FollowingShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_follows_shops_following_shop_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("FollowingUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_follows_users_following_user_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Match", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("User1Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_matches_users_user1_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("User2Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_matches_users_user2_id");
                 });
 
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Place", b =>
@@ -674,6 +1073,23 @@ namespace Lovespot.DataAccess.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_shops_places_place_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Swipe", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("FromUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_swipes_users_from_user_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ToUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_swipes_users_to_user_id");
                 });
 
             modelBuilder.Entity("Lovespot.DataAccess.Entities.User", b =>

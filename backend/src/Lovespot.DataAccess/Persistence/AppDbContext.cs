@@ -35,6 +35,14 @@ public sealed class AppDbContext : DbContext, IUnitOfWork
     public DbSet<SavedPlace> SavedPlaces => Set<SavedPlace>();
     public DbSet<Shop> Shops => Set<Shop>();
 
+    // Relationships
+    public DbSet<Block> Blocks => Set<Block>();
+    public DbSet<Swipe> Swipes => Set<Swipe>();
+    public DbSet<Match> Matches => Set<Match>();
+    public DbSet<Couple> Couples => Set<Couple>();
+    public DbSet<Connection> Connections => Set<Connection>();
+    public DbSet<Follow> Follows => Set<Follow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
