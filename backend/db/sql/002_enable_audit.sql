@@ -27,3 +27,11 @@ SELECT lovespot_enable_audit('follows');
 
 -- Messaging (messages không bật: BR-ADM-09)
 SELECT lovespot_enable_audit('conversations');
+
+-- Social (reactions không bật: BR-ADM-09)
+SELECT lovespot_enable_audit('posts');
+SELECT lovespot_enable_audit('post_images');
+SELECT lovespot_enable_audit('reaction_types');
+SELECT lovespot_enable_audit('comments');
+SELECT lovespot_enable_audit('saved_posts');
+SELECT lovespot_enable_audit('mentions');

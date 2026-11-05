@@ -22,6 +22,8 @@ public class SchemaTests
         "blocks", "swipes", "matches", "couples", "connections", "follows",
         // Messaging
         "conversations", "messages",
+        // Social
+        "posts", "post_images", "reaction_types", "reactions", "comments", "saved_posts", "mentions",
     ];
 
     private static AppDbContext NewContext() => new(

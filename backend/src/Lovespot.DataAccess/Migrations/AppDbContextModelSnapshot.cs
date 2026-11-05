@@ -77,6 +77,57 @@ namespace Lovespot.DataAccess.Migrations
                     b.ToTable("categories");
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Comment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("ParentCommentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_comment_id");
+
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("post_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_comments");
+
+                    b.HasIndex("ParentCommentId")
+                        .HasDatabaseName("ix_comments_parent_comment_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_comments_user_id");
+
+                    b.HasIndex("PostId", "CreatedAt")
+                        .HasDatabaseName("ix_comments_post_id_created_at");
+
+                    b.ToTable("comments");
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Connection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -415,6 +466,60 @@ namespace Lovespot.DataAccess.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Mention", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CommentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("comment_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("MentionedShopId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mentioned_shop_id");
+
+                    b.Property<Guid?>("MentionedUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mentioned_user_id");
+
+                    b.Property<Guid?>("PostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("post_id");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mentions");
+
+                    b.HasIndex("CommentId")
+                        .HasDatabaseName("ix_mentions_comment_id");
+
+                    b.HasIndex("PostId")
+                        .HasDatabaseName("ix_mentions_post_id");
+
+                    b.HasIndex("MentionedShopId", "CreatedAt")
+                        .HasDatabaseName("ix_mentions_mentioned_shop_id_created_at");
+
+                    b.HasIndex("MentionedUserId", "CreatedAt")
+                        .HasDatabaseName("ix_mentions_mentioned_user_id_created_at");
+
+                    b.ToTable("mentions", t =>
+                        {
+                            t.HasCheckConstraint("ck_mentions_one_source", "num_nonnulls(post_id, comment_id) = 1");
+
+                            t.HasCheckConstraint("ck_mentions_one_target", "num_nonnulls(mentioned_user_id, mentioned_shop_id) = 1");
+                        });
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Message", b =>
                 {
                     b.Property<Guid>("Id")
@@ -627,6 +732,222 @@ namespace Lovespot.DataAccess.Migrations
                     b.ToTable("place_tags");
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Post", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Content")
+                        .HasColumnType("text")
+                        .HasColumnName("content");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("OriginalPostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("original_post_id");
+
+                    b.Property<Guid?>("PlaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("place_id");
+
+                    b.Property<string>("PostType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("post_type");
+
+                    b.Property<int?>("Rating")
+                        .HasColumnType("integer")
+                        .HasColumnName("rating");
+
+                    b.Property<Guid?>("ShopId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shop_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_posts");
+
+                    b.HasIndex("OriginalPostId")
+                        .HasDatabaseName("ix_posts_original_post_id");
+
+                    b.HasIndex("CreatedAt", "Id")
+                        .HasDatabaseName("ix_posts_created_at_id");
+
+                    b.HasIndex("PlaceId", "CreatedAt")
+                        .HasDatabaseName("ix_posts_place_id_created_at");
+
+                    b.HasIndex("ShopId", "CreatedAt")
+                        .HasDatabaseName("ix_posts_shop_id_created_at");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("ix_posts_user_id_created_at");
+
+                    b.ToTable("posts", t =>
+                        {
+                            t.HasCheckConstraint("ck_posts_rating", "rating IS NULL OR (post_type = 'review' AND shop_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_posts_repost", "(post_type = 'repost') = (original_post_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_posts_shop_intro", "post_type <> 'shop_intro' OR shop_id IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.PostImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("post_id");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("url");
+
+                    b.HasKey("Id")
+                        .HasName("pk_post_images");
+
+                    b.HasIndex("PostId")
+                        .HasDatabaseName("ix_post_images_post_id");
+
+                    b.ToTable("post_images");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Reaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CommentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("comment_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("PostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("post_id");
+
+                    b.Property<int>("ReactionTypeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("reaction_type_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reactions");
+
+                    b.HasIndex("CommentId")
+                        .HasDatabaseName("ix_reactions_comment_id");
+
+                    b.HasIndex("PostId")
+                        .HasDatabaseName("ix_reactions_post_id");
+
+                    b.HasIndex("ReactionTypeId")
+                        .HasDatabaseName("ix_reactions_reaction_type_id");
+
+                    b.HasIndex("UserId", "CommentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reactions_user_id_comment_id")
+                        .HasFilter("comment_id IS NOT NULL");
+
+                    b.HasIndex("UserId", "PostId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reactions_user_id_post_id")
+                        .HasFilter("post_id IS NOT NULL");
+
+                    b.ToTable("reactions", t =>
+                        {
+                            t.HasCheckConstraint("ck_reactions_one_target", "num_nonnulls(post_id, comment_id) = 1");
+                        });
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.ReactionType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("IconUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("icon_url");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reaction_types");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reaction_types_code");
+
+                    b.ToTable("reaction_types");
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.SavedPlace", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -648,6 +969,29 @@ namespace Lovespot.DataAccess.Migrations
                         .HasDatabaseName("ix_saved_places_place_id");
 
                     b.ToTable("saved_places");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.SavedPost", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("post_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("UserId", "PostId")
+                        .HasName("pk_saved_posts");
+
+                    b.HasIndex("PostId")
+                        .HasDatabaseName("ix_saved_posts_post_id");
+
+                    b.ToTable("saved_posts");
                 });
 
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Shop", b =>
@@ -988,6 +1332,29 @@ namespace Lovespot.DataAccess.Migrations
                         .HasConstraintName("fk_blocks_users_blocker_id");
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Comment", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.Comment", null)
+                        .WithMany()
+                        .HasForeignKey("ParentCommentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_comments_comments_parent_comment_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.Post", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_comments_posts_post_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_comments_users_user_id");
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Connection", b =>
                 {
                     b.HasOne("Lovespot.DataAccess.Entities.User", null)
@@ -1112,6 +1479,33 @@ namespace Lovespot.DataAccess.Migrations
                         .HasConstraintName("fk_matches_users_user2_id");
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Mention", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.Comment", null)
+                        .WithMany()
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mentions_comments_comment_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.Shop", null)
+                        .WithMany()
+                        .HasForeignKey("MentionedShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mentions_shops_mentioned_shop_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("MentionedUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mentions_users_mentioned_user_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.Post", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mentions_posts_post_id");
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Message", b =>
                 {
                     b.HasOne("Lovespot.DataAccess.Entities.Conversation", null)
@@ -1174,6 +1568,73 @@ namespace Lovespot.DataAccess.Migrations
                         .HasConstraintName("fk_place_tags_tags_tag_id");
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Post", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.Post", null)
+                        .WithMany()
+                        .HasForeignKey("OriginalPostId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_posts_posts_original_post_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.Place", null)
+                        .WithMany()
+                        .HasForeignKey("PlaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_posts_places_place_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.Shop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_posts_shops_shop_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_posts_users_user_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.PostImage", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.Post", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_post_images_posts_post_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Reaction", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.Comment", null)
+                        .WithMany()
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_reactions_comments_comment_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.Post", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_reactions_posts_post_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.ReactionType", null)
+                        .WithMany()
+                        .HasForeignKey("ReactionTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reactions_reaction_types_reaction_type_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reactions_users_user_id");
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.SavedPlace", b =>
                 {
                     b.HasOne("Lovespot.DataAccess.Entities.Place", null)
@@ -1189,6 +1650,23 @@ namespace Lovespot.DataAccess.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_saved_places_users_user_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.SavedPost", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.Post", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_saved_posts_posts_post_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_saved_posts_users_user_id");
                 });
 
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Shop", b =>

@@ -47,6 +47,15 @@ public sealed class AppDbContext : DbContext, IUnitOfWork
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<Message> Messages => Set<Message>();
 
+    // Social
+    public DbSet<Post> Posts => Set<Post>();
+    public DbSet<PostImage> PostImages => Set<PostImage>();
+    public DbSet<ReactionType> ReactionTypes => Set<ReactionType>();
+    public DbSet<Reaction> Reactions => Set<Reaction>();
+    public DbSet<Comment> Comments => Set<Comment>();
+    public DbSet<SavedPost> SavedPosts => Set<SavedPost>();
+    public DbSet<Mention> Mentions => Set<Mention>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
