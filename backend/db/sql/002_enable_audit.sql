@@ -24,3 +24,6 @@ SELECT lovespot_enable_audit('matches');
 SELECT lovespot_enable_audit('couples');
 SELECT lovespot_enable_audit('connections');
 SELECT lovespot_enable_audit('follows');
+
+-- Messaging (messages không bật: BR-ADM-09)
+SELECT lovespot_enable_audit('conversations');

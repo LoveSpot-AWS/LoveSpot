@@ -43,6 +43,10 @@ public sealed class AppDbContext : DbContext, IUnitOfWork
     public DbSet<Connection> Connections => Set<Connection>();
     public DbSet<Follow> Follows => Set<Follow>();
 
+    // Messaging
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<Message> Messages => Set<Message>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);

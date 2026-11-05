@@ -20,6 +20,8 @@ public class SchemaTests
         "categories", "places", "tags", "place_tags", "place_images", "saved_places", "shops",
         // Relationships
         "blocks", "swipes", "matches", "couples", "connections", "follows",
+        // Messaging
+        "conversations", "messages",
     ];
 
     private static AppDbContext NewContext() => new(
