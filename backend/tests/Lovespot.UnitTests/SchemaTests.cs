@@ -32,6 +32,8 @@ public class SchemaTests
         "bookings",
         // Moderation
         "violation_types", "reports", "user_sanctions", "appeals",
+        // Notifications
+        "notifications",
     ];
 
     private static AppDbContext NewContext() => new(

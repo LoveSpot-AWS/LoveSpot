@@ -75,6 +75,9 @@ public sealed class AppDbContext : DbContext, IUnitOfWork
     public DbSet<UserSanction> UserSanctions => Set<UserSanction>();
     public DbSet<Appeal> Appeals => Set<Appeal>();
 
+    // Notifications
+    public DbSet<Notification> Notifications => Set<Notification>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);

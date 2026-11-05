@@ -53,3 +53,6 @@ SELECT lovespot_enable_audit('violation_types');
 SELECT lovespot_enable_audit('reports');
 SELECT lovespot_enable_audit('user_sanctions');
 SELECT lovespot_enable_audit('appeals');
+
+-- Notifications (không nằm trong danh sách loại trừ của BR-ADM-09, nên vẫn bật)
+SELECT lovespot_enable_audit('notifications');
