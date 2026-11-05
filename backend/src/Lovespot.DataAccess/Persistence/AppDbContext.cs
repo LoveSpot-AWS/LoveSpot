@@ -56,6 +56,11 @@ public sealed class AppDbContext : DbContext, IUnitOfWork
     public DbSet<SavedPost> SavedPosts => Set<SavedPost>();
     public DbSet<Mention> Mentions => Set<Mention>();
 
+    // AiPlans
+    public DbSet<AiRequest> AiRequests => Set<AiRequest>();
+    public DbSet<DatePlan> DatePlans => Set<DatePlan>();
+    public DbSet<PlanItem> PlanItems => Set<PlanItem>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);

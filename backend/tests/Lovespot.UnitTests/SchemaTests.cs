@@ -24,6 +24,8 @@ public class SchemaTests
         "conversations", "messages",
         // Social
         "posts", "post_images", "reaction_types", "reactions", "comments", "saved_posts", "mentions",
+        // AiPlans
+        "ai_requests", "date_plans", "plan_items",
     ];
 
     private static AppDbContext NewContext() => new(
