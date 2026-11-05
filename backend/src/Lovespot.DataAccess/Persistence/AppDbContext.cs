@@ -17,9 +17,19 @@ public sealed class AppDbContext : DbContext, IUnitOfWork
         Database.AutoTransactionBehavior = AutoTransactionBehavior.Always;
     }
 
+    // Tên bảng lấy theo tên DbSet (đổi sang snake_case), nên mỗi bảng phải có một DbSet ở đây.
+
+    // Accounts
     public DbSet<User> Users => Set<User>();
+
+    // Places
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Place> Places => Set<Place>();
+    public DbSet<Tag> Tags => Set<Tag>();
+    public DbSet<PlaceTag> PlaceTags => Set<PlaceTag>();
+    public DbSet<PlaceImage> PlaceImages => Set<PlaceImage>();
+    public DbSet<SavedPlace> SavedPlaces => Set<SavedPlace>();
+    public DbSet<Shop> Shops => Set<Shop>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -66,6 +76,9 @@ public sealed class AppDbContext : DbContext, IUnitOfWork
 
             foreach (var foreignKey in entity.GetForeignKeys())
             {
+                // Bảng chính chỉ xóa mềm và dữ liệu cần giữ làm bằng chứng (Bàn giao: quyết định "Xóa"),
+                // nên không cho xóa cứng lan dây chuyền: xóa dòng cha còn dòng con thì cơ sở dữ liệu báo lỗi.
+                foreignKey.DeleteBehavior = DeleteBehavior.Restrict;
                 foreignKey.SetConstraintName(Naming.ToSnakeCase(foreignKey.GetConstraintName() ?? string.Empty));
             }
 

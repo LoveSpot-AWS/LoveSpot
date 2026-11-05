@@ -1,0 +1,48 @@
+using Lovespot.DataAccess.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+
+namespace Lovespot.UnitTests;
+
+/// <summary>
+/// Model EF khớp ERD bản 12 và không lệch so với migration. Không cần cơ sở dữ liệu:
+/// chuỗi kết nối chỉ để dựng model, không mở kết nối.
+/// </summary>
+public class SchemaTests
+{
+    /// <summary>Bảng trong ERD bản 12, trừ audit_logs (tạo bằng db/sql/001_audit_logs.sql, không qua EF).</summary>
+    private static readonly string[] ExpectedTables =
+    [
+        // Accounts
+        "users",
+        // Places
+        "categories", "places", "tags", "place_tags", "place_images", "saved_places", "shops",
+    ];
+
+    private static AppDbContext NewContext() => new(
+        new DbContextOptionsBuilder<AppDbContext>()
+            .UseNpgsql("Host=localhost;Database=schema_test")
+            .Options);
+
+    [Fact]
+    public void Tables_match_ERD_v12()
+    {
+        using var db = NewContext();
+        var tables = db.GetService<IDesignTimeModel>().Model.GetEntityTypes()
+            .Select(e => e.GetTableName()!)
+            .Order()
+            .ToList();
+
+        Assert.Equal(ExpectedTables.Order().ToList(), tables);
+    }
+
+    [Fact]
+    public void Model_has_no_changes_missing_from_migrations()
+    {
+        using var db = NewContext();
+        Assert.False(
+            db.Database.HasPendingModelChanges(),
+            "Model đã đổi mà chưa có migration: chạy dotnet ef migrations add <Tên>.");
+    }
+}

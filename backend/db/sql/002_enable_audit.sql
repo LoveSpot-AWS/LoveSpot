@@ -1,6 +1,15 @@
--- Chạy SAU khi `dotnet ef database update` đã tạo bảng.
+-- Chạy SAU khi `dotnet ef database update` đã tạo bảng. Chạy lại nhiều lần được.
 -- Thêm một dòng cho mỗi bảng nghiệp vụ mới (khóa uuid, số, chuỗi hay khóa ghép đều được).
--- Không bật cho bảng vốn đã là nhật ký (lượt quẹt, reaction, tin nhắn, lần gọi AI) nếu BR-ADM-09 được duyệt.
+-- BR-ADM-09: KHÔNG bật cho bảng vốn đã là nhật ký: swipes, reactions, messages, ai_requests.
 
+-- Accounts
 SELECT lovespot_enable_audit('users');
+
+-- Places
+SELECT lovespot_enable_audit('categories');
 SELECT lovespot_enable_audit('places');
+SELECT lovespot_enable_audit('tags');
+SELECT lovespot_enable_audit('place_tags');
+SELECT lovespot_enable_audit('place_images');
+SELECT lovespot_enable_audit('saved_places');
+SELECT lovespot_enable_audit('shops');

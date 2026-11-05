@@ -118,6 +118,11 @@ namespace Lovespot.DataAccess.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("price_min");
 
+                    b.Property<string>("RejectReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("reject_reason");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -144,6 +149,9 @@ namespace Lovespot.DataAccess.Migrations
                     b.HasIndex("CategoryId")
                         .HasDatabaseName("ix_places_category_id");
 
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_places_created_by");
+
                     b.HasIndex("ExternalId")
                         .IsUnique()
                         .HasDatabaseName("ix_places_external_id");
@@ -152,6 +160,209 @@ namespace Lovespot.DataAccess.Migrations
                         .HasDatabaseName("ix_places_status_category_id");
 
                     b.ToTable("places");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.PlaceImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("PlaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("place_id");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("url");
+
+                    b.HasKey("Id")
+                        .HasName("pk_place_images");
+
+                    b.HasIndex("PlaceId", "SortOrder")
+                        .HasDatabaseName("ix_place_images_place_id_sort_order");
+
+                    b.ToTable("place_images");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.PlaceTag", b =>
+                {
+                    b.Property<Guid>("PlaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("place_id");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("integer")
+                        .HasColumnName("tag_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("PlaceId", "TagId")
+                        .HasName("pk_place_tags");
+
+                    b.HasIndex("TagId")
+                        .HasDatabaseName("ix_place_tags_tag_id");
+
+                    b.ToTable("place_tags");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.SavedPlace", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("PlaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("place_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("UserId", "PlaceId")
+                        .HasName("pk_saved_places");
+
+                    b.HasIndex("PlaceId")
+                        .HasDatabaseName("ix_saved_places_place_id");
+
+                    b.ToTable("saved_places");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Shop", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
+                    b.Property<string>("BusinessName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("business_name");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int?>("DepositAmount")
+                        .HasColumnType("integer")
+                        .HasColumnName("deposit_amount");
+
+                    b.Property<bool>("DepositRequired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("deposit_required");
+
+                    b.Property<string>("DepositType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("deposit_type");
+
+                    b.Property<string>("LicenseNo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("license_no");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_user_id");
+
+                    b.Property<Guid>("PlaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("place_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_shops");
+
+                    b.HasIndex("ApprovedBy")
+                        .HasDatabaseName("ix_shops_approved_by");
+
+                    b.HasIndex("OwnerUserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_shops_owner_user_id");
+
+                    b.HasIndex("PlaceId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_shops_place_id_not_rejected")
+                        .HasFilter("status <> 'rejected'");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_shops_status");
+
+                    b.ToTable("shops", t =>
+                        {
+                            t.HasCheckConstraint("ck_shops_deposit_amount", "deposit_amount IS NULL OR deposit_amount >= 0");
+
+                            t.HasCheckConstraint("ck_shops_deposit_config", "NOT deposit_required OR (deposit_type IS NOT NULL AND deposit_amount IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Tag", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tags");
+
+                    b.HasIndex("Type", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tags_type_name");
+
+                    b.ToTable("tags");
                 });
 
             modelBuilder.Entity("Lovespot.DataAccess.Entities.User", b =>
@@ -268,7 +479,80 @@ namespace Lovespot.DataAccess.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_places_categories_category_id");
 
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_places_users_created_by");
+
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.PlaceImage", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.Place", null)
+                        .WithMany()
+                        .HasForeignKey("PlaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_place_images_places_place_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.PlaceTag", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.Place", null)
+                        .WithMany()
+                        .HasForeignKey("PlaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_place_tags_places_place_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.Tag", null)
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_place_tags_tags_tag_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.SavedPlace", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.Place", null)
+                        .WithMany()
+                        .HasForeignKey("PlaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_saved_places_places_place_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_saved_places_users_user_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Shop", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_shops_users_approved_by");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_shops_users_owner_user_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.Place", null)
+                        .WithMany()
+                        .HasForeignKey("PlaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_shops_places_place_id");
                 });
 #pragma warning restore 612, 618
         }
