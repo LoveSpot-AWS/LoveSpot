@@ -28,6 +28,8 @@ public class SchemaTests
         "ai_requests", "date_plans", "plan_items",
         // Billing
         "packages", "subscriptions", "payments",
+        // Bookings
+        "bookings",
     ];
 
     private static AppDbContext NewContext() => new(

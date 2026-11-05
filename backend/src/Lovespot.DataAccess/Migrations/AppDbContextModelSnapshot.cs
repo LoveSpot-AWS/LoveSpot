@@ -91,6 +91,103 @@ namespace Lovespot.DataAccess.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Booking", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("BookingTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("booking_time");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<string>("CancelledBy")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("cancelled_by");
+
+                    b.Property<DateTime?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("DepositAmount")
+                        .HasColumnType("integer")
+                        .HasColumnName("deposit_amount");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<int>("PartySize")
+                        .HasColumnType("integer")
+                        .HasColumnName("party_size");
+
+                    b.Property<Guid?>("PlanItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plan_item_id");
+
+                    b.Property<Guid>("ShopId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shop_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bookings");
+
+                    b.HasIndex("PlanItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_bookings_plan_item_not_cancelled")
+                        .HasFilter("plan_item_id IS NOT NULL AND status <> 'cancelled'");
+
+                    b.HasIndex("ShopId", "BookingTime")
+                        .HasDatabaseName("ix_bookings_shop_id_booking_time");
+
+                    b.HasIndex("Status", "BookingTime")
+                        .HasDatabaseName("ix_bookings_status_booking_time");
+
+                    b.HasIndex("UserId", "BookingTime")
+                        .HasDatabaseName("ix_bookings_user_id_booking_time");
+
+                    b.ToTable("bookings", t =>
+                        {
+                            t.HasCheckConstraint("ck_bookings_cancelled_by", "(status = 'cancelled') = (cancelled_by IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_bookings_deposit_amount", "deposit_amount >= 0");
+
+                            t.HasCheckConstraint("ck_bookings_party_size", "party_size > 0");
+
+                            t.HasCheckConstraint("ck_bookings_shop_cancel_reason", "cancelled_by IS DISTINCT FROM 'shop' OR cancel_reason IS NOT NULL");
+                        });
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Category", b =>
                 {
                     b.Property<int>("Id")
@@ -1659,6 +1756,29 @@ namespace Lovespot.DataAccess.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_blocks_users_blocker_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Booking", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.PlanItem", null)
+                        .WithMany()
+                        .HasForeignKey("PlanItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_bookings_plan_items_plan_item_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.Shop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bookings_shops_shop_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bookings_users_user_id");
                 });
 
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Comment", b =>

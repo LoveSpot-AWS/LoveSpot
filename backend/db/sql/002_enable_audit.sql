@@ -44,3 +44,6 @@ SELECT lovespot_enable_audit('plan_items');
 SELECT lovespot_enable_audit('packages');
 SELECT lovespot_enable_audit('subscriptions');
 SELECT lovespot_enable_audit('payments');
+
+-- Bookings
+SELECT lovespot_enable_audit('bookings');
