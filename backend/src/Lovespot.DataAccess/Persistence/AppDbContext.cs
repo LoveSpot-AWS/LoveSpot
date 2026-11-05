@@ -69,6 +69,12 @@ public sealed class AppDbContext : DbContext, IUnitOfWork
     // Bookings
     public DbSet<Booking> Bookings => Set<Booking>();
 
+    // Moderation
+    public DbSet<ViolationType> ViolationTypes => Set<ViolationType>();
+    public DbSet<Report> Reports => Set<Report>();
+    public DbSet<UserSanction> UserSanctions => Set<UserSanction>();
+    public DbSet<Appeal> Appeals => Set<Appeal>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);

@@ -47,3 +47,9 @@ SELECT lovespot_enable_audit('payments');
 
 -- Bookings
 SELECT lovespot_enable_audit('bookings');
+
+-- Moderation
+SELECT lovespot_enable_audit('violation_types');
+SELECT lovespot_enable_audit('reports');
+SELECT lovespot_enable_audit('user_sanctions');
+SELECT lovespot_enable_audit('appeals');

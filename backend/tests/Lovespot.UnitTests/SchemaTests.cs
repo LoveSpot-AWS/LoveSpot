@@ -30,6 +30,8 @@ public class SchemaTests
         "packages", "subscriptions", "payments",
         // Bookings
         "bookings",
+        // Moderation
+        "violation_types", "reports", "user_sanctions", "appeals",
     ];
 
     private static AppDbContext NewContext() => new(

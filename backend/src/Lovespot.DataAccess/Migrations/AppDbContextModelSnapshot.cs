@@ -65,6 +65,62 @@ namespace Lovespot.DataAccess.Migrations
                     b.ToTable("ai_requests");
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Appeal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("HandledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("handled_at");
+
+                    b.Property<Guid?>("HandledBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("handled_by");
+
+                    b.Property<Guid>("SanctionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sanction_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_appeals");
+
+                    b.HasIndex("HandledBy")
+                        .HasDatabaseName("ix_appeals_handled_by");
+
+                    b.HasIndex("SanctionId")
+                        .HasDatabaseName("ix_appeals_sanction_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_appeals_user_id");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("ix_appeals_status_created_at");
+
+                    b.ToTable("appeals");
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Block", b =>
                 {
                     b.Property<Guid>("BlockerId")
@@ -1316,6 +1372,77 @@ namespace Lovespot.DataAccess.Migrations
                     b.ToTable("reaction_types");
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Report", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("HandledBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("handled_by");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid?>("ReporterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reporter_id");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("target_type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reports");
+
+                    b.HasIndex("HandledBy")
+                        .HasDatabaseName("ix_reports_handled_by");
+
+                    b.HasIndex("ReporterId")
+                        .HasDatabaseName("ix_reports_reporter_id");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("ix_reports_status_created_at");
+
+                    b.HasIndex("TargetType", "TargetId")
+                        .HasDatabaseName("ix_reports_target_type_target_id");
+
+                    b.ToTable("reports", t =>
+                        {
+                            t.HasCheckConstraint("ck_reports_reporter", "source <> 'user' OR reporter_id IS NOT NULL");
+                        });
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.SavedPlace", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1708,6 +1835,93 @@ namespace Lovespot.DataAccess.Migrations
                     b.ToTable("user_interests");
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.UserSanction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("EndAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end_at");
+
+                    b.Property<Guid?>("IssuedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issued_by");
+
+                    b.Property<string>("LiftReason")
+                        .HasColumnType("text")
+                        .HasColumnName("lift_reason");
+
+                    b.Property<DateTime?>("LiftedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lifted_at");
+
+                    b.Property<Guid?>("LiftedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lifted_by");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid?>("ReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("report_id");
+
+                    b.Property<DateTime>("StartAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_at");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("type");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("ViolationTypeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("violation_type_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_user_sanctions");
+
+                    b.HasIndex("IssuedBy")
+                        .HasDatabaseName("ix_user_sanctions_issued_by");
+
+                    b.HasIndex("LiftedBy")
+                        .HasDatabaseName("ix_user_sanctions_lifted_by");
+
+                    b.HasIndex("ReportId")
+                        .HasDatabaseName("ix_user_sanctions_report_id");
+
+                    b.HasIndex("ViolationTypeId")
+                        .HasDatabaseName("ix_user_sanctions_violation_type_id");
+
+                    b.HasIndex("Type", "EndAt")
+                        .HasDatabaseName("ix_user_sanctions_type_end_at");
+
+                    b.HasIndex("UserId", "Type")
+                        .HasDatabaseName("ix_user_sanctions_user_id_type");
+
+                    b.ToTable("user_sanctions", t =>
+                        {
+                            t.HasCheckConstraint("ck_user_sanctions_lift", "lifted_at IS NULL OR (lifted_by IS NOT NULL AND lift_reason IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_user_sanctions_period", "end_at IS NULL OR end_at > start_at");
+                        });
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.UserSeekingGender", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1731,6 +1945,47 @@ namespace Lovespot.DataAccess.Migrations
                     b.ToTable("user_seeking_genders");
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.ViolationType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DefaultAction")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("default_action");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("severity");
+
+                    b.HasKey("Id")
+                        .HasName("pk_violation_types");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_violation_types_name");
+
+                    b.ToTable("violation_types");
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.AiRequest", b =>
                 {
                     b.HasOne("Lovespot.DataAccess.Entities.User", null)
@@ -1739,6 +1994,29 @@ namespace Lovespot.DataAccess.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_ai_requests_users_user_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Appeal", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("HandledBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_appeals_users_handled_by");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.UserSanction", null)
+                        .WithMany()
+                        .HasForeignKey("SanctionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_appeals_user_sanctions_sanction_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_appeals_users_user_id");
                 });
 
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Block", b =>
@@ -2134,6 +2412,21 @@ namespace Lovespot.DataAccess.Migrations
                         .HasConstraintName("fk_reactions_users_user_id");
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.Report", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("HandledBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_reports_users_handled_by");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReporterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_reports_users_reporter_id");
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.SavedPlace", b =>
                 {
                     b.HasOne("Lovespot.DataAccess.Entities.Place", null)
@@ -2249,6 +2542,41 @@ namespace Lovespot.DataAccess.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_user_interests_users_user_id");
+                });
+
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.UserSanction", b =>
+                {
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("IssuedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_user_sanctions_users_issued_by");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("LiftedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_user_sanctions_users_lifted_by");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.Report", null)
+                        .WithMany()
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_user_sanctions_reports_report_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_sanctions_users_user_id");
+
+                    b.HasOne("Lovespot.DataAccess.Entities.ViolationType", null)
+                        .WithMany()
+                        .HasForeignKey("ViolationTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_sanctions_violation_types_violation_type_id");
                 });
 
             modelBuilder.Entity("Lovespot.DataAccess.Entities.UserSeekingGender", b =>
