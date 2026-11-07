@@ -1,0 +1,178 @@
+# Messaging – nhắn tin người dùng với người dùng, khách với Shop, Shop với khách.
+# Luồng: hai Member match → mở cuộc trò chuyện → gửi, đọc, xóa tin → chặn → khách nhắn Shop.
+# Cần: API ở Development, đã chạy db/sql/dev_seed.sql. Phần Shop cần một Shop đã duyệt: chạy places.http trước
+# rồi điền @shopId (id trong GET /api/shop của tài khoản Shop).
+# Realtime: kết nối /hubs/chat, nghe "message", "message_deleted", "conversation_read", "notification".
+# Thử lại từ đầu thì đổi @run sang giá trị mới.
+
+@baseUrl = http://localhost:5080
+@run = msg-demo-1
+@shopId = 00000000-0000-0000-0000-000000000000
+
+### ---------- Chuẩn bị: hai Member ----------
+
+# @name genders
+GET {{baseUrl}}/api/genders
+
+###
+# @name an
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-an", "email": "{{run}}-an@lovespot.local" }
+
+###
+# @name anProfile
+POST {{baseUrl}}/api/me/profile
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "fullName": "An Nhắn",
+  "birthDate": "1998-05-20",
+  "genderId": {{genders.response.body.$[0].id}},
+  "seekingGenderIds": [{{genders.response.body.$[1].id}}],
+  "policyVersion": "dev-1"
+}
+
+###
+# @name binh
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-binh", "email": "{{run}}-binh@lovespot.local" }
+
+###
+# @name binhProfile
+POST {{baseUrl}}/api/me/profile
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Bình Nhắn",
+  "birthDate": "1999-08-10",
+  "genderId": {{genders.response.body.$[1].id}},
+  "seekingGenderIds": [{{genders.response.body.$[0].id}}],
+  "policyVersion": "dev-1"
+}
+
+### Lỗi: chưa match, chưa kết nối → 403 MSG_CANNOT_START, reason = no_relationship (BR-MSG-02)
+POST {{baseUrl}}/api/conversations/direct
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "userId": "{{binhProfile.response.body.id}}" }
+
+### Hai người thích nhau → match
+POST {{baseUrl}}/api/matching/swipes
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "toUserId": "{{binhProfile.response.body.id}}", "action": "like" }
+
+###
+POST {{baseUrl}}/api/matching/swipes
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{ "toUserId": "{{anProfile.response.body.id}}", "action": "like" }
+
+### ---------- Người dùng với người dùng ----------
+
+### Mở cuộc trò chuyện; gọi lại (từ An hay Bình) đều trả cùng một cuộc trò chuyện (BR-MSG-01)
+# @name direct
+POST {{baseUrl}}/api/conversations/direct
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "userId": "{{binhProfile.response.body.id}}" }
+
+### Gửi tin: nội dung được bỏ khoảng trắng đầu cuối; Bình nhận thông báo "message" và sự kiện "message"
+# @name msg1
+POST {{baseUrl}}/api/conversations/{{direct.response.body.id}}/messages
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "content": "  Chào Bình!  " }
+
+### Tin thứ hai: không tạo thêm thông báo vì Bình còn một thông báo "message" chưa đọc (BR-MSG-11)
+POST {{baseUrl}}/api/conversations/{{direct.response.body.id}}/messages
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "content": "Tối nay đi cà phê không?" }
+
+### Lỗi: rỗng sau khi bỏ khoảng trắng → 400 VALIDATION_FAILED (BR-MSG-13)
+POST {{baseUrl}}/api/conversations/{{direct.response.body.id}}/messages
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "content": "   " }
+
+### Danh sách của Bình: tin cuối, số tin chưa đọc, canSend
+GET {{baseUrl}}/api/conversations
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### Tin nhắn, mới nhất trước; trang sau gửi cursor = nextCursor
+GET {{baseUrl}}/api/conversations/{{direct.response.body.id}}/messages?limit=20
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### Bình đọc: tin của An và thông báo "message" thành đã đọc; An nhận "conversation_read"
+POST {{baseUrl}}/api/conversations/{{direct.response.body.id}}/read
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### An xóa tin của mình: cả hai thấy isDeleted = true, không có content (BR-MSG-12)
+DELETE {{baseUrl}}/api/messages/{{msg1.response.body.id}}
+Authorization: Bearer {{an.response.body.accessToken}}
+
+###
+GET {{baseUrl}}/api/conversations/{{direct.response.body.id}}/messages
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### Lỗi: Bình xóa tin của An → 404 MSG_MESSAGE_NOT_FOUND
+DELETE {{baseUrl}}/api/messages/{{msg1.response.body.id}}
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### Bình chặn An: lịch sử vẫn xem được, canSend = false, reason = blocked (BR-MAT-11)
+PUT {{baseUrl}}/api/blocks/{{anProfile.response.body.id}}
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+###
+GET {{baseUrl}}/api/conversations/{{direct.response.body.id}}
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Lỗi: gửi khi bị chặn → 403 MSG_CANNOT_SEND, reason = blocked
+POST {{baseUrl}}/api/conversations/{{direct.response.body.id}}/messages
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "content": "?" }
+
+###
+DELETE {{baseUrl}}/api/blocks/{{anProfile.response.body.id}}
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### ---------- Khách với Shop (điền @shopId) ----------
+
+### Member nhắn Shop đã duyệt, không cần đặt chỗ (BR-MSG-08); bên kia hiện tên và ảnh quán (BR-MSG-04)
+# @name shopConv
+POST {{baseUrl}}/api/conversations/shop
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "shopId": "{{shopId}}" }
+
+###
+POST {{baseUrl}}/api/conversations/{{shopConv.response.body.id}}/messages
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "content": "Quán còn bàn tối nay không?" }
+
+### Shop trả lời bằng token tài khoản Shop ở places.http: khách đã nhắn trước nên Shop gửi được (BR-MSG-09).
+# Shop nhắn trước cho khách có đơn đặt chỗ (mọi trạng thái): POST /api/shop/conversations { "userId": "..." }
+# POST {{baseUrl}}/api/conversations/{{shopConv.response.body.id}}/messages
+# Authorization: Bearer <token Shop>
+# Content-Type: application/json
+#
+# { "content": "Còn ạ" }

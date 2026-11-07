@@ -14,6 +14,9 @@ public interface IBookingRepository
     /// <summary>Có đơn của khách ở Shop do người dùng này sở hữu, với trạng thái trong danh sách và giờ hẹn sau <paramref name="after"/>.</summary>
     Task<bool> AnyForShopOwnerAsync(
         Guid ownerUserId, IReadOnlyCollection<BookingStatus> statuses, DateTime after, CancellationToken ct);
+
+    /// <summary>Trong <paramref name="userIds"/>, những khách có đơn đặt chỗ (mọi trạng thái) với Shop.</summary>
+    Task<HashSet<Guid>> GetCustomersWithBookingsAsync(Guid shopId, IReadOnlyCollection<Guid> userIds, CancellationToken ct);
 }
 
 public sealed class BookingRepository(AppDbContext db) : IBookingRepository
@@ -31,4 +34,12 @@ public sealed class BookingRepository(AppDbContext db) : IBookingRepository
             .Where(b => statuses.Contains(b.Status) && b.BookingTime > after)
             .Join(db.Shops.Where(s => s.OwnerUserId == ownerUserId), b => b.ShopId, s => s.Id, (b, _) => b)
             .AnyAsync(ct);
+
+    public async Task<HashSet<Guid>> GetCustomersWithBookingsAsync(
+        Guid shopId, IReadOnlyCollection<Guid> userIds, CancellationToken ct) =>
+        (await db.Bookings.AsNoTracking()
+            .Where(b => b.ShopId == shopId && userIds.Contains(b.UserId))
+            .Select(b => b.UserId)
+            .Distinct()
+            .ToListAsync(ct)).ToHashSet();
 }

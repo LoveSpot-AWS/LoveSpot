@@ -56,14 +56,32 @@ public interface INotifier
         CancellationToken ct);
 }
 
-/// <summary>Đẩy một thông báo đã lưu tới người nhận đang mở web. Lớp API cài đặt bằng SignalR.</summary>
-public interface INotificationPusher
+/// <summary>Đẩy một sự kiện tới mọi kết nối đang mở của một người dùng. Lớp API cài đặt bằng SignalR.</summary>
+public interface IRealtimePusher
 {
-    Task PushAsync(Guid recipientId, NotificationDto notification, CancellationToken ct);
+    Task PushAsync(Guid userId, string eventName, object payload, CancellationToken ct);
+}
+
+/// <summary>Tên sự kiện realtime gửi xuống web.</summary>
+public static class RealtimeEvents
+{
+    public const string Notification = "notification";
+    public const string Message = "message";
+    public const string MessageDeleted = "message_deleted";
+    public const string ConversationRead = "conversation_read";
 }
 
 /// <summary>
-/// Lớp API gọi sau khi request xử lý thành công (dữ liệu đã commit) để đẩy các thông báo của request đó.
+/// Xếp một sự kiện realtime chờ đẩy. Sự kiện chỉ được đẩy khi request thành công (dữ liệu đã commit),
+/// cùng cơ chế với thông báo (<see cref="INotificationDispatcher"/>).
+/// </summary>
+public interface IRealtimeOutbox
+{
+    void Enqueue(Guid userId, string eventName, object payload);
+}
+
+/// <summary>
+/// Lớp API gọi sau khi request xử lý thành công (dữ liệu đã commit) để đẩy các thông báo và sự kiện realtime của request đó.
 /// Request lỗi thì không gọi: transaction đã rollback nên thông báo cũng không được lưu.
 /// </summary>
 public interface INotificationDispatcher
@@ -77,16 +95,16 @@ public interface INotificationDispatcher
     void DiscardPending();
 }
 
-/// <summary>Một đối tượng mỗi request, giữ thông báo chờ đẩy.</summary>
+/// <summary>Một đối tượng mỗi request, giữ thông báo và sự kiện realtime chờ đẩy.</summary>
 public sealed class Notifier(
     INotificationRepository notifications,
     IRelationshipRepository relationships,
     IUserRepository users,
-    INotificationPusher pusher,
+    IRealtimePusher pusher,
     TimeProvider clock,
-    ILogger<Notifier> logger) : INotifier, INotificationDispatcher
+    ILogger<Notifier> logger) : INotifier, IRealtimeOutbox, INotificationDispatcher
 {
-    private readonly List<(Guid RecipientId, NotificationDto Dto)> _pending = [];
+    private readonly List<(Guid UserId, string EventName, object Payload)> _pending = [];
 
     /// <summary>
     /// BR-MAT-11: người bị chặn không nhận thông báo. Người nhận và người gây ra đã chặn nhau (một trong hai chiều)
@@ -121,8 +139,10 @@ public sealed class Notifier(
             CreatedAt = clock.GetUtcNow().UtcDateTime,
         };
         notifications.Add(notification);
-        _pending.Add((recipientId, NotificationService.ToDto(notification, actor)));
+        Enqueue(recipientId, RealtimeEvents.Notification, NotificationService.ToDto(notification, actor));
     }
+
+    public void Enqueue(Guid userId, string eventName, object payload) => _pending.Add((userId, eventName, payload));
 
     public void DiscardPending() => _pending.Clear();
 
@@ -131,16 +151,16 @@ public sealed class Notifier(
         var batch = _pending.ToList();
         _pending.Clear();
 
-        foreach (var (recipientId, dto) in batch)
+        foreach (var (userId, eventName, payload) in batch)
         {
             try
             {
-                await pusher.PushAsync(recipientId, dto, ct);
+                await pusher.PushAsync(userId, eventName, payload, ct);
             }
-            // Đẩy realtime lỗi thì thông báo vẫn đã lưu; người nhận thấy khi mở danh sách.
+            // Đẩy realtime lỗi thì dữ liệu vẫn đã lưu; người nhận thấy khi tải lại danh sách.
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Không đẩy được thông báo {NotificationId}", dto.Id);
+                logger.LogWarning(ex, "Không đẩy được sự kiện {EventName} tới {UserId}", eventName, userId);
             }
         }
     }

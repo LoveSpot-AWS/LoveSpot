@@ -47,7 +47,7 @@ Module là thư mục cùng tên ở cả ba lớp. `Places` là mẫu đầu-cu
 | --- | --- | --- | --- |
 | Accounts | UC-ACC-01..07 | users, consents, genders, user_seeking_genders, user_interests | **Có service**: hoàn tất hồ sơ, đăng nhập (mở lại tài khoản tự khóa), xem và sửa hồ sơ, tự khóa. Chưa có: rút đồng ý, xóa tài khoản, xác thực số điện thoại. Đăng nhập qua Cognito (users.cognito_sub), không có bảng user_identities |
 | Relationships | UC-MAT-01..12 | swipes, matches, couples, connections, follows, blocks | **Có service**: gợi ý và quẹt (khóa theo cặp để hai người thích nhau cùng lúc vẫn tạo match), match, Couple (công khai theo từng người, BR-MAT-05), kết nối, follow người dùng và trang Shop, chặn, tìm kiếm và hồ sơ công khai |
-| Messaging | UC-MSG-01..04 | conversations, messages | Có entity; chưa có service; ChatHub đã có khung |
+| Messaging | UC-MSG-01..04 | conversations, messages | **Có service**: mở cuộc trò chuyện (direct, khách với Shop, Shop với khách), gửi tin có kiểm tra quyền ở mỗi lần gửi (BR-MSG-05), đọc, xóa mềm; realtime message, message_deleted, conversation_read qua ChatHub. Chưa có: gửi ảnh (BR-MSG-13) |
 | Places | UC-PLC-01..09 | places, categories, tags, place_tags, place_images, saved_places, shops | **Có service**: xem, lọc, lưu địa điểm; đề xuất và Staff duyệt; Shop đăng ký hai bước (BR-PLC-11), Admin duyệt; cấu hình cọc. Chưa có: nạp dữ liệu (UC-PLC-09), chỉ đường (web gọi Map Service) |
 | Social | UC-SOC-01..11 | posts, post_images, comments, reactions, reaction_types, mentions, saved_posts | Có entity; chưa có service |
 | AiPlans | UC-AI-01..03 | ai_requests, date_plans, plan_items | Có entity; chưa có service; có IAiClient. Chưa có profiles, ai_suggestion_results |

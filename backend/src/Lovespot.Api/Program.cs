@@ -29,7 +29,7 @@ builder.AddLovespotAuth();
 // Thời gian thực.
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IUserIdProvider, AccountUserIdProvider>();
-builder.Services.AddSingleton<Lovespot.Business.Notifications.INotificationPusher, SignalRNotificationPusher>();
+builder.Services.AddSingleton<Lovespot.Business.Notifications.IRealtimePusher, SignalRRealtimePusher>();
 
 // Việc định kỳ.
 builder.Services.AddHostedService<ScheduledJobsService>();

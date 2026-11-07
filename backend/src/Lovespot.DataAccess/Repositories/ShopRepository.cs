@@ -7,6 +7,10 @@ namespace Lovespot.DataAccess.Repositories;
 /// <summary>Một dòng trong hàng đợi duyệt Shop: Shop kèm địa điểm và tài khoản chủ quán.</summary>
 public sealed record ShopWithDetails(Shop Shop, Place Place, User Owner);
 
+/// <summary>Thông tin hiển thị một Shop: tên, ảnh đầu tiên của địa điểm, trạng thái Shop và tài khoản chủ quán.</summary>
+public sealed record ShopCard(
+    Guid ShopId, Guid OwnerUserId, ShopStatus Status, string BusinessName, string? ImageUrl, UserStatus OwnerStatus);
+
 /// <summary>Truy cập shops.</summary>
 public interface IShopRepository
 {
@@ -29,6 +33,9 @@ public interface IShopRepository
 
     /// <summary>Shop theo trạng thái, cũ nhất trước, kèm địa điểm và chủ quán.</summary>
     Task<IReadOnlyList<ShopWithDetails>> ListAsync(ShopStatus status, int skip, int take, CancellationToken ct);
+
+    /// <summary>Thẻ hiển thị của các Shop; ảnh là place_images có sort_order nhỏ nhất của địa điểm.</summary>
+    Task<IReadOnlyDictionary<Guid, ShopCard>> GetCardsAsync(IReadOnlyCollection<Guid> shopIds, CancellationToken ct);
 
     void Add(Shop shop);
 }
@@ -69,6 +76,20 @@ public sealed class ShopRepository(AppDbContext db) : IShopRepository
             .Take(take)
             .Select(x => new ShopWithDetails(x.s, x.p, x.u))
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyDictionary<Guid, ShopCard>> GetCardsAsync(
+        IReadOnlyCollection<Guid> shopIds, CancellationToken ct) =>
+        await db.Shops.AsNoTracking()
+            .Where(s => shopIds.Contains(s.Id))
+            .Join(db.Users.IgnoreQueryFilters(), s => s.OwnerUserId, u => u.Id, (s, u) => new ShopCard(
+                s.Id,
+                s.OwnerUserId,
+                s.Status,
+                s.BusinessName,
+                db.PlaceImages.Where(i => i.PlaceId == s.PlaceId).OrderBy(i => i.SortOrder).ThenBy(i => i.Id)
+                    .Select(i => i.Url).FirstOrDefault(),
+                u.DeletedAt != null ? UserStatus.Deactivated : u.Status))
+            .ToDictionaryAsync(c => c.ShopId, ct);
 
     public void Add(Shop shop) => db.Shops.Add(shop);
 }

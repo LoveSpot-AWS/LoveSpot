@@ -4,13 +4,11 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace Lovespot.Api.Hubs;
 
-/// <summary>Đẩy thông báo tới nhóm "user:{id}" của ChatHub, sự kiện "notification".</summary>
-public sealed class SignalRNotificationPusher(IHubContext<ChatHub> hub) : INotificationPusher
+/// <summary>Đẩy sự kiện (thông báo, tin nhắn) tới nhóm "user:{id}" của ChatHub.</summary>
+public sealed class SignalRRealtimePusher(IHubContext<ChatHub> hub) : IRealtimePusher
 {
-    public const string EventName = "notification";
-
-    public Task PushAsync(Guid recipientId, NotificationDto notification, CancellationToken ct) =>
-        hub.Clients.Group($"user:{recipientId}").SendAsync(EventName, notification, ct);
+    public Task PushAsync(Guid userId, string eventName, object payload, CancellationToken ct) =>
+        hub.Clients.Group($"user:{userId}").SendAsync(eventName, payload, ct);
 }
 
 /// <summary>

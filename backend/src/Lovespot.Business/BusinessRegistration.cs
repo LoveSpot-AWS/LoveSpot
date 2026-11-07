@@ -2,6 +2,7 @@ using FluentValidation;
 using Lovespot.Business.Accounts;
 using Lovespot.Business.Common;
 using Lovespot.Business.Jobs;
+using Lovespot.Business.Messaging;
 using Lovespot.Business.Notifications;
 using Lovespot.Business.Places;
 using Lovespot.Business.Relationships;
@@ -17,7 +18,7 @@ public static class BusinessRegistration
     /// <summary>
     /// Đăng ký lớp Business, và qua đó lớp Data Access. Lớp API chỉ gọi hàm này,
     /// nên API không cần biết DbContext hay repository.
-    /// Yêu cầu: lớp API đã đăng ký ICurrentUser và INotificationPusher.
+    /// Yêu cầu: lớp API đã đăng ký ICurrentUser và IRealtimePusher.
     /// </summary>
     public static IServiceCollection AddBusiness(this IServiceCollection services, IConfiguration configuration)
     {
@@ -43,6 +44,7 @@ public static class BusinessRegistration
         services.AddScoped<Notifier>();
         services.AddScoped<INotifier>(sp => sp.GetRequiredService<Notifier>());
         services.AddScoped<INotificationDispatcher>(sp => sp.GetRequiredService<Notifier>());
+        services.AddScoped<IRealtimeOutbox>(sp => sp.GetRequiredService<Notifier>());
         services.AddScoped<INotificationService, NotificationService>();
 
         services.AddScoped<RelationshipGuard>();
@@ -53,6 +55,7 @@ public static class BusinessRegistration
         services.AddScoped<IFollowService, FollowService>();
         services.AddScoped<IBlockService, BlockService>();
         services.AddScoped<IUserDirectoryService, UserDirectoryService>();
+        services.AddScoped<IMessagingService, MessagingService>();
 
         // Việc định kỳ.
         services.AddSingleton<IScheduledJobRunner, ScheduledJobRunner>();

@@ -41,6 +41,7 @@ public static class DataAccessRegistration
         services.AddScoped<IShopRepository, ShopRepository>();
         services.AddScoped<IRelationshipRepository, RelationshipRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IMessagingRepository, MessagingRepository>();
 
         services.AddScoped<IExclusiveLock, PostgresExclusiveLock>();
 

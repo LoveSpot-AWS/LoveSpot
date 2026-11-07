@@ -66,6 +66,9 @@ public interface IRelationshipRepository
 
     void AddMatch(Match match);
 
+    /// <summary>Trong <paramref name="among"/>, những người đang có match active với <paramref name="userId"/>.</summary>
+    Task<HashSet<Guid>> GetActiveMatchPartnerIdsAsync(Guid userId, IReadOnlyCollection<Guid> among, CancellationToken ct);
+
     // ---------- Couple ----------
 
     Task<Couple?> GetCoupleForUpdateAsync(Guid id, CancellationToken ct);
@@ -112,6 +115,9 @@ public interface IRelationshipRepository
         Guid userId, ConnectionStatus status, bool? outgoing, UserStatus otherStatus, int skip, int take, CancellationToken ct);
 
     void AddConnection(Connection connection);
+
+    /// <summary>Trong <paramref name="among"/>, những người đã kết nối (accepted) với <paramref name="userId"/>.</summary>
+    Task<HashSet<Guid>> GetConnectedIdsAsync(Guid userId, IReadOnlyCollection<Guid> among, CancellationToken ct);
 
     // ---------- Follow ----------
 
@@ -241,6 +247,14 @@ public sealed class RelationshipRepository(AppDbContext db) : IRelationshipRepos
 
     public void AddMatch(Match match) => db.Matches.Add(match);
 
+    public async Task<HashSet<Guid>> GetActiveMatchPartnerIdsAsync(
+        Guid userId, IReadOnlyCollection<Guid> among, CancellationToken ct) =>
+        (await db.Matches.AsNoTracking()
+            .Where(m => m.Status == MatchStatus.Active && (m.User1Id == userId || m.User2Id == userId))
+            .Select(m => m.User1Id == userId ? m.User2Id : m.User1Id)
+            .Where(id => among.Contains(id))
+            .ToListAsync(ct)).ToHashSet();
+
     // ---------- Couple ----------
 
     public Task<Couple?> GetCoupleForUpdateAsync(Guid id, CancellationToken ct) =>
@@ -315,6 +329,14 @@ public sealed class RelationshipRepository(AppDbContext db) : IRelationshipRepos
     }
 
     public void AddConnection(Connection connection) => db.Connections.Add(connection);
+
+    public async Task<HashSet<Guid>> GetConnectedIdsAsync(
+        Guid userId, IReadOnlyCollection<Guid> among, CancellationToken ct) =>
+        (await db.Connections.AsNoTracking()
+            .Where(c => c.Status == ConnectionStatus.Accepted && (c.RequesterId == userId || c.AddresseeId == userId))
+            .Select(c => c.RequesterId == userId ? c.AddresseeId : c.RequesterId)
+            .Where(id => among.Contains(id))
+            .ToListAsync(ct)).ToHashSet();
 
     // ---------- Follow ----------
 

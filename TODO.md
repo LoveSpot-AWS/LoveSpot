@@ -15,6 +15,10 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 - [ ] Đọc email qua `/oauth2/userInfo` (access token không có claim email): thay `TokenClaimsIdentityProvider` bằng bản gọi userInfo, giữ interface `IExternalIdentityProvider`.
 - [ ] Đặt `Auth__Mode=Cognito`, `Auth__Authority`, `Auth__Audience` trên môi trường AWS.
 
+## Khi chốt nơi lưu ảnh (S3)
+
+- [ ] BR-MSG-13: gửi ảnh trong tin nhắn (phase 1 chỉ có chữ).
+
 ## Thông báo
 
 - [ ] Kênh email khi người dùng không mở web: chưa có nhà cung cấp (SES). Gắn vào `Notifier` khi chọn xong.
@@ -22,6 +26,7 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 
 ## Khi làm module Moderation / xóa tài khoản
 
+- [ ] BR-MSG-07 (còn Đề xuất): khi xử lý báo cáo tin nhắn, Staff chỉ xem tin bị báo cáo và vài tin trước sau.
 - [ ] BR-MAT-16: ban vĩnh viễn hoặc xóa tài khoản thì Couple active kết thúc (`end_reason` = `banned` / `account_deleted`).
 
 ## Khi làm module AiPlans

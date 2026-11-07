@@ -23,6 +23,15 @@ public interface INotificationRepository
 
     Task<Notification?> GetForUpdateAsync(Guid id, Guid recipientId, CancellationToken ct);
 
+    /// <summary>Người nhận đang có thông báo chưa đọc cùng loại và cùng đối tượng.</summary>
+    Task<bool> HasUnreadAsync(
+        Guid recipientId, NotificationType type, NotificationTargetType targetType, Guid targetId, CancellationToken ct);
+
+    /// <summary>Đánh dấu đã đọc thông báo chưa đọc cùng loại và cùng đối tượng; chạy ngay một câu UPDATE.</summary>
+    Task<int> MarkReadByTargetAsync(
+        Guid recipientId, NotificationType type, NotificationTargetType targetType, Guid targetId, DateTime readAt,
+        CancellationToken ct);
+
     /// <summary>Đánh dấu đã đọc mọi thông báo chưa đọc, chạy ngay một câu UPDATE (không chờ SaveChanges).</summary>
     Task<int> MarkAllReadAsync(Guid recipientId, DateTime readAt, CancellationToken ct);
 }
@@ -57,6 +66,19 @@ public sealed class NotificationRepository(AppDbContext db) : INotificationRepos
 
     public Task<Notification?> GetForUpdateAsync(Guid id, Guid recipientId, CancellationToken ct) =>
         db.Notifications.FirstOrDefaultAsync(n => n.Id == id && n.RecipientId == recipientId, ct);
+
+    public Task<bool> HasUnreadAsync(
+        Guid recipientId, NotificationType type, NotificationTargetType targetType, Guid targetId, CancellationToken ct) =>
+        db.Notifications.AnyAsync(n => n.RecipientId == recipientId && n.ReadAt == null
+            && n.Type == type && n.TargetType == targetType && n.TargetId == targetId, ct);
+
+    public Task<int> MarkReadByTargetAsync(
+        Guid recipientId, NotificationType type, NotificationTargetType targetType, Guid targetId, DateTime readAt,
+        CancellationToken ct) =>
+        db.Notifications
+            .Where(n => n.RecipientId == recipientId && n.ReadAt == null
+                && n.Type == type && n.TargetType == targetType && n.TargetId == targetId)
+            .ExecuteUpdateAsync(s => s.SetProperty(n => n.ReadAt, readAt), ct);
 
     public Task<int> MarkAllReadAsync(Guid recipientId, DateTime readAt, CancellationToken ct) =>
         db.Notifications
