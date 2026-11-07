@@ -1,4 +1,5 @@
 using FluentValidation;
+using Lovespot.Business.Accounts;
 using Lovespot.Business.Common;
 using Lovespot.Business.Jobs;
 using Lovespot.Business.Places;
@@ -19,7 +20,12 @@ public static class BusinessRegistration
     public static IServiceCollection AddBusiness(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddDataAccess(configuration);
-        services.AddScoped<IAuditActorProvider, CurrentUserAuditActorProvider>();
+        // Một đối tượng mỗi request cho cả hai interface, để ActAsUser có tác dụng với nhật ký của chính request đó.
+        services.AddScoped<CurrentUserAuditActorProvider>();
+        services.AddScoped<IAuditActorProvider>(sp => sp.GetRequiredService<CurrentUserAuditActorProvider>());
+        services.AddScoped<IAuditActorScope>(sp => sp.GetRequiredService<CurrentUserAuditActorProvider>());
+        services.AddScoped<IAccountContextResolver, AccountContextResolver>();
+        services.AddSingleton(TimeProvider.System);
 
         services.AddValidatorsFromAssembly(typeof(BusinessRegistration).Assembly);
 

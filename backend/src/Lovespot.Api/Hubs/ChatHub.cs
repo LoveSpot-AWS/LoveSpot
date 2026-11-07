@@ -22,9 +22,9 @@ public sealed class ChatHub : Hub
     }
 }
 
-/// <summary>SignalR lấy định danh người dùng từ claim "sub".</summary>
-public sealed class SubUserIdProvider : IUserIdProvider
+/// <summary>SignalR lấy định danh người dùng là users.id (claim do AccountContextMiddleware thêm), không phải sub.</summary>
+public sealed class AccountUserIdProvider : IUserIdProvider
 {
     public string? GetUserId(HubConnectionContext connection) =>
-        connection.User.FindFirst(Auth.JwtClaims.Subject)?.Value;
+        connection.User.FindFirst(Auth.JwtClaims.UserId)?.Value;
 }

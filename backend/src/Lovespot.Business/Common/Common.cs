@@ -4,10 +4,17 @@ namespace Lovespot.Business.Common;
 /// Lỗi nghiệp vụ. Code là mã ổn định để FE xử lý, dạng MODULE_LY_DO, ví dụ BKG_SHOP_NOT_APPROVED.
 /// Lớp API đổi thành ProblemDetails (RFC 9457).
 /// </summary>
-public class AppException(string code, string message, int statusCode = 400) : Exception(message)
+public class AppException(
+    string code,
+    string message,
+    int statusCode = 400,
+    IReadOnlyDictionary<string, object?>? details = null) : Exception(message)
 {
     public string Code { get; } = code;
     public int StatusCode { get; } = statusCode;
+
+    /// <summary>Dữ liệu thêm cho FE (ví dụ số đơn sắp tới), đưa vào ProblemDetails cạnh "code".</summary>
+    public IReadOnlyDictionary<string, object?>? Details { get; } = details;
 }
 
 public sealed class NotFoundException(string code, string message) : AppException(code, message, 404)
@@ -18,7 +25,8 @@ public sealed class ForbiddenException(string code, string message) : AppExcepti
 {
 }
 
-public sealed class ConflictException(string code, string message) : AppException(code, message, 409)
+public sealed class ConflictException(string code, string message, IReadOnlyDictionary<string, object?>? details = null)
+    : AppException(code, message, 409, details)
 {
 }
 
@@ -41,11 +49,51 @@ public static class Roles
     public static readonly IReadOnlyList<string> All = [Member, Shop, Staff, Admin];
 }
 
-/// <summary>Người đang gọi API. Lớp API cài đặt từ JWT; việc định kỳ không có người dùng.</summary>
+/// <summary>Trạng thái tài khoản dạng chuỗi (BR-ACC-04), dùng ở lớp API giống <see cref="Roles"/>.</summary>
+public static class AccountStatuses
+{
+    public const string Active = "active";
+    public const string Deactivated = "deactivated";
+    public const string Suspended = "suspended";
+    public const string Banned = "banned";
+}
+
+/// <summary>
+/// Người đang gọi API, đã tra trong bảng users. Lớp API cài đặt; việc định kỳ không có người dùng.
+/// Vai trò và trạng thái luôn đọc từ cơ sở dữ liệu, không đọc từ token.
+/// </summary>
 public interface ICurrentUser
 {
+    /// <summary>Null khi là Guest, hoặc khi đã đăng nhập nhưng chưa hoàn tất hồ sơ (chưa có dòng users).</summary>
     Guid? UserId { get; }
 
-    /// <summary>Một giá trị trong <see cref="Roles"/>, hoặc null khi là Guest.</summary>
+    /// <summary>Một giá trị trong <see cref="Roles"/>, hoặc null khi chưa có dòng users.</summary>
     string? Role { get; }
+
+    /// <summary>Một giá trị trong <see cref="AccountStatuses"/>, hoặc null khi chưa có dòng users.</summary>
+    string? Status { get; }
+}
+
+/// <summary>Danh tính do nhà cung cấp đăng nhập xác nhận (Cognito, hoặc token dev ở môi trường Development).</summary>
+public sealed record ExternalIdentity(string Subject, string? Email, bool EmailVerified);
+
+/// <summary>
+/// Đọc danh tính đăng nhập của request hiện tại. Lớp API cài đặt: hiện đọc claim sub, email, email_verified
+/// trong token. Nếu sau này dùng access token của Cognito (không có email) thì thay bản cài đặt
+/// bằng bản gọi /oauth2/userInfo, lớp Business không đổi.
+/// </summary>
+public interface IExternalIdentityProvider
+{
+    /// <summary>Null khi request không có token hợp lệ.</summary>
+    Task<ExternalIdentity?> GetAsync(CancellationToken ct);
+}
+
+/// <summary>Tài khoản ứng với một danh tính đăng nhập: id, vai trò, trạng thái đọc từ bảng users.</summary>
+public sealed record AccountContext(Guid UserId, string Role, string Status);
+
+/// <summary>Lớp API gọi ở mỗi request đã xác thực để biết người gọi là ai trong Lovespot.</summary>
+public interface IAccountContextResolver
+{
+    /// <summary>Null khi chưa có dòng users cho danh tính này (chưa hoàn tất hồ sơ, hoặc đã xóa).</summary>
+    Task<AccountContext?> FindAsync(string subject, CancellationToken ct);
 }

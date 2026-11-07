@@ -16,12 +16,7 @@ public sealed class AppExceptionHandler(IProblemDetailsService problemDetails) :
     {
         ProblemDetails? details = exception switch
         {
-            AppException app => new ProblemDetails
-            {
-                Status = app.StatusCode,
-                Title = app.Message,
-                Extensions = { ["code"] = app.Code },
-            },
+            AppException app => ToProblem(app),
             ValidationException validation => new ValidationProblemDetails(
                 validation.Errors
                     .GroupBy(e => e.PropertyName)
@@ -46,5 +41,22 @@ public sealed class AppExceptionHandler(IProblemDetailsService problemDetails) :
             ProblemDetails = details,
             Exception = exception,
         });
+    }
+
+    private static ProblemDetails ToProblem(AppException app)
+    {
+        var details = new ProblemDetails
+        {
+            Status = app.StatusCode,
+            Title = app.Message,
+            Extensions = { ["code"] = app.Code },
+        };
+
+        foreach (var (key, value) in app.Details ?? new Dictionary<string, object?>())
+        {
+            details.Extensions[key] = value;
+        }
+
+        return details;
     }
 }

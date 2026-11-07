@@ -49,6 +49,12 @@ Sau mỗi lần `database update` có bảng mới, bật lại trigger nhật k
 docker compose exec -T postgres psql -U lovespot -d lovespot < backend/db/sql/002_enable_audit.sql
 ```
 
+Dữ liệu thử cho máy local (tài khoản `dev-admin`, `dev-staff`), chạy lại được nhiều lần:
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U lovespot -d lovespot -v ON_ERROR_STOP=1 -f db/sql/dev_seed.sql
+```
+
 Chạy API và test:
 
 ```powershell
@@ -80,9 +86,9 @@ cd admin && npm install && npm run dev           # Web quản trị, http://loca
 - Lỗi API theo ProblemDetails kèm `code` (vd. `PLC_NOT_FOUND`).
 - Nhật ký: trigger PostgreSQL ghi `audit_logs`; API gán người thay đổi qua `SET LOCAL` trong mỗi transaction.
 - Ghi mã quy tắc (vd. `BR-BKG-09`) trong comment ở chỗ cài đặt quy tắc đó.
-- `/api/dev/token` chỉ để thử khi chưa có đăng nhập thật; chỉ chạy ở môi trường Development.
+- Đăng nhập: token chỉ chứng minh danh tính (`sub`, `email`); vai trò và trạng thái đọc từ bảng `users` theo `cognito_sub` ở mỗi request. `Auth:Mode = Dev` dùng token tự ký qua `POST /api/dev/token {"sub","email"}` (chỉ ở Development); `Auth:Mode = Cognito` kiểm tra token của Amazon Cognito.
 
 ## Bí mật và cấu hình
 
-- `backend/src/Lovespot.Api/appsettings.Development.json` có chuỗi kết nối `lovespot/lovespot` và `Jwt:SigningKey` dạng `dev-only-...`. Đây là giá trị **chỉ dùng cho máy local**, cố ý commit để chạy được ngay; không dùng ở staging hay production.
-- Môi trường AWS lấy chuỗi kết nối và khóa từ Secrets Manager qua biến môi trường (`ConnectionStrings__Default`, `Jwt__SigningKey`). Không commit file `.env` hay khóa thật.
+- `backend/src/Lovespot.Api/appsettings.Development.json` có chuỗi kết nối `lovespot/lovespot` và `Auth:Dev:SigningKey` dạng `dev-only-...`. Đây là giá trị **chỉ dùng cho máy local**, cố ý commit để chạy được ngay; không dùng ở staging hay production.
+- Môi trường AWS lấy chuỗi kết nối từ Secrets Manager qua biến môi trường `ConnectionStrings__Default`, và cấu hình Cognito qua `Auth__Authority` (issuer của user pool) và `Auth__Audience` (app client id). Mode mặc định là Cognito; thiếu hai giá trị này thì API không khởi động. Không commit file `.env` hay khóa thật.

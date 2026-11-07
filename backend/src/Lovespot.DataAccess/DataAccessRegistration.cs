@@ -31,6 +31,7 @@ public static class DataAccessRegistration
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AppDbContext>());
 
         // Repository: mỗi module thêm của mình ở đây.
+        services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IPlaceRepository, PlaceRepository>();
 
         services.AddScoped<IExclusiveLock, PostgresExclusiveLock>();
