@@ -1,0 +1,203 @@
+# Places – luồng đầy đủ: đề xuất địa điểm → Staff duyệt / từ chối → tạo tài khoản Shop → đăng ký nhận địa điểm
+# → Admin từ chối có lý do → nộp lại → Admin duyệt → cấu hình cọc → xem quán, lưu địa điểm.
+# Cần: API ở Development, đã chạy db/sql/dev_seed.sql (dev-admin, dev-staff, danh mục, tag, accounts.policy_version).
+# Chạy lần lượt từ trên xuống. Thử lại từ đầu thì đổi @run sang giá trị mới (sub và email phải chưa dùng).
+
+@baseUrl = http://localhost:5080
+@run = places-demo-1
+
+### ---------- Chuẩn bị: token Staff, Admin, danh mục ----------
+
+# @name staff
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "dev-staff", "email": "staff@lovespot.local" }
+
+###
+# @name admin
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "dev-admin", "email": "admin@lovespot.local" }
+
+###
+# @name categories
+GET {{baseUrl}}/api/categories
+
+###
+# @name placeTags
+GET {{baseUrl}}/api/place-tags
+
+###
+# @name genders
+GET {{baseUrl}}/api/genders
+
+### ---------- Member đề xuất địa điểm ----------
+
+# @name member
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-member", "email": "{{run}}-member@lovespot.local" }
+
+###
+POST {{baseUrl}}/api/me/profile
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Member Thử",
+  "birthDate": "1999-03-15",
+  "genderId": {{genders.response.body.$[0].id}},
+  "seekingGenderIds": [{{genders.response.body.$[1].id}}],
+  "policyVersion": "dev-1"
+}
+
+### Đề xuất 1: sẽ được duyệt (BR-PLC-02: pending, source = user)
+# @name proposal1
+POST {{baseUrl}}/api/place-proposals
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Cà phê Góc Phố {{run}}",
+  "address": "12 Nguyễn Huệ, Quận 1, TP.HCM",
+  "lat": 10.7743,
+  "lng": 106.7038,
+  "categoryId": {{categories.response.body.$[0].id}},
+  "priceMin": 30000,
+  "priceMax": 80000,
+  "openHours": { "mon-sun": "07:00-22:00" },
+  "phone": "0281234567",
+  "tagIds": [{{placeTags.response.body.$[0].id}}, {{placeTags.response.body.$[1].id}}],
+  "imageUrls": ["https://example.com/goc-pho-1.jpg"]
+}
+
+### Đề xuất 2: sẽ bị từ chối
+# @name proposal2
+POST {{baseUrl}}/api/place-proposals
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Quán trùng {{run}}",
+  "address": "Không rõ",
+  "lat": 10.7,
+  "lng": 106.7,
+  "categoryId": {{categories.response.body.$[0].id}}
+}
+
+### Địa điểm chờ duyệt không hiện với người xem: 404 PLC_NOT_FOUND
+GET {{baseUrl}}/api/places/{{proposal1.response.body.id}}
+
+### ---------- Staff duyệt ----------
+
+GET {{baseUrl}}/api/admin/place-proposals
+Authorization: Bearer {{staff.response.body.accessToken}}
+
+###
+POST {{baseUrl}}/api/admin/place-proposals/{{proposal1.response.body.id}}/approve
+Authorization: Bearer {{staff.response.body.accessToken}}
+
+### Từ chối bắt buộc có lý do (BR-PLC-10)
+POST {{baseUrl}}/api/admin/place-proposals/{{proposal2.response.body.id}}/reject
+Authorization: Bearer {{staff.response.body.accessToken}}
+Content-Type: application/json
+
+{ "reason": "Địa chỉ không xác minh được." }
+
+### Người đề xuất thấy trạng thái và lý do từ chối
+GET {{baseUrl}}/api/me/place-proposals
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### Địa điểm bị từ chối vẫn không hiện: 404
+GET {{baseUrl}}/api/places/{{proposal2.response.body.id}}
+
+### ---------- Shop: bước 1 tạo tài khoản, bước 2 nhận địa điểm (BR-PLC-11) ----------
+
+# @name shop
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-shop", "email": "{{run}}-shop@lovespot.local" }
+
+###
+POST {{baseUrl}}/api/shop/account
+Authorization: Bearer {{shop.response.body.accessToken}}
+Content-Type: application/json
+
+{ "fullName": "Chủ Quán Thử", "policyVersion": "dev-1" }
+
+### Địa điểm chưa duyệt thì không nhận được: 409 PLC_PLACE_NOT_ACTIVE
+POST {{baseUrl}}/api/shop/registration
+Authorization: Bearer {{shop.response.body.accessToken}}
+Content-Type: application/json
+
+{ "placeId": "{{proposal2.response.body.id}}", "businessName": "Góc Phố Coffee", "licenseNo": "0312345678" }
+
+###
+# @name registration
+POST {{baseUrl}}/api/shop/registration
+Authorization: Bearer {{shop.response.body.accessToken}}
+Content-Type: application/json
+
+{ "placeId": "{{proposal1.response.body.id}}", "businessName": "Góc Phố Coffee", "licenseNo": "0312345678" }
+
+### Shop pending cấu hình cọc được (BR-PLC-14): 50.000đ mỗi người
+PUT {{baseUrl}}/api/shop/deposit
+Authorization: Bearer {{shop.response.body.accessToken}}
+Content-Type: application/json
+
+{ "depositRequired": true, "depositType": "per_person", "depositAmount": 50000 }
+
+### ---------- Admin từ chối, Shop nộp lại, Admin duyệt ----------
+
+GET {{baseUrl}}/api/admin/shops?status=pending
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Staff không duyệt được Shop: 403 AUTH_FORBIDDEN
+POST {{baseUrl}}/api/admin/shops/{{registration.response.body.id}}/approve
+Authorization: Bearer {{staff.response.body.accessToken}}
+
+### Từ chối bắt buộc có lý do (BR-PLC-12).
+POST {{baseUrl}}/api/admin/shops/{{registration.response.body.id}}/reject
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "reason": "Số giấy phép không khớp tên doanh nghiệp." }
+
+### Shop thấy lý do
+GET {{baseUrl}}/api/shop
+Authorization: Bearer {{shop.response.body.accessToken}}
+
+### Nộp lại trên chính đơn cũ (về pending)
+PUT {{baseUrl}}/api/shop/registration
+Authorization: Bearer {{shop.response.body.accessToken}}
+Content-Type: application/json
+
+{ "placeId": "{{proposal1.response.body.id}}", "businessName": "Công ty TNHH Góc Phố", "licenseNo": "0312345678" }
+
+###
+POST {{baseUrl}}/api/admin/shops/{{registration.response.body.id}}/approve
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### ---------- Người xem ----------
+
+### Chi tiết quán: ảnh, tag, Shop đã duyệt, bookable = true (BR-PLC-05)
+GET {{baseUrl}}/api/places/{{proposal1.response.body.id}}
+
+### Lọc: có TẤT CẢ tag đã chọn (BR-PLC-13), khoảng giá, khung bản đồ
+GET {{baseUrl}}/api/places?tagIds={{placeTags.response.body.$[0].id}}&tagIds={{placeTags.response.body.$[1].id}}&maxPrice=50000&minLat=10.7&maxLat=10.8&minLng=106.6&maxLng=106.8
+
+### Lưu địa điểm (Member), gọi lại không lỗi
+PUT {{baseUrl}}/api/me/saved-places/{{proposal1.response.body.id}}
+Authorization: Bearer {{member.response.body.accessToken}}
+
+###
+GET {{baseUrl}}/api/me/saved-places
+Authorization: Bearer {{member.response.body.accessToken}}
+
+###
+DELETE {{baseUrl}}/api/me/saved-places/{{proposal1.response.body.id}}
+Authorization: Bearer {{member.response.body.accessToken}}

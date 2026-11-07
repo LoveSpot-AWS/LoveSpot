@@ -122,6 +122,10 @@ public class Shop : Entity, IHasUpdatedAt
     public required string LicenseNo { get; set; }
     public ShopStatus Status { get; set; } = ShopStatus.Pending;
 
+    /// <summary>Lý do Admin từ chối đơn đăng ký Shop (BR-PLC-12); bắt buộc khi Status = Rejected, xóa khi nộp lại.</summary>
+    public string? RejectReason { get; set; }
+
+
     /// <summary>Cấu hình cọc của Shop (BR-BKG-02). Mức cọc của từng đơn được chốt ở bookings (BR-BKG-03).</summary>
     public bool DepositRequired { get; set; }
     public DepositType? DepositType { get; set; }

@@ -98,6 +98,7 @@ public sealed class ShopConfiguration : IEntityTypeConfiguration<Shop>
         builder.HasKey(x => x.Id);
         builder.Property(x => x.BusinessName).HasMaxLength(200).IsRequired();
         builder.Property(x => x.LicenseNo).HasMaxLength(50).IsRequired();
+        builder.Property(x => x.RejectReason).HasMaxLength(1000);
 
         builder.HasOne<User>().WithMany().HasForeignKey(x => x.OwnerUserId);
         builder.HasOne<Place>().WithMany().HasForeignKey(x => x.PlaceId);
@@ -121,6 +122,8 @@ public sealed class ShopConfiguration : IEntityTypeConfiguration<Shop>
                 "ck_shops_deposit_config",
                 "NOT deposit_required OR (deposit_type IS NOT NULL AND deposit_amount IS NOT NULL)");
             t.HasCheckConstraint("ck_shops_deposit_amount", "deposit_amount IS NULL OR deposit_amount >= 0");
+            // BR-PLC-12: từ chối Shop bắt buộc có lý do.
+            t.HasCheckConstraint("ck_shops_reject_reason", "status <> 'rejected' OR reject_reason IS NOT NULL");
         });
     }
 }

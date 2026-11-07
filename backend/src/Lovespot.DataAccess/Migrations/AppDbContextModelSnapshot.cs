@@ -1596,6 +1596,11 @@ namespace Lovespot.DataAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("place_id");
 
+                    b.Property<string>("RejectReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("reject_reason");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -1629,6 +1634,8 @@ namespace Lovespot.DataAccess.Migrations
                             t.HasCheckConstraint("ck_shops_deposit_amount", "deposit_amount IS NULL OR deposit_amount >= 0");
 
                             t.HasCheckConstraint("ck_shops_deposit_config", "NOT deposit_required OR (deposit_type IS NOT NULL AND deposit_amount IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_shops_reject_reason", "status <> 'rejected' OR reject_reason IS NOT NULL");
                         });
                 });
 

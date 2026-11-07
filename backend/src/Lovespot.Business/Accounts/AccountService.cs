@@ -119,7 +119,6 @@ public interface IAccountService
 /// <summary>Module Accounts: UC-ACC-01 (phần backend), UC-ACC-02 (mở lại khi đăng nhập), UC-ACC-04, UC-ACC-06.</summary>
 public sealed class AccountService(
     ICurrentUser currentUser,
-    IExternalIdentityProvider identityProvider,
     IUserRepository users,
     IAccountCatalogRepository catalog,
     ISystemSettings settings,
@@ -127,7 +126,7 @@ public sealed class AccountService(
     IBookingRepository bookings,
     ISanctionRepository sanctions,
     IUnitOfWork unitOfWork,
-    IAuditActorScope auditActor,
+    IAccountRegistrar registrar,
     TimeProvider clock,
     IValidator<CompleteProfileRequest> completeValidator,
     IValidator<UpdateProfileRequest> updateValidator) : IAccountService
@@ -189,65 +188,25 @@ public sealed class AccountService(
     {
         await completeValidator.ValidateAndThrowAsync(request, ct);
 
-        var identity = await identityProvider.GetAsync(ct)
-            ?? throw new AppException("AUTH_REQUIRED", "Cần đăng nhập.", 401);
-        if (string.IsNullOrWhiteSpace(identity.Email))
-        {
-            throw new AppException("ACC_EMAIL_MISSING", "Tài khoản đăng nhập không có email.");
-        }
-
-        var email = identity.Email.Trim().ToLowerInvariant();
-
-        if (await users.SubjectExistsAsync(identity.Subject, ct))
-        {
-            throw new ConflictException("ACC_PROFILE_EXISTS", "Hồ sơ đã được tạo.");
-        }
+        // Kiểm tra danh tính, email, phiên bản chính sách; thêm users và consents (dùng chung với tài khoản Shop).
+        var user = await registrar.PrepareAsync(UserRole.Member, request.FullName, request.PolicyVersion, ct);
 
         if (!AgePolicy.IsOldEnough(request.BirthDate, VietnamTime.Today(clock)))
         {
             throw new AppException("ACC_UNDERAGE", "Người dùng phải đủ 18 tuổi.");
         }
 
-        var policyVersion = await settings.GetRequiredAsync<string>(SettingKeys.PolicyVersion, ct);
-        if (request.PolicyVersion != policyVersion)
-        {
-            throw new AppException(
-                "ACC_POLICY_VERSION_MISMATCH", "Chính sách đã có phiên bản mới; hãy xem và đồng ý lại.",
-                details: new Dictionary<string, object?> { ["currentVersion"] = policyVersion });
-        }
-
         await EnsureGendersExistAsync([request.GenderId, .. request.SeekingGenderIds], ct);
         var interestIds = request.InterestTagIds ?? [];
         await EnsureInterestsExistAsync(interestIds, ct);
-
-        if (await users.EmailExistsAsync(email, ct))
-        {
-            throw new ConflictException("ACC_EMAIL_TAKEN", "Email đã được dùng cho tài khoản khác.");
-        }
 
         var freePackageId = await settings.GetRequiredAsync<int>(SettingKeys.FreePackageId, ct);
         var freePackage = await billing.GetPackageAsync(freePackageId, ct)
             ?? throw new AppException("SYS_SETTING_MISSING", "Không tìm thấy gói Free đã cấu hình.", statusCode: 500);
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var user = new User
-        {
-            CognitoSub = identity.Subject,
-            Email = email,
-            EmailVerifiedAt = identity.EmailVerified ? now : null,
-            FullName = request.FullName.Trim(),
-            GenderId = request.GenderId,
-            BirthDate = request.BirthDate,
-            Role = UserRole.Member,
-            Status = UserStatus.Active,
-            CreatedAt = now,
-        };
-
-        // Nhật ký ghi dòng users mới và các dòng đi kèm là do chính người dùng này tạo.
-        auditActor.ActAsUser(user.Id);
-
-        users.Add(user);
-        users.AddConsent(new Consent { UserId = user.Id, PolicyVersion = policyVersion, CreatedAt = now });
+        user.GenderId = request.GenderId;
+        user.BirthDate = request.BirthDate;
         await users.ReplaceSeekingGendersAsync(user.Id, request.SeekingGenderIds.ToList(), ct);
         await users.ReplaceInterestsAsync(user.Id, interestIds.ToList(), ct);
         billing.AddSubscription(new Subscription
@@ -260,20 +219,7 @@ public sealed class AccountService(
             CreatedAt = now,
         });
 
-        try
-        {
-            await unitOfWork.SaveChangesAsync(ct);
-        }
-        // Hai request cùng lúc vượt qua bước kiểm tra ở trên: ràng buộc unique của cơ sở dữ liệu chặn lại.
-        catch (Exception ex) when (DbErrors.UniqueViolation(ex) == "ix_users_cognito_sub")
-        {
-            throw new ConflictException("ACC_PROFILE_EXISTS", "Hồ sơ đã được tạo.");
-        }
-        catch (Exception ex) when (DbErrors.UniqueViolation(ex) == "ix_users_email")
-        {
-            throw new ConflictException("ACC_EMAIL_TAKEN", "Email đã được dùng cho tài khoản khác.");
-        }
-
+        await registrar.SaveAsync(ct);
         return await GetAccountAsync(user.Id, ct);
     }
 

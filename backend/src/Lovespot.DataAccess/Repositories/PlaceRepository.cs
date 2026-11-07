@@ -5,39 +5,111 @@ using Microsoft.EntityFrameworkCore;
 namespace Lovespot.DataAccess.Repositories;
 
 /// <summary>
-/// Truy cập bảng places. Repository chỉ đọc ghi dữ liệu, không chứa quy tắc nghiệp vụ:
-/// lọc "chỉ địa điểm active cho Guest" là quyết định của lớp Business, truyền xuống bằng tham số.
+/// Điều kiện tìm địa điểm. Lớp Business quyết định giá trị (ví dụ chỉ địa điểm active cho Guest), repository chỉ lọc.
+/// </summary>
+/// <param name="TagIds">Địa điểm phải có tất cả các tag này.</param>
+/// <param name="MinPrice">Giữ địa điểm có price_max ≥ giá trị này.</param>
+/// <param name="MaxPrice">Giữ địa điểm có price_min ≤ giá trị này.</param>
+public sealed record PlaceSearch(
+    PlaceStatus Status,
+    int? CategoryId = null,
+    string? Keyword = null,
+    IReadOnlyCollection<int>? TagIds = null,
+    int? MinPrice = null,
+    int? MaxPrice = null,
+    decimal? MinLat = null,
+    decimal? MaxLat = null,
+    decimal? MinLng = null,
+    decimal? MaxLng = null);
+
+/// <summary>
+/// Truy cập places, categories, tags loại place, place_tags, place_images, saved_places.
+/// Repository chỉ đọc ghi dữ liệu, không chứa quy tắc nghiệp vụ.
 /// </summary>
 public interface IPlaceRepository
 {
     /// <summary>Trả về tối đa <paramref name="take"/> dòng, kèm Category, sắp theo tên.</summary>
-    Task<IReadOnlyList<Place>> SearchAsync(
-        PlaceStatus status, int? categoryId, string? keyword, int skip, int take, CancellationToken ct);
+    Task<IReadOnlyList<Place>> SearchAsync(PlaceSearch search, int skip, int take, CancellationToken ct);
 
+    /// <summary>Kèm Category, không theo dõi thay đổi.</summary>
     Task<Place?> GetByIdAsync(Guid id, CancellationToken ct);
 
+    Task<Place?> GetForUpdateAsync(Guid id, CancellationToken ct);
+
+    Task<IReadOnlyList<PlaceImage>> GetImagesAsync(Guid placeId, CancellationToken ct);
+
+    Task<IReadOnlyList<Tag>> GetTagsAsync(Guid placeId, CancellationToken ct);
+
+    /// <summary>Địa điểm do người dùng này đề xuất (không tính địa điểm nạp từ bộ dữ liệu), mới nhất trước.</summary>
+    Task<IReadOnlyList<Place>> GetProposedByAsync(Guid userId, int skip, int take, CancellationToken ct);
+
+    /// <summary>Địa điểm đề xuất (không tính địa điểm nạp từ bộ dữ liệu) theo trạng thái, cũ nhất trước.</summary>
+    Task<IReadOnlyList<Place>> GetProposalsAsync(PlaceStatus status, int skip, int take, CancellationToken ct);
+
     void Add(Place place);
+
+    void AddImages(IEnumerable<PlaceImage> images);
+
+    void AddTags(IEnumerable<PlaceTag> tags);
+
+    Task<IReadOnlyList<Category>> GetCategoriesAsync(CancellationToken ct);
+
+    Task<bool> CategoryExistsAsync(int id, CancellationToken ct);
+
+    Task<IReadOnlyList<Tag>> GetPlaceTagCatalogAsync(CancellationToken ct);
+
+    /// <summary>Số id trong danh sách là tag loại place.</summary>
+    Task<int> CountPlaceTagsAsync(IReadOnlyCollection<int> ids, CancellationToken ct);
+
+    Task<bool> IsSavedAsync(Guid userId, Guid placeId, CancellationToken ct);
+
+    void AddSaved(SavedPlace saved);
+
+    Task RemoveSavedAsync(Guid userId, Guid placeId, CancellationToken ct);
+
+    /// <summary>Địa điểm đã lưu có trạng thái cho trước, mới lưu nhất trước, kèm Category.</summary>
+    Task<IReadOnlyList<Place>> GetSavedAsync(Guid userId, PlaceStatus status, int skip, int take, CancellationToken ct);
 }
 
 public sealed class PlaceRepository(AppDbContext db) : IPlaceRepository
 {
-    public async Task<IReadOnlyList<Place>> SearchAsync(
-        PlaceStatus status, int? categoryId, string? keyword, int skip, int take, CancellationToken ct)
+    public async Task<IReadOnlyList<Place>> SearchAsync(PlaceSearch search, int skip, int take, CancellationToken ct)
     {
         var query = db.Places.AsNoTracking()
             .Include(p => p.Category)
-            .Where(p => p.Status == status);
+            .Where(p => p.Status == search.Status);
 
-        if (categoryId is { } id)
+        if (search.CategoryId is { } categoryId)
         {
-            query = query.Where(p => p.CategoryId == id);
+            query = query.Where(p => p.CategoryId == categoryId);
         }
 
-        if (!string.IsNullOrWhiteSpace(keyword))
+        if (!string.IsNullOrWhiteSpace(search.Keyword))
         {
-            var q = keyword.Trim().ToLower();
+            var q = search.Keyword.Trim().ToLower();
             query = query.Where(p => p.Name.ToLower().Contains(q) || p.Address.ToLower().Contains(q));
         }
+
+        if (search.TagIds is { Count: > 0 } tagIds)
+        {
+            var count = tagIds.Count;
+            query = query.Where(p => db.PlaceTags.Count(pt => pt.PlaceId == p.Id && tagIds.Contains(pt.TagId)) == count);
+        }
+
+        if (search.MinPrice is { } minPrice)
+        {
+            query = query.Where(p => p.PriceMax >= minPrice);
+        }
+
+        if (search.MaxPrice is { } maxPrice)
+        {
+            query = query.Where(p => p.PriceMin <= maxPrice);
+        }
+
+        if (search.MinLat is { } minLat) query = query.Where(p => p.Lat >= minLat);
+        if (search.MaxLat is { } maxLat) query = query.Where(p => p.Lat <= maxLat);
+        if (search.MinLng is { } minLng) query = query.Where(p => p.Lng >= minLng);
+        if (search.MaxLng is { } maxLng) query = query.Where(p => p.Lng <= maxLng);
 
         return await query
             .OrderBy(p => p.Name)
@@ -52,5 +124,84 @@ public sealed class PlaceRepository(AppDbContext db) : IPlaceRepository
             .Include(p => p.Category)
             .FirstOrDefaultAsync(p => p.Id == id, ct);
 
+    public Task<Place?> GetForUpdateAsync(Guid id, CancellationToken ct) =>
+        db.Places.FirstOrDefaultAsync(p => p.Id == id, ct);
+
+    public async Task<IReadOnlyList<PlaceImage>> GetImagesAsync(Guid placeId, CancellationToken ct) =>
+        await db.PlaceImages.AsNoTracking()
+            .Where(i => i.PlaceId == placeId)
+            .OrderBy(i => i.SortOrder)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Tag>> GetTagsAsync(Guid placeId, CancellationToken ct) =>
+        await db.PlaceTags.AsNoTracking()
+            .Where(pt => pt.PlaceId == placeId)
+            .Join(db.Tags, pt => pt.TagId, t => t.Id, (_, t) => t)
+            .OrderBy(t => t.Name)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Place>> GetProposedByAsync(Guid userId, int skip, int take, CancellationToken ct) =>
+        await db.Places.AsNoTracking()
+            .Include(p => p.Category)
+            .Where(p => p.CreatedBy == userId && p.Source != PlaceSource.Imported)
+            .OrderByDescending(p => p.CreatedAt)
+            .ThenByDescending(p => p.Id)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Place>> GetProposalsAsync(PlaceStatus status, int skip, int take, CancellationToken ct) =>
+        await db.Places.AsNoTracking()
+            .Include(p => p.Category)
+            .Where(p => p.Status == status && p.Source != PlaceSource.Imported)
+            .OrderBy(p => p.CreatedAt)
+            .ThenBy(p => p.Id)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(ct);
+
     public void Add(Place place) => db.Places.Add(place);
+
+    public void AddImages(IEnumerable<PlaceImage> images) => db.PlaceImages.AddRange(images);
+
+    public void AddTags(IEnumerable<PlaceTag> tags) => db.PlaceTags.AddRange(tags);
+
+    public async Task<IReadOnlyList<Category>> GetCategoriesAsync(CancellationToken ct) =>
+        await db.Categories.AsNoTracking().OrderBy(c => c.Name).ToListAsync(ct);
+
+    public Task<bool> CategoryExistsAsync(int id, CancellationToken ct) =>
+        db.Categories.AnyAsync(c => c.Id == id, ct);
+
+    public async Task<IReadOnlyList<Tag>> GetPlaceTagCatalogAsync(CancellationToken ct) =>
+        await db.Tags.AsNoTracking().Where(t => t.Type == TagType.Place).OrderBy(t => t.Name).ToListAsync(ct);
+
+    public Task<int> CountPlaceTagsAsync(IReadOnlyCollection<int> ids, CancellationToken ct) =>
+        db.Tags.CountAsync(t => t.Type == TagType.Place && ids.Contains(t.Id), ct);
+
+    public Task<bool> IsSavedAsync(Guid userId, Guid placeId, CancellationToken ct) =>
+        db.SavedPlaces.AnyAsync(s => s.UserId == userId && s.PlaceId == placeId, ct);
+
+    public void AddSaved(SavedPlace saved) => db.SavedPlaces.Add(saved);
+
+    public async Task RemoveSavedAsync(Guid userId, Guid placeId, CancellationToken ct)
+    {
+        var saved = await db.SavedPlaces.FirstOrDefaultAsync(s => s.UserId == userId && s.PlaceId == placeId, ct);
+        if (saved is not null)
+        {
+            db.SavedPlaces.Remove(saved);
+        }
+    }
+
+    public async Task<IReadOnlyList<Place>> GetSavedAsync(
+        Guid userId, PlaceStatus status, int skip, int take, CancellationToken ct) =>
+        await db.SavedPlaces.AsNoTracking()
+            .Where(s => s.UserId == userId)
+            .Join(db.Places.Include(p => p.Category), s => s.PlaceId, p => p.Id, (s, p) => new { s.CreatedAt, Place = p })
+            .Where(x => x.Place.Status == status)
+            .OrderByDescending(x => x.CreatedAt)
+            .ThenBy(x => x.Place.Id)
+            .Select(x => x.Place)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(ct);
 }

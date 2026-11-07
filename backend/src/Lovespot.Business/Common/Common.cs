@@ -1,3 +1,5 @@
+using FluentValidation;
+
 namespace Lovespot.Business.Common;
 
 /// <summary>
@@ -96,4 +98,25 @@ public interface IAccountContextResolver
 {
     /// <summary>Null khi chưa có dòng users cho danh tính này (chưa hoàn tất hồ sơ, hoặc đã xóa).</summary>
     Task<AccountContext?> FindAsync(string subject, CancellationToken ct);
+}
+
+/// <summary>Tham số phân trang theo số trang (query string ?page=&amp;pageSize=).</summary>
+public sealed record PageQuery(int Page = 1, int PageSize = 20)
+{
+    public int Skip => (Page - 1) * PageSize;
+
+    /// <summary>Lấy dư một dòng để biết còn trang sau mà không cần COUNT(*).</summary>
+    public int Take => PageSize + 1;
+
+    public PageResult<TOut> ToResult<TIn, TOut>(IReadOnlyList<TIn> rows, Func<TIn, TOut> map) =>
+        new(rows.Take(PageSize).Select(map).ToList(), Page, PageSize, rows.Count > PageSize);
+}
+
+public sealed class PageQueryValidator : AbstractValidator<PageQuery>
+{
+    public PageQueryValidator()
+    {
+        RuleFor(x => x.Page).GreaterThanOrEqualTo(1);
+        RuleFor(x => x.PageSize).InclusiveBetween(1, 50);
+    }
 }

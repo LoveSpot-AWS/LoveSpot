@@ -38,6 +38,7 @@ public static class DataAccessRegistration
         services.AddScoped<IBookingRepository, BookingRepository>();
         services.AddScoped<ISanctionRepository, SanctionRepository>();
         services.AddScoped<IPlaceRepository, PlaceRepository>();
+        services.AddScoped<IShopRepository, ShopRepository>();
 
         services.AddScoped<IExclusiveLock, PostgresExclusiveLock>();
 

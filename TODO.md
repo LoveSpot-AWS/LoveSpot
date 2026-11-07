@@ -18,6 +18,15 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 ## Khi có module Notifications (làm cùng Relationships)
 
 - [ ] Tự khóa tài khoản mà hủy đơn đặt chỗ sắp tới (UC-ACC-06) thì gửi thông báo `booking_update` cho Shop của từng đơn.
+- [ ] BR-PLC-10: Staff duyệt hoặc từ chối địa điểm đề xuất thì gửi `place_review_result` (target `place`) cho người đề xuất
+  (`PlaceProposalService.ApproveAsync`, `RejectAsync`).
+- [ ] BR-PLC-10: Admin duyệt hoặc từ chối đơn Shop thì gửi `shop_review_result` (target `shop`) cho tài khoản Shop
+  (`ShopService.ApproveAsync`, `RejectAsync`).
+
+## Khi làm module AiPlans
+
+- [ ] BR-AI-11: tài khoản Shop không dùng AI và không có gói; chặn ở mọi API của AiPlans bằng mã lỗi riêng
+  (đề xuất `AI_SHOP_NOT_ALLOWED`), trước bước kiểm tra hạn mức (BR-AI-02).
 
 ## Khi có module Admin
 

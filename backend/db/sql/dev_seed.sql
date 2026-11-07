@@ -15,3 +15,13 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO system_settings (key, value, description, updated_at)
 VALUES ('accounts.policy_version', '"dev-1"', 'Phiên bản điều khoản và chính sách dữ liệu hiện hành (BR-ACC-02)', now())
 ON CONFLICT (key) DO NOTHING;
+
+-- Danh mục và tag địa điểm để thử đề xuất địa điểm, bộ lọc (môi trường thật nạp cùng bộ dữ liệu quán, UC-PLC-09).
+INSERT INTO categories (name, created_at)
+VALUES ('Cà phê', now()), ('Nhà hàng', now()), ('Trà sữa', now())
+ON CONFLICT (name) DO NOTHING;
+
+INSERT INTO tags (name, type, created_at)
+VALUES ('Yên tĩnh', 'place', now()), ('Lãng mạn', 'place', now()), ('Ngoài trời', 'place', now()),
+       ('Cà phê', 'interest', now()), ('Xem phim', 'interest', now())
+ON CONFLICT (type, name) DO NOTHING;

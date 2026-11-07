@@ -48,7 +48,7 @@ Module là thư mục cùng tên ở cả ba lớp. `Places` là mẫu đầu-cu
 | Accounts | UC-ACC-01..07 | users, consents, genders, user_seeking_genders, user_interests | **Có service**: hoàn tất hồ sơ, đăng nhập (mở lại tài khoản tự khóa), xem và sửa hồ sơ, tự khóa. Chưa có: rút đồng ý, xóa tài khoản, xác thực số điện thoại. Đăng nhập qua Cognito (users.cognito_sub), không có bảng user_identities |
 | Relationships | UC-MAT-01..12 | swipes, matches, couples, connections, follows, blocks | Có entity; chưa có service |
 | Messaging | UC-MSG-01..04 | conversations, messages | Có entity; chưa có service; ChatHub đã có khung |
-| Places | UC-PLC-01..09 | places, categories, tags, place_tags, place_images, saved_places, shops | **Mẫu**: xem danh sách, chi tiết; các bảng còn lại có entity |
+| Places | UC-PLC-01..09 | places, categories, tags, place_tags, place_images, saved_places, shops | **Có service**: xem, lọc, lưu địa điểm; đề xuất và Staff duyệt; Shop đăng ký hai bước (BR-PLC-11), Admin duyệt; cấu hình cọc. Chưa có: nạp dữ liệu (UC-PLC-09), chỉ đường (web gọi Map Service) |
 | Social | UC-SOC-01..11 | posts, post_images, comments, reactions, reaction_types, mentions, saved_posts | Có entity; chưa có service |
 | AiPlans | UC-AI-01..03 | ai_requests, date_plans, plan_items | Có entity; chưa có service; có IAiClient. Chưa có profiles, ai_suggestion_results |
 | Billing | UC-AI-04..07 | packages, subscriptions, payments | Có entity; chưa có service; có IPaymentGateway, việc gói hết hạn |

@@ -1,6 +1,8 @@
+using System.Text.Json;
 using FluentValidation;
 using Lovespot.Business.Common;
 using Lovespot.DataAccess.Entities;
+using Lovespot.DataAccess.Persistence;
 using Lovespot.DataAccess.Repositories;
 
 namespace Lovespot.Business.Places;
@@ -17,6 +19,13 @@ public sealed record PlaceSummaryDto(
     int? PriceMin,
     int? PriceMax);
 
+public sealed record TagDto(int Id, string Name);
+
+public sealed record CategoryDto(int Id, string Name);
+
+/// <summary>Shop đã được duyệt của địa điểm; có Shop đã duyệt thì quán nhận đặt chỗ (BR-PLC-05).</summary>
+public sealed record PlaceShopDto(Guid Id, string BusinessName);
+
 public sealed record PlaceDetailDto(
     Guid Id,
     string Name,
@@ -28,9 +37,28 @@ public sealed record PlaceDetailDto(
     int? PriceMin,
     int? PriceMax,
     string? Phone,
-    string? OpenHours);
+    JsonElement? OpenHours,
+    IReadOnlyList<string> Images,
+    IReadOnlyList<TagDto> Tags,
+    PlaceShopDto? Shop,
+    bool Bookable);
 
-public sealed record ListPlacesQuery(int? CategoryId, string? Q, int Page = 1, int PageSize = 20);
+/// <param name="TagIds">Quán phải có tất cả các tag đã chọn (BR-PLC-13).</param>
+/// <param name="MinPrice">Quán có giá cao nhất từ mức này trở lên.</param>
+/// <param name="MaxPrice">Quán có giá thấp nhất từ mức này trở xuống.</param>
+/// <param name="MinLat">Khung bản đồ: bốn giá trị MinLat, MaxLat, MinLng, MaxLng.</param>
+public sealed record ListPlacesQuery(
+    int? CategoryId,
+    string? Q,
+    int[]? TagIds = null,
+    int? MinPrice = null,
+    int? MaxPrice = null,
+    decimal? MinLat = null,
+    decimal? MaxLat = null,
+    decimal? MinLng = null,
+    decimal? MaxLng = null,
+    int Page = 1,
+    int PageSize = 20);
 
 public sealed class ListPlacesQueryValidator : AbstractValidator<ListPlacesQuery>
 {
@@ -39,6 +67,13 @@ public sealed class ListPlacesQueryValidator : AbstractValidator<ListPlacesQuery
         RuleFor(x => x.Page).GreaterThanOrEqualTo(1);
         RuleFor(x => x.PageSize).InclusiveBetween(1, 50);
         RuleFor(x => x.Q).MaximumLength(100);
+        RuleFor(x => x.TagIds!.Length).LessThanOrEqualTo(20).When(x => x.TagIds is not null);
+        RuleFor(x => x.MinPrice).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.MaxPrice).GreaterThanOrEqualTo(x => x.MinPrice ?? 0);
+        RuleFor(x => x.MinLat).InclusiveBetween(-90, 90);
+        RuleFor(x => x.MaxLat).InclusiveBetween(-90, 90).GreaterThanOrEqualTo(x => x.MinLat ?? -90);
+        RuleFor(x => x.MinLng).InclusiveBetween(-180, 180);
+        RuleFor(x => x.MaxLng).InclusiveBetween(-180, 180).GreaterThanOrEqualTo(x => x.MinLng ?? -180);
     }
 }
 
@@ -46,48 +81,131 @@ public interface IPlaceService
 {
     Task<PageResult<PlaceSummaryDto>> ListAsync(ListPlacesQuery query, CancellationToken ct);
     Task<PlaceDetailDto> GetAsync(Guid id, CancellationToken ct);
+    Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(CancellationToken ct);
+    Task<IReadOnlyList<TagDto>> GetPlaceTagsAsync(CancellationToken ct);
+    Task<PageResult<PlaceSummaryDto>> ListSavedAsync(PageQuery page, CancellationToken ct);
+    Task SaveAsync(Guid placeId, CancellationToken ct);
+    Task UnsaveAsync(Guid placeId, CancellationToken ct);
 }
 
 /// <summary>
-/// Mẫu đầu-cuối cho các module khác: UC-PLC-01 Xem bản đồ và địa điểm.
-/// Quy tắc: Guest xem được (BR-ACC-01); chỉ hiện địa điểm active (BR-PLC-02).
+/// UC-PLC-01 Xem bản đồ và địa điểm: Guest xem được (BR-ACC-01); chỉ hiện địa điểm active (BR-PLC-02),
+/// địa điểm pending và rejected chỉ người đề xuất thấy qua đề xuất của mình.
+/// UC-PLC-03 Lưu địa điểm: dành cho Member.
 /// </summary>
-public sealed class PlaceService(IPlaceRepository places, IValidator<ListPlacesQuery> validator) : IPlaceService
+public sealed class PlaceService(
+    IPlaceRepository places,
+    IShopRepository shops,
+    ICurrentUser currentUser,
+    IUnitOfWork unitOfWork,
+    IValidator<ListPlacesQuery> validator,
+    IValidator<PageQuery> pageValidator) : IPlaceService
 {
     public async Task<PageResult<PlaceSummaryDto>> ListAsync(ListPlacesQuery query, CancellationToken ct)
     {
         await validator.ValidateAndThrowAsync(query, ct);
 
-        // Lấy dư một dòng để biết còn trang sau mà không cần COUNT(*).
-        var rows = await places.SearchAsync(
-            PlaceStatus.Active,
-            query.CategoryId,
-            query.Q,
-            skip: (query.Page - 1) * query.PageSize,
-            take: query.PageSize + 1,
-            ct);
+        var search = new PlaceSearch(
+            PlaceStatus.Active, query.CategoryId, query.Q, query.TagIds?.Distinct().ToList(),
+            query.MinPrice, query.MaxPrice, query.MinLat, query.MaxLat, query.MinLng, query.MaxLng);
+        var page = new PageQuery(query.Page, query.PageSize);
+        var rows = await places.SearchAsync(search, page.Skip, page.Take, ct);
 
-        var hasMore = rows.Count > query.PageSize;
-        var items = rows.Take(query.PageSize).Select(ToSummary).ToList();
-
-        return new PageResult<PlaceSummaryDto>(items, query.Page, query.PageSize, hasMore);
+        return page.ToResult(rows, ToSummary);
     }
 
     public async Task<PlaceDetailDto> GetAsync(Guid id, CancellationToken ct)
     {
         var place = await places.GetByIdAsync(id, ct);
 
-        // Địa điểm chưa duyệt hoặc đã ẩn coi như không tồn tại với người xem (BR-PLC-02).
+        // Địa điểm chưa duyệt, bị từ chối hoặc đã ẩn coi như không tồn tại với người xem (BR-PLC-02).
         if (place is null || place.Status != PlaceStatus.Active)
         {
-            throw new NotFoundException("PLC_NOT_FOUND", "Không tìm thấy địa điểm.");
+            throw NotFound();
         }
+
+        var images = await places.GetImagesAsync(id, ct);
+        var tags = await places.GetTagsAsync(id, ct);
+        var shop = await shops.GetByPlaceAsync(id, ShopStatus.Approved, ct);
 
         return new PlaceDetailDto(
             place.Id, place.Name, place.Address, place.Lat, place.Lng, place.CategoryId,
-            place.Category?.Name, place.PriceMin, place.PriceMax, place.Phone, place.OpenHours);
+            place.Category?.Name, place.PriceMin, place.PriceMax, place.Phone, Json.Parse(place.OpenHours),
+            images.Select(i => i.Url).ToList(),
+            tags.Select(t => new TagDto(t.Id, t.Name)).ToList(),
+            shop is null ? null : new PlaceShopDto(shop.Id, shop.BusinessName),
+            Bookable: shop is not null);
     }
 
-    private static PlaceSummaryDto ToSummary(Place p) =>
+    public async Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(CancellationToken ct) =>
+        (await places.GetCategoriesAsync(ct)).Select(c => new CategoryDto(c.Id, c.Name)).ToList();
+
+    public async Task<IReadOnlyList<TagDto>> GetPlaceTagsAsync(CancellationToken ct) =>
+        (await places.GetPlaceTagCatalogAsync(ct)).Select(t => new TagDto(t.Id, t.Name)).ToList();
+
+    public async Task<PageResult<PlaceSummaryDto>> ListSavedAsync(PageQuery page, CancellationToken ct)
+    {
+        await pageValidator.ValidateAndThrowAsync(page, ct);
+        var userId = RequireMember();
+
+        // Địa điểm đã lưu mà sau đó bị ẩn thì không hiện (BR-PLC-02).
+        var rows = await places.GetSavedAsync(userId, PlaceStatus.Active, page.Skip, page.Take, ct);
+        return page.ToResult(rows, ToSummary);
+    }
+
+    /// <summary>Gọi lại khi đã lưu thì không lỗi.</summary>
+    public async Task SaveAsync(Guid placeId, CancellationToken ct)
+    {
+        var userId = RequireMember();
+        var place = await places.GetByIdAsync(placeId, ct);
+        if (place is null || place.Status != PlaceStatus.Active)
+        {
+            throw NotFound();
+        }
+
+        if (await places.IsSavedAsync(userId, placeId, ct))
+        {
+            return;
+        }
+
+        places.AddSaved(new SavedPlace { UserId = userId, PlaceId = placeId });
+        try
+        {
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (DbErrors.UniqueViolation(ex) == "pk_saved_places")
+        {
+            // Hai request lưu cùng lúc: đã lưu rồi, coi như thành công.
+        }
+    }
+
+    /// <summary>Gọi lại khi chưa lưu thì không lỗi.</summary>
+    public async Task UnsaveAsync(Guid placeId, CancellationToken ct)
+    {
+        var userId = RequireMember();
+        await places.RemoveSavedAsync(userId, placeId, ct);
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    /// <summary>UC-PLC-03 chỉ dành cho Member.</summary>
+    private Guid RequireMember()
+    {
+        if (currentUser.Role != Roles.Member || currentUser.UserId is not { } userId)
+        {
+            throw new ForbiddenException("PLC_MEMBER_ONLY", "Chức năng chỉ dành cho Member.");
+        }
+
+        return userId;
+    }
+
+    internal static PlaceSummaryDto ToSummary(Place p) =>
         new(p.Id, p.Name, p.Address, p.Lat, p.Lng, p.Category?.Name, p.PriceMin, p.PriceMax);
+
+    internal static NotFoundException NotFound() => new("PLC_NOT_FOUND", "Không tìm thấy địa điểm.");
+}
+
+internal static class Json
+{
+    public static JsonElement? Parse(string? json) =>
+        json is null ? null : JsonDocument.Parse(json).RootElement.Clone();
 }
