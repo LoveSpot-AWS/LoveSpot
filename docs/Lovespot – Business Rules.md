@@ -62,7 +62,7 @@ Ghép đôi lọc hai chiều theo giới tính muốn tìm và hỗ trợ đồ
 | BR-MAT-02 | Hồ sơ đã quẹt (thích hoặc bỏ qua) không hiện lại; mỗi người chỉ quẹt một người một lần. | Chốt |
 | BR-MAT-03 | Match được tạo khi hai người cùng thích nhau; mỗi cặp chỉ có một match. Cả hai nhận thông báo. | Chốt |
 | BR-MAT-04 | Lời mời Couple chỉ gửi được cho người đã match, hoặc người từng là Couple với mình (BR-MAT-17); Couple hình thành khi người nhận chấp nhận. | Chốt |
-| BR-MAT-05 | Couple hiện trên hồ sơ nếu người dùng bật hiển thị công khai. | Chốt |
+| BR-MAT-05 | Couple chỉ hiện trên hồ sơ khi cả hai người cùng bật hiển thị công khai; mỗi người tự bật, tắt phần của mình, một người tắt là Couple ẩn. | Chốt |
 | BR-MAT-06 | Người đã là Couple vẫn xuất hiện và vẫn dùng được ghép đôi. | Chốt |
 | BR-MAT-07 | Kết nối là quan hệ hai chiều: gửi lời mời, người nhận chấp nhận hoặc từ chối. | Chốt |
 | BR-MAT-08 | Follow là quan hệ một chiều, không cần đồng ý; follow được cả người dùng và trang Shop. | Chốt |
@@ -83,6 +83,9 @@ Ghép đôi lọc hai chiều theo giới tính muốn tìm và hỗ trợ đồ
 | BR-MAT-23 | Bỏ chặn thì hai người trở lại như chưa có quan hệ: match, Couple, kết nối và follow không tự khôi phục. Hai người tìm thấy nhau qua tìm kiếm và gửi lời mời kết nối, follow lại được, nhưng không hiện lại trong ghép đôi (BR-MAT-02). | Chốt |
 | BR-MAT-24 | Người dùng được chặn tài khoản Shop, và Shop được chặn khách. Khi đó hai bên không thấy nhau: người dùng không thấy trang và bài đăng của Shop, không đặt chỗ được; Shop không thấy hồ sơ người dùng; không nhắn tin được, cả hai vẫn thấy lịch sử cuộc trò chuyện. | Chốt |
 | BR-MAT-25 | Người dùng tìm người khác bằng tên, mã QR hoặc link hồ sơ. Người đã chặn nhau không tìm thấy nhau (BR-MAT-11). | Chốt |
+| BR-MAT-26 | Gợi ý ghép đôi chỉ gồm Member đang active, xếp theo số sở thích chung giảm dần, rồi tài khoản mới hơn trước. | Chốt |
+| BR-MAT-27 | Hồ sơ công khai (gợi ý, tìm kiếm, xem hồ sơ) hiện họ tên, ảnh, giới thiệu, giới tính, tuổi (không lộ ngày sinh), sở thích, và Couple nếu công khai theo BR-MAT-05. | Chốt |
+| BR-MAT-28 | Follow gửi thông báo cho người dùng hoặc tài khoản Shop được follow; chỉ follow được Shop đã duyệt. | Chốt |
 
 ## Nhắn tin
 

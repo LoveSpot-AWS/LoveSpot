@@ -97,7 +97,7 @@ Những quyết định dưới đây giải thích vì sao ERD có hình dạng
 | Shop giữ chỗ địa điểm | Unique có điều kiện SHOPS(place\_id) cho các dòng chưa bị từ chối (tính cả pending) | BR-PLC-04, BR-PLC-09 |
 | Từ chối địa điểm | PLACES.status thêm rejected, thêm cột reject\_reason; NOTIFICATIONS.type thêm place\_review\_result, shop\_review\_result; target\_type thêm place | BR-PLC-10 |
 | Cờ tự động | REPORTS thêm cột source (user, system); reporter\_id cho phép trống; CHECK: source = user thì bắt buộc có reporter\_id. target\_type có sẵn user và booking | BR-MOD-14 |
-| Ràng buộc bổ sung (việc 3) | BOOKINGS: unique plan\_item\_id chỉ tính đơn chưa cancelled và chưa rejected. POSTS.rating CHECK 1–5 (số nguyên). SUBSCRIPTIONS: mỗi user tối đa một dòng active. GENDERS seed Nam, Nữ. SHOPS.owner\_user\_id unique, Shop bị từ chối nộp lại trên dòng cũ | BR-BKG-10, BR-SOC-02, BR-AI-02/03, BR-ACC-03, ERD USERS–SHOPS 1–0..1 |
+| Ràng buộc bổ sung (việc 3) | BOOKINGS: unique plan\_item\_id chỉ tính đơn chưa cancelled và chưa rejected. POSTS.rating CHECK 1–5 (số nguyên). SUBSCRIPTIONS: mỗi user tối đa một dòng active. GENDERS seed Nam, Nữ. SHOPS.owner\_user\_id unique, Shop bị từ chối nộp lại trên dòng cũ. CONVERSATIONS CHECK: type shop thì có shop\_id và user2\_id trống, type direct thì ngược lại. COUPLES: user1\_public và user2\_public thay is\_public, chỉ công khai khi cả hai true (BR-MAT-05) | BR-BKG-10, BR-SOC-02, BR-AI-02/03, BR-ACC-03, ERD USERS–SHOPS 1–0..1 |
 
 ## Mã nguồn ERD bản 12
 
@@ -183,7 +183,7 @@ erDiagram
   BLOCKS { uuid blocker_id PK uuid blocked_id PK datetime created_at }
   SWIPES { uuid id PK uuid from_user_id FK uuid to_user_id FK enum action datetime created_at }
   MATCHES { uuid id PK uuid user1_id FK uuid user2_id FK enum status datetime created_at datetime unmatched_at }
-  COUPLES { uuid id PK uuid user1_id FK uuid user2_id FK uuid requested_by FK enum status bool is_public datetime created_at datetime started_at datetime ended_at uuid ended_by FK enum end_reason }
+  COUPLES { uuid id PK uuid user1_id FK uuid user2_id FK uuid requested_by FK enum status bool user1_public bool user2_public datetime created_at datetime started_at datetime ended_at uuid ended_by FK enum end_reason }
   CONNECTIONS { uuid id PK uuid requester_id FK uuid addressee_id FK enum status datetime created_at datetime responded_at datetime ended_at uuid ended_by FK }
   CONVERSATIONS { uuid id PK enum type uuid user1_id FK uuid user2_id FK uuid shop_id FK datetime last_message_at datetime created_at }
   MESSAGES { uuid id PK uuid conversation_id FK uuid sender_id FK text content datetime created_at datetime read_at datetime deleted_at }
