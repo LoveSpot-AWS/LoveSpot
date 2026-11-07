@@ -91,8 +91,13 @@ Những quyết định dưới đây giải thích vì sao ERD có hình dạng
 | Tham số vận hành | Bảng SYSTEM\_SETTINGS dạng key–value (value là JSON) cho các tham số ở SRS mục 12: thời hạn thùng rác, ngưỡng no\_show, ngưỡng Shop hủy đơn, bậc xử phạt, thời hạn lưu nhật ký. Giá và số lượt AI của gói vẫn nằm ở PACKAGES. Bật ghi nhật ký cho bảng này | BR-ADM-12: Admin chỉnh trên web quản trị, không cần triển khai lại |
 | Tạo dòng USERS | Backend tạo dòng USERS ở lần gọi API hoàn tất hồ sơ đầu tiên (ngày sinh, giới tính), kiểm tra đủ 18 tuổi tại đây. Không dùng Lambda Post Confirmation | BR-ACC-14; bớt một Lambda phải quản lý |
 | Kiểm tra lượt AI | Backend (module AiPlans) đếm AI\_REQUESTS trong ngày và so với PACKAGES.ai\_quota trước khi gọi couple-ai-api; couple-ai-api chỉ chấm điểm, chọn quán và gọi Bedrock | BR-AI-02; khác bước 5 của PDF AWS |
-| Phạm vi nhật ký | Không bật trigger nhật ký cho SWIPES, REACTIONS, MESSAGES, AI\_REQUESTS | BR-ADM-09 |
+| Phạm vi nhật ký | Không bật trigger nhật ký cho SWIPES, REACTIONS, MESSAGES, AI\_REQUESTS, NOTIFICATIONS | BR-ADM-09 |
 | Khóa bản ghi trong nhật ký | AUDIT\_LOGS.record\_id đổi từ uuid sang text: uuid và số ghi nguyên dạng chuỗi (ví dụ SYSTEM\_SETTINGS ghi key, CATEGORIES ghi "5"); khóa ghép ghi JSON các cột khóa theo thứ tự cột, ví dụ {"user\_id":"…","place\_id":"…"}. Trigger đọc khóa chính của bảng, không giả định cột id. Có index (table\_name, record\_id) | BR-ADM-02; các bảng khóa số, khóa chuỗi và khóa ghép vẫn tìm và khôi phục được; đổi lại là mất kiểm tra kiểu uuid |
+| Hồ sơ tài khoản Shop | USERS.gender\_id và birth\_date cho phép trống; CHECK: role = member thì bắt buộc có cả hai | BR-ACC-15 |
+| Shop giữ chỗ địa điểm | Unique có điều kiện SHOPS(place\_id) cho các dòng chưa bị từ chối (tính cả pending) | BR-PLC-04, BR-PLC-09 |
+| Từ chối địa điểm | PLACES.status thêm rejected, thêm cột reject\_reason; NOTIFICATIONS.type thêm place\_review\_result, shop\_review\_result; target\_type thêm place | BR-PLC-10 |
+| Cờ tự động | REPORTS thêm cột source (user, system); reporter\_id cho phép trống; CHECK: source = user thì bắt buộc có reporter\_id. target\_type có sẵn user và booking | BR-MOD-14 |
+| Ràng buộc bổ sung (việc 3) | BOOKINGS: unique plan\_item\_id chỉ tính đơn chưa cancelled và chưa rejected. POSTS.rating CHECK 1–5 (số nguyên). SUBSCRIPTIONS: mỗi user tối đa một dòng active. GENDERS seed Nam, Nữ. SHOPS.owner\_user\_id unique, Shop bị từ chối nộp lại trên dòng cũ | BR-BKG-10, BR-SOC-02, BR-AI-02/03, BR-ACC-03, ERD USERS–SHOPS 1–0..1 |
 
 ## Mã nguồn ERD bản 12
 
@@ -184,7 +189,7 @@ erDiagram
   MESSAGES { uuid id PK uuid conversation_id FK uuid sender_id FK text content datetime created_at datetime read_at datetime deleted_at }
   FOLLOWS { uuid id PK uuid follower_id FK uuid following_user_id FK uuid following_shop_id FK datetime created_at }
   NOTIFICATIONS { uuid id PK uuid recipient_id FK uuid actor_id FK enum type enum target_type uuid target_id datetime read_at datetime created_at }
-  PLACES { uuid id PK string external_id UK string name string address decimal lat decimal lng int category_id FK int price_min int price_max json open_hours string phone enum source enum status uuid created_by FK datetime source_updated_at datetime created_at datetime updated_at datetime deleted_at }
+  PLACES { uuid id PK string external_id UK string name string address decimal lat decimal lng int category_id FK int price_min int price_max json open_hours string phone enum source enum status uuid created_by FK text reject_reason datetime source_updated_at datetime created_at datetime updated_at datetime deleted_at }
   CATEGORIES { int id PK string name datetime created_at }
   PLACE_TAGS { uuid place_id PK int tag_id PK datetime created_at }
   PLACE_IMAGES { uuid id PK uuid place_id FK string url int sort_order datetime created_at }
@@ -196,7 +201,7 @@ erDiagram
   COMMENTS { uuid id PK uuid post_id FK uuid user_id FK uuid parent_comment_id FK text content datetime created_at datetime updated_at datetime deleted_at }
   SAVED_POSTS { uuid user_id PK uuid post_id PK datetime created_at }
   MENTIONS { uuid id PK uuid post_id FK uuid comment_id FK uuid mentioned_user_id FK uuid mentioned_shop_id FK datetime created_at datetime removed_at }
-  REPORTS { uuid id PK uuid reporter_id FK enum target_type uuid target_id text reason enum status uuid handled_by FK datetime created_at datetime resolved_at }
+  REPORTS { uuid id PK uuid reporter_id FK enum source enum target_type uuid target_id text reason enum status uuid handled_by FK datetime created_at datetime resolved_at }
   AI_REQUESTS { uuid id PK uuid user_id FK enum type text prompt json response int tokens_used datetime created_at }
   DATE_PLANS { uuid id PK uuid created_by FK uuid couple_id FK string title date plan_date bool generated_by_ai bool is_shared datetime created_at datetime updated_at }
   PLAN_ITEMS { uuid id PK uuid plan_id FK uuid place_id FK int sort_order time start_time text note datetime created_at }
@@ -224,14 +229,15 @@ erDiagram
 | COUPLES.end\_reason | user\_ended, blocked, account\_deleted, banned, unmatched, superseded |
 | CONNECTIONS.status | pending, accepted, declined, cancelled, removed |
 | CONVERSATIONS.type | direct, shop |
-| NOTIFICATIONS.type | reaction, comment, reply, mention, follow, connection\_request, connection\_accepted, message, match, couple\_invite, couple\_ended, booking\_update, sanction, appeal\_result |
-| NOTIFICATIONS.target\_type | post, comment, user, shop, connection, conversation, match, couple, booking, sanction, appeal |
+| NOTIFICATIONS.type | reaction, comment, reply, mention, follow, connection\_request, connection\_accepted, message, match, couple\_invite, couple\_ended, booking\_update, sanction, appeal\_result, place\_review\_result, shop\_review\_result |
+| NOTIFICATIONS.target\_type | post, comment, user, shop, connection, conversation, match, couple, booking, sanction, appeal, place |
 | PLACES.source | imported, user, shop |
-| PLACES.status | pending, active, hidden |
+| PLACES.status | pending, active, hidden, rejected |
 | POSTS.post\_type | review, recommend, shop\_intro, repost |
 | POSTS.status | visible, hidden |
 | REPORTS.target\_type | user, post, comment, place, message, booking |
 | REPORTS.status | open, resolved, rejected |
+| REPORTS.source | user, system |
 | AI\_REQUESTS.type | place, plan |
 | SHOPS.status | pending, approved, rejected |
 | SHOPS.deposit\_type | per\_booking, per\_person |

@@ -49,6 +49,8 @@ Người dùng phải đăng ký và đăng nhập mới dùng được AI, ghé
 | BR-ACC-12 | Quên mật khẩu: người dùng xác nhận qua email hoặc số điện thoại đã đăng ký, rồi đặt mật khẩu mới. | Chốt |
 | BR-ACC-13 | Đăng ký và đăng nhập bằng email (bắt buộc) hoặc bằng tài khoản Google, Facebook. Số điện thoại là tùy chọn. Ngày sinh do người dùng tự khai khi đăng ký. | Chốt |
 | BR-ACC-14 | Người dùng phải đủ 18 tuổi, tính theo ngày sinh tự khai; chưa đủ thì không tạo được tài khoản. Đăng ký không cần số điện thoại. | Chốt |
+| BR-ACC-15 | Tài khoản Shop không khai giới tính và ngày sinh; Shop được xác minh qua giấy phép kinh doanh khi đăng ký nhận địa điểm (BR-PLC-03). Giới tính, ngày sinh và điều kiện đủ 18 tuổi (BR-ACC-14) chỉ áp dụng cho tài khoản Member. | Chốt |
+| BR-ACC-16 | Người dùng tự sửa họ tên bất kỳ lúc nào, không giới hạn số lần; mỗi lần sửa được ghi nhật ký (BR-ACC-10). | Chốt |
 
 ## Ghép đôi, Couple, kết nối và chặn
 
@@ -113,6 +115,8 @@ Nhắn tin chỉ có dạng 1-1, giữa hai người dùng hoặc giữa khách 
 | BR-PLC-06 | Shop đăng được bài giới thiệu quán ngay từ phase 1. | Chốt |
 | BR-PLC-07 | Phí dành cho Shop ban đầu là 0 nhưng hệ thống vẫn thiết kế để thu phí về sau. | Chốt |
 | BR-PLC-08 | Shop không tìm thấy địa điểm của quán trong dữ liệu có sẵn thì đề xuất địa điểm mới cho Staff duyệt (như BR-PLC-02); địa điểm được duyệt rồi thì Shop đăng ký nhận quản lý theo BR-PLC-03. | Chốt |
+| BR-PLC-09 | Đơn đăng ký nhận địa điểm đang chờ duyệt giữ chỗ địa điểm đó: trong lúc chờ, Shop khác không đăng ký được. Đơn bị từ chối thì địa điểm mở lại cho Shop khác (bổ sung BR-PLC-04). | Chốt |
+| BR-PLC-10 | Staff từ chối địa điểm đề xuất thì địa điểm chuyển sang trạng thái bị từ chối, kèm lý do. Người đề xuất nhận thông báo kết quả duyệt địa điểm (duyệt hoặc từ chối); Shop nhận thông báo kết quả duyệt đơn đăng ký Shop. | Chốt |
 
 ## Mạng xã hội
 
@@ -121,7 +125,7 @@ Mạng xã hội theo hướng LinkedIn, chuyên về giới thiệu và recomme
 | Mã | Quy tắc | Trạng thái |
 | --- | --- | --- |
 | BR-SOC-01 | Bài đăng của người dùng và của Shop đều hiển thị ngay, không cần Staff duyệt trước. | Chốt |
-| BR-SOC-02 | Loại bài: `review`, `recommend`, `shop_intro`, `repost`. Chỉ bài `review` của người dùng có chấm sao; Shop không chấm sao quán của mình. | Chốt |
+| BR-SOC-02 | Loại bài: `review`, `recommend`, `shop_intro`, `repost`. Chỉ bài `review` của người dùng có chấm sao (1–5 sao, số nguyên); Shop không chấm sao quán của mình. | Chốt |
 | BR-SOC-03 | Bài và bình luận nhận được nhiều loại reaction; mỗi người chỉ có một reaction trên mỗi bài hoặc bình luận, đổi loại thì cập nhật reaction cũ. | Chốt |
 | BR-SOC-04 | Người dùng được trả lời bình luận, chia sẻ lại (repost) kèm lời bình riêng, và lưu bài viết. | Chốt |
 | BR-SOC-05 | Được nhắc tên (@) người dùng hoặc quán trong bài và bình luận; người được nhắc nhận thông báo. Chỉ nhắc được quán đã có Shop. | Chốt |
@@ -138,7 +142,7 @@ Mọi người dùng đều thuộc một gói, và gói quyết định số l�
 | --- | --- | --- |
 | BR-AI-01 | AI gợi ý địa điểm và tạo plan hẹn hò chỉ dành cho người đã đăng nhập. Guest bấm dùng thử thì được yêu cầu đăng nhập. | Chốt |
 | BR-AI-02 | Hạn mức AI tính theo tài khoản, theo ngày: đếm số lần gọi từ 0 giờ theo giờ Việt Nam, so với số lượt mỗi ngày của gói đang dùng. Lượt không dùng hết không cộng dồn. | Chốt |
-| BR-AI-03 | Người dùng mới đăng ký được tự động gán gói Free (giá 0). Gói trả phí hết hạn thì hết quyền lợi và quay về gói Free. | Chốt |
+| BR-AI-03 | Người dùng mới đăng ký được tự động gán gói Free (giá 0). Gói trả phí hết hạn thì hết quyền lợi và quay về gói Free. Gói Free mặc định 3 lượt AI mỗi ngày; Admin chỉnh được (BR-AI-10). | Chốt |
 | BR-AI-04 | Hết lượt thì hệ thống thông báo và đề nghị nâng cấp gói. | Chốt |
 | BR-AI-05 | Mỗi lần gọi AI được lưu lại để đếm lượt và làm dữ liệu phân tích người dùng. | Chốt |
 | BR-AI-06 | Plan cho cặp đôi dùng sở thích của cả hai người; plan do AI tạo được chỉnh sửa, lưu và chia sẻ lên tường. | Chốt |
@@ -162,7 +166,7 @@ Lovespot không giữ tiền cọc: khách chuyển cọc trực tiếp cho quá
 | BR-BKG-07 | Khách hủy khi đơn còn `pending` thì được hoàn cọc; việc hoàn do khách và quán tự xử lý. | Chốt |
 | BR-BKG-08 | Khách hủy sau khi đơn đã `confirmed` thì mất cọc. | Chốt |
 | BR-BKG-09 | Quá giờ hẹn mà đơn vẫn `pending` thì hệ thống tự đóng đơn (`cancelled`, hủy bởi hệ thống). | Chốt |
-| BR-BKG-10 | Đặt chỗ từ một chặng trong plan thì đơn gắn với chặng đó; mỗi chặng có tối đa một đơn chưa hủy. Địa điểm của chặng phải trùng địa điểm của Shop. | Chốt |
+| BR-BKG-10 | Đặt chỗ từ một chặng trong plan thì đơn gắn với chặng đó; mỗi chặng có tối đa một đơn đang hiệu lực (chưa hủy và chưa bị Shop từ chối); đơn bị hủy hoặc bị Shop từ chối thì chặng được đặt lại. Địa điểm của chặng phải trùng địa điểm của Shop. | Chốt |
 | BR-BKG-11 | Sau giờ hẹn, Shop ghi nhận khách đã đến (`done`) hoặc không đến (`no_show`). Số lần `no_show` là căn cứ để Staff cảnh cáo. | Chốt |
 | BR-BKG-12 | Lovespot không phân xử tranh chấp tiền cọc; hai bên tự giải quyết. Khách vẫn báo cáo được đơn đặt chỗ; Staff xem đơn kèm cuộc trò chuyện giữa khách và quán làm bằng chứng, và chỉ xử phạt khi có dấu hiệu lừa đảo (BR-MOD-05) hoặc vi phạm khác. | Chốt |
 | BR-BKG-13 | Mỗi thay đổi trạng thái đơn đều gửi thông báo cho bên còn lại (đơn mới cho Shop; xác nhận, từ chối, tự đóng cho khách; khách hủy cho Shop; Shop hủy cho khách). | Chốt |
@@ -189,6 +193,7 @@ Mọi xử phạt đều do con người xác nhận: Staff cảnh cáo và khó
 | BR-MOD-11 | Xử phạt từ tin nhắn hoặc bài viết của Shop rơi vào tài khoản của Shop. | Chốt |
 | BR-MOD-12 | Người báo cáo nhận thông báo khi báo cáo của họ có kết quả. | Đề xuất |
 | BR-MOD-13 | Mỗi lần xử phạt được kháng nghị tối đa 3 lần. | Chốt |
+| BR-MOD-14 | Cờ do hệ thống tự phát hiện (BR-MOD-04, BR-BKG-16) vào cùng hàng đợi với báo cáo của người dùng, ghi rõ nguồn là hệ thống; Staff xử lý như một báo cáo. | Chốt |
 
 ## Quản trị, lịch sử và khôi phục dữ liệu
 
@@ -197,14 +202,14 @@ Mọi thay đổi dữ liệu quan trọng được ghi vào một nhật ký ch
 | Mã | Quy tắc | Trạng thái |
 | --- | --- | --- |
 | BR-ADM-01 | Admin có toàn bộ quyền của Staff, cộng thêm: quản lý tài khoản người dùng và Staff, duyệt Shop, cấu hình gói và mức phí, xem thống kê, ban vĩnh viễn, xem và khôi phục từ nhật ký. | Chốt |
-| BR-ADM-02 | Mọi lịch sử thay đổi và xóa dữ liệu được ghi tự động vào một bảng nhật ký chung (dữ liệu trước và sau dạng JSON, ai thực hiện, lúc nào). Bảng này không có khóa ngoại tới bảng nào để còn tồn tại sau khi dữ liệu gốc bị xóa. | Chốt |
+| BR-ADM-02 | Mọi lịch sử thay đổi và xóa dữ liệu được ghi tự động vào một bảng nhật ký chung (bảng và khóa của bản ghi, dữ liệu trước và sau dạng JSON, ai thực hiện, lúc nào). Mọi bảng bật nhật ký đều phải ghi được khóa bản ghi, dù khóa là uuid, số, chuỗi hay khóa ghép. Bảng này không có khóa ngoại tới bảng nào để còn tồn tại sau khi dữ liệu gốc bị xóa. | Chốt |
 | BR-ADM-03 | Người thực hiện thay đổi có thể là người dùng, hệ thống, cổng thanh toán, script nạp dữ liệu hoặc AI. | Chốt |
 | BR-ADM-04 | Nhật ký chỉ được ghi thêm, không ai được sửa hoặc xóa, kể cả Admin. Mật khẩu không bao giờ được ghi vào nhật ký. | Chốt |
 | BR-ADM-05 | Chỉ Admin xem được nhật ký và chọn khôi phục. | Chốt |
 | BR-ADM-06 | Khôi phục phải: xem trước bản so sánh; xử lý từng xung đột (đã bị sửa tiếp, trùng giá trị duy nhất, thiếu dữ liệu cha, đổi cấu trúc, mâu thuẫn nghiệp vụ); chạy trọn vẹn hoặc hủy toàn bộ; bắt buộc nhập lý do. Bản thân lần khôi phục cũng được ghi nhật ký. | Chốt |
 | BR-ADM-07 | Không khôi phục qua nhật ký: thanh toán và đăng ký gói (nguồn sự thật là cổng thanh toán), trạng thái và vai trò tài khoản, sự đồng ý chính sách, trạng thái đơn đặt chỗ. Các thay đổi này đi qua quy trình nghiệp vụ riêng. | Chốt |
 | BR-ADM-08 | Người dùng thường không khôi phục từ nhật ký; họ chỉ lấy lại bài đã xóa qua thùng rác (BR-SOC-07). | Chốt |
-| BR-ADM-09 | Không bật ghi nhật ký cho dữ liệu vốn đã là dạng nhật ký: lượt quẹt, reaction, tin nhắn, lần gọi AI. | Chốt |
+| BR-ADM-09 | Không bật ghi nhật ký cho dữ liệu vốn đã là dạng nhật ký: lượt quẹt, reaction, tin nhắn, lần gọi AI, thông báo. | Chốt |
 | BR-ADM-10 | Dữ liệu trong nhật ký không bị xóa hay ẩn danh, kể cả khi người dùng xóa tài khoản (thống nhất với BR-ADM-04). Thời hạn lưu nhật ký là tham số chưa chốt. | Chốt |
 | BR-ADM-11 | Thay đổi trạng thái Couple chỉ được ghi nhật ký, không được khôi phục qua nhật ký. Nếu Couple bị kết thúc do lỗi hệ thống, hai người tự mời lại (BR-MAT-17). | Chốt |
 | BR-ADM-12 | Các tham số vận hành (giá và số lượt AI của gói, thời hạn thùng rác, ngưỡng no\_show, ngưỡng Shop hủy đơn, bậc xử phạt…) được lưu trong hệ thống và do Admin chỉnh trên web quản trị, không cần triển khai lại. Mọi lần chỉnh được ghi nhật ký. | Chốt |
