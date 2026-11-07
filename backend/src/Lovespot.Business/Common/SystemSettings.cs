@@ -1,0 +1,41 @@
+using System.Text.Json;
+using Lovespot.DataAccess.Repositories;
+
+namespace Lovespot.Business.Common;
+
+/// <summary>Khóa tham số trong system_settings (BR-ADM-12).</summary>
+public static class SettingKeys
+{
+    /// <summary>Id gói gán cho người dùng mới (BR-AI-03). Seed bởi migration FreePackageSeed.</summary>
+    public const string FreePackageId = "billing.free_package_id";
+
+    /// <summary>Phiên bản điều khoản và chính sách dữ liệu hiện hành (BR-ACC-02). Admin đặt.</summary>
+    public const string PolicyVersion = "accounts.policy_version";
+}
+
+/// <summary>Đọc tham số vận hành và đổi từ JSON sang kiểu .NET.</summary>
+public interface ISystemSettings
+{
+    /// <summary>Ném AppException SYS_SETTING_MISSING khi tham số chưa được đặt.</summary>
+    Task<T> GetRequiredAsync<T>(string key, CancellationToken ct);
+}
+
+public sealed class SystemSettings(ISystemSettingRepository settings) : ISystemSettings
+{
+    public async Task<T> GetRequiredAsync<T>(string key, CancellationToken ct)
+    {
+        var json = await settings.GetValueAsync(key, ct);
+        var value = json is null ? default : JsonSerializer.Deserialize<T>(json);
+        return value ?? throw new AppException(
+            "SYS_SETTING_MISSING", $"Hệ thống chưa cấu hình tham số {key}.", statusCode: 500);
+    }
+}
+
+/// <summary>Giờ hệ thống tính theo giờ Việt Nam (UTC+7, không đổi giờ mùa hè); dữ liệu vẫn lưu UTC (SRS mục 1).</summary>
+public static class VietnamTime
+{
+    private static readonly TimeSpan Offset = TimeSpan.FromHours(7);
+
+    public static DateOnly Today(TimeProvider clock) =>
+        DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(Offset).DateTime);
+}

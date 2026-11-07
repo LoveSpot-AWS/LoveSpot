@@ -32,6 +32,11 @@ public static class DataAccessRegistration
 
         // Repository: mỗi module thêm của mình ở đây.
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IAccountCatalogRepository, AccountCatalogRepository>();
+        services.AddScoped<ISystemSettingRepository, SystemSettingRepository>();
+        services.AddScoped<IBillingRepository, BillingRepository>();
+        services.AddScoped<IBookingRepository, BookingRepository>();
+        services.AddScoped<ISanctionRepository, SanctionRepository>();
         services.AddScoped<IPlaceRepository, PlaceRepository>();
 
         services.AddScoped<IExclusiveLock, PostgresExclusiveLock>();

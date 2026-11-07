@@ -32,11 +32,20 @@ Quy tắc phụ thuộc, được test `LayerDependencyTests` kiểm tra:
 
 ## Module
 
-Module là thư mục cùng tên ở cả ba lớp. Chỉ `Places` đã có code mẫu đầu-cuối.
+Module là thư mục cùng tên ở cả ba lớp. `Places` là mẫu đầu-cuối nhỏ nhất; `Accounts` là mẫu có ghi dữ liệu, transaction và lỗi nghiệp vụ.
+
+## Xác thực và phân quyền
+
+- Token (dev hoặc Cognito) chỉ mang `sub`, `email`, `email_verified`. `AccountContextMiddleware` tra `users.cognito_sub`
+  ở mỗi request rồi gắn id, vai trò, trạng thái; không đọc vai trò từ token.
+- `[Authorize]` không ghi policy: tài khoản phải `active`. `Policies.SignedIn`: chỉ cần token (đăng nhập, hoàn tất hồ sơ).
+  `Policies.AccountReadable`: có tài khoản, kể cả bị khóa (BR-MOD-09). Bị chặn thì trả 403 kèm `code`
+  (`ACC_PROFILE_REQUIRED`, `ACC_DEACTIVATED`, `ACC_RESTRICTED`, `AUTH_FORBIDDEN`).
+- Use case tạo dòng `users` (người dùng chưa có id) gọi `IAuditActorScope.ActAsUser` để nhật ký ghi đúng người tạo.
 
 | Module | Use case (SRS) | Bảng chính | Trạng thái |
 | --- | --- | --- | --- |
-| Accounts | UC-ACC-01..07 | users, consents, genders, user_seeking_genders, user_interests | Có entity, AgePolicy; chưa có service. Đăng nhập qua Cognito (users.cognito_sub), không có bảng user_identities |
+| Accounts | UC-ACC-01..07 | users, consents, genders, user_seeking_genders, user_interests | **Có service**: hoàn tất hồ sơ, đăng nhập (mở lại tài khoản tự khóa), xem và sửa hồ sơ, tự khóa. Chưa có: rút đồng ý, xóa tài khoản, xác thực số điện thoại. Đăng nhập qua Cognito (users.cognito_sub), không có bảng user_identities |
 | Relationships | UC-MAT-01..12 | swipes, matches, couples, connections, follows, blocks | Có entity; chưa có service |
 | Messaging | UC-MSG-01..04 | conversations, messages | Có entity; chưa có service; ChatHub đã có khung |
 | Places | UC-PLC-01..09 | places, categories, tags, place_tags, place_images, saved_places, shops | **Mẫu**: xem danh sách, chi tiết; các bảng còn lại có entity |

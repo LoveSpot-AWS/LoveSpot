@@ -30,6 +30,8 @@ public static class BusinessRegistration
         services.AddValidatorsFromAssembly(typeof(BusinessRegistration).Assembly);
 
         // Service theo module: mỗi module thêm của mình ở đây.
+        services.AddScoped<ISystemSettings, SystemSettings>();
+        services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IPlaceService, PlaceService>();
 
         // Việc định kỳ.
