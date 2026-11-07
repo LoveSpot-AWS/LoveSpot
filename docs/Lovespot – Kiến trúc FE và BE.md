@@ -184,6 +184,7 @@ Những điểm dưới đây là đề xuất của tài liệu này; duyệt x
 - [x] Tham số vận hành lưu ở bảng `system_settings`, Admin chỉnh trên web quản trị (BR-ADM-12).
 - [x] Không bật trigger nhật ký cho `swipes`, `reactions`, `messages`, `ai_requests` (BR-ADM-09).
 - [x] `audit_logs.record_id` là text: trigger đọc khóa chính của bảng, khóa đơn ghi dạng chuỗi, khóa ghép ghi JSON (BR-ADM-02).
+- [x] Thứ tự làm: xong cả 10 module backend rồi mới làm `web/` và `admin/`. Trong lúc đó thử API bằng trang OpenAPI (Development) và file `.http` trong `backend/http/`.
 - [ ] Hai web tách riêng: web người dùng chung cho Guest, Member, Shop (menu đổi theo vai trò) và web quản trị cho Staff, Admin.
 - [ ] Dịch vụ AWS ở mục 6: ECS Fargate, RDS for PostgreSQL, S3 + CloudFront, SES.
 - [ ] AWS region (đề xuất Singapore) sau khi kiểm tra yêu cầu lưu dữ liệu trong nước.
