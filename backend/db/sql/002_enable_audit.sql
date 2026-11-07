@@ -1,6 +1,6 @@
 -- Chạy SAU khi `dotnet ef database update` đã tạo bảng. Chạy lại nhiều lần được.
 -- Thêm một dòng cho mỗi bảng nghiệp vụ mới (khóa uuid, số, chuỗi hay khóa ghép đều được).
--- BR-ADM-09: KHÔNG bật cho bảng vốn đã là nhật ký: swipes, reactions, messages, ai_requests.
+-- BR-ADM-09: KHÔNG bật cho bảng vốn đã là nhật ký: swipes, reactions, messages, ai_requests, notifications.
 
 -- Accounts
 SELECT lovespot_enable_audit('users');
@@ -54,8 +54,8 @@ SELECT lovespot_enable_audit('reports');
 SELECT lovespot_enable_audit('user_sanctions');
 SELECT lovespot_enable_audit('appeals');
 
--- Notifications (không nằm trong danh sách loại trừ của BR-ADM-09, nên vẫn bật)
-SELECT lovespot_enable_audit('notifications');
+-- Notifications: không bật (BR-ADM-09, quyết định ngày 07/11/2026). Gỡ trigger nếu database cũ đã bật.
+DROP TRIGGER IF EXISTS audit_notifications ON notifications;
 
 -- Admin (BR-ADM-12: mọi lần chỉnh tham số được ghi nhật ký; record_id là key)
 SELECT lovespot_enable_audit('system_settings');

@@ -220,8 +220,8 @@ namespace Lovespot.DataAccess.Migrations
 
                     b.HasIndex("PlanItemId")
                         .IsUnique()
-                        .HasDatabaseName("ux_bookings_plan_item_not_cancelled")
-                        .HasFilter("plan_item_id IS NOT NULL AND status <> 'cancelled'");
+                        .HasDatabaseName("ux_bookings_plan_item_open")
+                        .HasFilter("plan_item_id IS NOT NULL AND status NOT IN ('cancelled', 'rejected')");
 
                     b.HasIndex("ShopId", "BookingTime")
                         .HasDatabaseName("ix_bookings_shop_id_booking_time");
@@ -465,7 +465,7 @@ namespace Lovespot.DataAccess.Migrations
 
                     b.ToTable("conversations", t =>
                         {
-                            t.HasCheckConstraint("ck_conversations_participants", "(type = 'direct' AND user2_id IS NOT NULL AND shop_id IS NULL AND user1_id <> user2_id) OR (type = 'shop' AND shop_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_conversations_participants", "(type = 'direct' AND user2_id IS NOT NULL AND shop_id IS NULL AND user1_id <> user2_id) OR (type = 'shop' AND shop_id IS NOT NULL AND user2_id IS NULL)");
                         });
                 });
 
@@ -1286,7 +1286,7 @@ namespace Lovespot.DataAccess.Migrations
 
                     b.ToTable("posts", t =>
                         {
-                            t.HasCheckConstraint("ck_posts_rating", "rating IS NULL OR (post_type = 'review' AND shop_id IS NULL)");
+                            t.HasCheckConstraint("ck_posts_rating", "rating IS NULL OR (post_type = 'review' AND shop_id IS NULL AND rating BETWEEN 1 AND 5)");
 
                             t.HasCheckConstraint("ck_posts_repost", "(post_type = 'repost') = (original_post_id IS NOT NULL)");
 
@@ -1670,6 +1670,11 @@ namespace Lovespot.DataAccess.Migrations
 
                     b.HasIndex("PackageId")
                         .HasDatabaseName("ix_subscriptions_package_id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_subscriptions_user_active")
+                        .HasFilter("status = 'active'");
 
                     b.HasIndex("Status", "EndAt")
                         .HasDatabaseName("ix_subscriptions_status_end_at");

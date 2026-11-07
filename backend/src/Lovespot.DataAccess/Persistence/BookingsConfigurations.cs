@@ -17,11 +17,11 @@ public sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
         builder.HasOne<Shop>().WithMany().HasForeignKey(x => x.ShopId);
         builder.HasOne<PlanItem>().WithMany().HasForeignKey(x => x.PlanItemId);
 
-        // BR-BKG-10: mỗi chặng plan có tối đa một đơn chưa hủy.
+        // BR-BKG-10: mỗi chặng plan có tối đa một đơn còn hiệu lực; đơn bị hủy hoặc bị Shop từ chối thì chặng được đặt lại.
         builder.HasIndex(x => x.PlanItemId)
             .IsUnique()
-            .HasFilter("plan_item_id IS NOT NULL AND status <> 'cancelled'")
-            .HasDatabaseName("ux_bookings_plan_item_not_cancelled");
+            .HasFilter("plan_item_id IS NOT NULL AND status NOT IN ('cancelled', 'rejected')")
+            .HasDatabaseName("ux_bookings_plan_item_open");
 
         // Đơn của tôi, đơn của quán; việc định kỳ tự đóng đơn pending quá giờ (BR-BKG-09).
         builder.HasIndex(x => new { x.UserId, x.BookingTime });

@@ -26,10 +26,11 @@ public sealed class ConversationConfiguration : IEntityTypeConfiguration<Convers
         builder.HasIndex(x => new { x.User2Id, x.LastMessageAt });
         builder.HasIndex(x => new { x.ShopId, x.LastMessageAt });
 
+        // direct: hai người dùng, không có Shop. shop: khách ở user1_id, Shop ở shop_id, user2_id để trống.
         builder.ToTable(t => t.HasCheckConstraint(
             "ck_conversations_participants",
             "(type = 'direct' AND user2_id IS NOT NULL AND shop_id IS NULL AND user1_id <> user2_id)"
-            + " OR (type = 'shop' AND shop_id IS NOT NULL)"));
+            + " OR (type = 'shop' AND shop_id IS NOT NULL AND user2_id IS NULL)"));
     }
 }
 

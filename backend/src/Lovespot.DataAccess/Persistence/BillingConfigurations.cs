@@ -34,6 +34,12 @@ public sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subscri
         // Gói đang dùng của một người; việc định kỳ tìm gói đến hạn (UC-AI-07).
         builder.HasIndex(x => new { x.UserId, x.Status });
         builder.HasIndex(x => new { x.Status, x.EndAt });
+
+        // Mỗi người tối đa một gói active (quyết định ngày 07/11/2026); đổi gói thì gói cũ phải rời active trước.
+        builder.HasIndex(x => x.UserId)
+            .IsUnique()
+            .HasFilter("status = 'active'")
+            .HasDatabaseName("ux_subscriptions_user_active");
         builder.HasIndex(x => x.PackageId);
     }
 }

@@ -25,8 +25,8 @@ public sealed class PostConfiguration : IEntityTypeConfiguration<Post>
 
         builder.ToTable(t =>
         {
-            // BR-SOC-02: chỉ bài review của người dùng (không phải Shop) có chấm sao.
-            t.HasCheckConstraint("ck_posts_rating", "rating IS NULL OR (post_type = 'review' AND shop_id IS NULL)");
+            // BR-SOC-02: chỉ bài review của người dùng (không phải Shop) có chấm sao, số nguyên từ 1 đến 5.
+            t.HasCheckConstraint("ck_posts_rating", "rating IS NULL OR (post_type = 'review' AND shop_id IS NULL AND rating BETWEEN 1 AND 5)");
             // BR-PLC-06: bài giới thiệu quán đăng dưới danh nghĩa Shop.
             t.HasCheckConstraint("ck_posts_shop_intro", "post_type <> 'shop_intro' OR shop_id IS NOT NULL");
             // BR-SOC-04: repost trỏ tới bài gốc, và chỉ repost mới có bài gốc.
