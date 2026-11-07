@@ -103,6 +103,9 @@ Nhắn tin chỉ có dạng 1-1, giữa hai người dùng hoặc giữa khách 
 | BR-MSG-08 | Mọi người dùng đã đăng nhập được bắt đầu nhắn tin với Shop, không cần đã đặt chỗ. | Chốt |
 | BR-MSG-09 | Tài khoản Shop chỉ được gửi tin cho khách đã nhắn trước với quán, hoặc khách có đơn đặt chỗ với quán ở bất kỳ trạng thái nào, kể cả đơn đã hủy. | Chốt |
 | BR-MSG-10 | Tài khoản Shop bị khóa (suspended hoặc banned) thì cuộc trò chuyện với khách chỉ còn xem, cả hai bên không gửi tiếp; mở khóa thì nhắn lại bình thường. Khách bị khóa thì khách không gửi được; cuộc trò chuyện vẫn còn nguyên phía Shop. | Chốt |
+| BR-MSG-11 | Mỗi cuộc trò chuyện tạo tối đa một thông báo tin nhắn chưa đọc cho người nhận; người nhận đọc cuộc trò chuyện thì thông báo đó cũng thành đã đọc. Từng tin vẫn đến ngay khi người nhận đang mở web. | Chốt |
+| BR-MSG-12 | Người gửi xóa tin của mình lúc nào cũng được; cả hai bên thấy dòng "Tin nhắn đã bị xóa" đúng vị trí, nội dung bị ẩn (xóa mềm theo BR-MSG-06). | Chốt |
+| BR-MSG-13 | Phase 1 tin nhắn chỉ có chữ, 1–2000 ký tự sau khi bỏ khoảng trắng đầu cuối; gửi ảnh làm sau khi chốt nơi lưu ảnh. | Chốt |
 
 ## Địa điểm và Shop
 
