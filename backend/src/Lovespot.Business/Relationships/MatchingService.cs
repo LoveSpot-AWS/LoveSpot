@@ -46,7 +46,7 @@ public sealed class MatchingService(
     IValidator<SwipeRequest> swipeValidator,
     IValidator<PageQuery> pageValidator) : IMatchingService
 {
-    /// <summary>BR-MAT-26: mỗi lần trả 20 hồ sơ.</summary>
+    /// <summary>Mỗi lần trả 20 hồ sơ (cỡ lô do dự án chọn, BR không quy định).</summary>
     public const int SuggestionBatchSize = 20;
 
     /// <summary>

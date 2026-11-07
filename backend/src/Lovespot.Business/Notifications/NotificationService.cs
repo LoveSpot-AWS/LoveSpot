@@ -69,6 +69,12 @@ public interface INotificationPusher
 public interface INotificationDispatcher
 {
     Task DispatchPendingAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Bỏ các thông báo chờ đẩy của request. Dùng khi thao tác "gọi lại không lỗi" phát hiện dòng đã có
+    /// (lỗi unique) và coi như thành công: transaction đã rollback nên thông báo không được lưu, cũng không được đẩy.
+    /// </summary>
+    void DiscardPending();
 }
 
 /// <summary>Một đối tượng mỗi request, giữ thông báo chờ đẩy.</summary>
@@ -117,6 +123,8 @@ public sealed class Notifier(
         notifications.Add(notification);
         _pending.Add((recipientId, NotificationService.ToDto(notification, actor)));
     }
+
+    public void DiscardPending() => _pending.Clear();
 
     public async Task DispatchPendingAsync(CancellationToken ct)
     {

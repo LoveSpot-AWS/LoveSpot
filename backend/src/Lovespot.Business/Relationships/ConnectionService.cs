@@ -2,6 +2,7 @@ using FluentValidation;
 using Lovespot.Business.Common;
 using Lovespot.Business.Notifications;
 using Lovespot.DataAccess.Entities;
+using Lovespot.DataAccess.Locking;
 using Lovespot.DataAccess.Persistence;
 using Lovespot.DataAccess.Repositories;
 
@@ -41,6 +42,7 @@ public sealed class ConnectionService(
     RelationshipGuard guard,
     IRelationshipRepository relationships,
     INotifier notifier,
+    IExclusiveLock locks,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     IValidator<UserTargetRequest> targetValidator,
@@ -140,23 +142,35 @@ public sealed class ConnectionService(
         await unitOfWork.SaveChangesAsync(ct);
     }
 
-    /// <summary>BR-MAT-07: người nhận chấp nhận, người gửi nhận thông báo. BR-MAT-09: hai người tự động follow nhau.</summary>
+    /// <summary>BR-MAT-07: người nhận chấp nhận, người gửi nhận thông báo. BR-MAT-09: hai người tự động follow nhau.
+    /// Chạy dưới khóa follow của cặp (cùng khóa với PUT /api/follows): lời mời được đọc lại trong khóa, nên hai lần
+    /// chấp nhận cùng lúc chỉ một lần thành công và chỉ một thông báo; follow đã có thì không chèn lại.
+    /// </summary>
     public async Task<ConnectionDto> AcceptAsync(Guid id, CancellationToken ct)
     {
         var me = guard.RequireMember();
-        var connection = await GetAsync(id, me, c => c.AddresseeId == me, ct);
-        EnsurePending(connection);
-        var requester = await guard.GetVisibleMemberAsync(me, connection.RequesterId, ct);
+        var snapshot = await relationships.GetConnectionAsync(id, ct);
+        if (snapshot is null || snapshot.AddresseeId != me)
+        {
+            throw ConnectionNotFound();
+        }
 
-        var now = clock.GetUtcNow().UtcDateTime;
-        connection.Status = ConnectionStatus.Accepted;
-        connection.RespondedAt = now;
+        var requester = await guard.GetVisibleMemberAsync(me, snapshot.RequesterId, ct);
+        Connection connection = null!;
+        await locks.RunAsync(FollowService.FollowLockKey(me, requester.Id), async c =>
+        {
+            connection = await relationships.GetConnectionForUpdateAsync(id, c) ?? throw ConnectionNotFound();
+            EnsurePending(connection);
 
-        await FollowIfMissingAsync(me, requester.Id, now, ct);
-        await FollowIfMissingAsync(requester.Id, me, now, ct);
-        await notifier.NotifyAsync(
-            requester.Id, me, NotificationType.ConnectionAccepted, NotificationTargetType.Connection, connection.Id, ct);
-        await unitOfWork.SaveChangesAsync(ct);
+            var now = clock.GetUtcNow().UtcDateTime;
+            connection.Status = ConnectionStatus.Accepted;
+            connection.RespondedAt = now;
+
+            await FollowIfMissingAsync(me, requester.Id, now, c);
+            await FollowIfMissingAsync(requester.Id, me, now, c);
+            await notifier.NotifyAsync(
+                requester.Id, me, NotificationType.ConnectionAccepted, NotificationTargetType.Connection, connection.Id, c);
+        }, ct);
 
         return ToDto(connection, me, requester);
     }
@@ -191,7 +205,7 @@ public sealed class ConnectionService(
         var connection = await relationships.GetConnectionForUpdateAsync(id, ct);
         if (connection is null || (connection.RequesterId != me && connection.AddresseeId != me) || !role(connection))
         {
-            throw new NotFoundException("MAT_CONNECTION_NOT_FOUND", "Không tìm thấy lời mời hoặc kết nối.");
+            throw ConnectionNotFound();
         }
 
         return connection;
@@ -208,6 +222,9 @@ public sealed class ConnectionService(
     private static ConnectionDto ToDto(Connection c, Guid me, User other) => new(
         c.Id, Naming.ToSnakeCase(c.Status.ToString()), c.RequesterId == me, ProfileCardBuilder.ToLite(other),
         c.CreatedAt, c.RespondedAt);
+
+    private static NotFoundException ConnectionNotFound() =>
+        new("MAT_CONNECTION_NOT_FOUND", "Không tìm thấy lời mời hoặc kết nối.");
 
     private static ConflictException AlreadySent() =>
         new("MAT_CONNECTION_ALREADY_SENT", "Bạn đã gửi lời mời kết nối cho người này.");

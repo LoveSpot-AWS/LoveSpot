@@ -2,6 +2,7 @@ using FluentValidation;
 using Lovespot.Business.Common;
 using Lovespot.Business.Notifications;
 using Lovespot.DataAccess.Entities;
+using Lovespot.DataAccess.Locking;
 using Lovespot.DataAccess.Persistence;
 using Lovespot.DataAccess.Repositories;
 
@@ -25,7 +26,8 @@ public interface IFollowService
 
 /// <summary>
 /// UC-MAT-10 Follow (Member). BR-MAT-08: một chiều, không cần đồng ý; follow người dùng hoặc trang Shop.
-/// Gọi lại khi đã follow (hoặc đã bỏ follow) thì không lỗi.
+/// Gọi lại khi đã follow (hoặc đã bỏ follow) thì không lỗi. Follow chạy dưới khóa theo cặp người (cùng khóa với
+/// follow tự động khi chấp nhận kết nối): request trùng chạy sau, thấy dòng đã có, trả thành công và không thông báo.
 /// </summary>
 public sealed class FollowService(
     RelationshipGuard guard,
@@ -33,6 +35,8 @@ public sealed class FollowService(
     IShopRepository shops,
     IUserRepository users,
     INotifier notifier,
+    INotificationDispatcher dispatcher,
+    IExclusiveLock locks,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     IValidator<PageQuery> pageValidator) : IFollowService
@@ -47,14 +51,16 @@ public sealed class FollowService(
         }
 
         var target = await guard.GetVisibleMemberAsync(me, userId, ct);
-        if (await relationships.GetUserFollowForUpdateAsync(me, target.Id, ct) is not null)
+        await InsertFollowOnceAsync(FollowLockKey(me, target.Id), async c =>
         {
-            return;
-        }
+            if (await relationships.GetUserFollowForUpdateAsync(me, target.Id, c) is not null)
+            {
+                return;
+            }
 
-        relationships.AddFollow(new Follow { FollowerId = me, FollowingUserId = target.Id, CreatedAt = Now });
-        await notifier.NotifyAsync(target.Id, me, NotificationType.Follow, NotificationTargetType.User, me, ct);
-        await SaveFollowAsync(ct);
+            relationships.AddFollow(new Follow { FollowerId = me, FollowingUserId = target.Id, CreatedAt = Now });
+            await notifier.NotifyAsync(target.Id, me, NotificationType.Follow, NotificationTargetType.User, me, c);
+        }, ct);
     }
 
     public async Task UnfollowUserAsync(Guid userId, CancellationToken ct)
@@ -83,14 +89,16 @@ public sealed class FollowService(
             throw new NotFoundException("MAT_SHOP_NOT_FOUND", "Không tìm thấy trang Shop.");
         }
 
-        if (await relationships.GetShopFollowForUpdateAsync(me, shop.Id, ct) is not null)
+        await InsertFollowOnceAsync(PairLock.Key("follow-shop", me, shop.Id), async c =>
         {
-            return;
-        }
+            if (await relationships.GetShopFollowForUpdateAsync(me, shop.Id, c) is not null)
+            {
+                return;
+            }
 
-        relationships.AddFollow(new Follow { FollowerId = me, FollowingShopId = shop.Id, CreatedAt = Now });
-        await notifier.NotifyAsync(owner.Id, me, NotificationType.Follow, NotificationTargetType.User, me, ct);
-        await SaveFollowAsync(ct);
+            relationships.AddFollow(new Follow { FollowerId = me, FollowingShopId = shop.Id, CreatedAt = Now });
+            await notifier.NotifyAsync(owner.Id, me, NotificationType.Follow, NotificationTargetType.User, me, c);
+        }, ct);
     }
 
     public async Task UnfollowShopAsync(Guid shopId, CancellationToken ct)
@@ -142,16 +150,23 @@ public sealed class FollowService(
         return page.ToResult(rows, ToFollowedUser);
     }
 
-    /// <summary>Hai request follow cùng lúc: unique index chặn bản sau, coi như đã follow.</summary>
-    private async Task SaveFollowAsync(CancellationToken ct)
+    /// <summary>Khóa follow theo cặp người dùng, không phụ thuộc chiều; ConnectionService dùng cùng khóa.</summary>
+    public static long FollowLockKey(Guid a, Guid b) => PairLock.Key("follow", a, b);
+
+    /// <summary>
+    /// Chạy việc chèn follow dưới khóa, lưu và commit. Nếu unique index vẫn chặn (dòng được chèn ngoài khóa)
+    /// thì coi như đã follow: transaction đã rollback, bỏ thông báo chờ đẩy.
+    /// </summary>
+    private async Task InsertFollowOnceAsync(long lockKey, Func<CancellationToken, Task> work, CancellationToken ct)
     {
         try
         {
-            await unitOfWork.SaveChangesAsync(ct);
+            await locks.RunAsync(lockKey, work, ct);
         }
         catch (Exception ex) when (DbErrors.UniqueViolation(ex) is
             "ix_follows_follower_id_following_user_id" or "ix_follows_follower_id_following_shop_id")
         {
+            dispatcher.DiscardPending();
         }
     }
 

@@ -97,6 +97,9 @@ public interface IRelationshipRepository
 
     Task<Connection?> GetConnectionForUpdateAsync(Guid id, CancellationToken ct);
 
+    /// <summary>Không theo dõi thay đổi: đọc trước để biết hai người, rồi đọc lại bằng hàm ForUpdate trong khóa.</summary>
+    Task<Connection?> GetConnectionAsync(Guid id, CancellationToken ct);
+
     /// <summary>Các dòng connections giữa hai người với trạng thái trong danh sách, có theo dõi thay đổi.</summary>
     Task<IReadOnlyList<Connection>> GetConnectionsBetweenForUpdateAsync(
         Guid a, Guid b, IReadOnlyCollection<ConnectionStatus> statuses, CancellationToken ct);
@@ -278,6 +281,9 @@ public sealed class RelationshipRepository(AppDbContext db) : IRelationshipRepos
 
     public Task<Connection?> GetConnectionForUpdateAsync(Guid id, CancellationToken ct) =>
         db.Connections.FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    public Task<Connection?> GetConnectionAsync(Guid id, CancellationToken ct) =>
+        db.Connections.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, ct);
 
     public async Task<IReadOnlyList<Connection>> GetConnectionsBetweenForUpdateAsync(
         Guid a, Guid b, IReadOnlyCollection<ConnectionStatus> statuses, CancellationToken ct) =>

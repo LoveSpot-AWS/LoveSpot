@@ -12,7 +12,7 @@ namespace Lovespot.Api.Controllers;
 [Authorize]
 public sealed class MatchingController(IMatchingService matching) : ControllerBase
 {
-    /// <summary>20 hồ sơ gợi ý, nhiều sở thích chung trước (BR-MAT-26).</summary>
+    /// <summary>Mỗi lần 20 hồ sơ gợi ý; Member active, nhiều sở thích chung trước (BR-MAT-26).</summary>
     [HttpGet("api/matching/suggestions")]
     public Task<IReadOnlyList<UserCardDto>> Suggestions(CancellationToken ct) => matching.GetSuggestionsAsync(ct);
 

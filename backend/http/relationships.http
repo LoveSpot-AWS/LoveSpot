@@ -62,7 +62,7 @@ Content-Type: application/json
 
 ### ---------- Ghép đôi ----------
 
-### Gợi ý của An: 20 hồ sơ, nhiều sở thích chung trước (BR-MAT-01, BR-MAT-26); có tuổi, không có ngày sinh (BR-MAT-27)
+### Gợi ý của An: mỗi lần 20 hồ sơ; Member active, nhiều sở thích chung trước (BR-MAT-01, BR-MAT-26); có tuổi, không có ngày sinh (BR-MAT-27)
 GET {{baseUrl}}/api/matching/suggestions
 Authorization: Bearer {{an.response.body.accessToken}}
 
