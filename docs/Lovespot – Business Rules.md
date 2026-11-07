@@ -117,6 +117,10 @@ Nhắn tin chỉ có dạng 1-1, giữa hai người dùng hoặc giữa khách 
 | BR-PLC-08 | Shop không tìm thấy địa điểm của quán trong dữ liệu có sẵn thì đề xuất địa điểm mới cho Staff duyệt (như BR-PLC-02); địa điểm được duyệt rồi thì Shop đăng ký nhận quản lý theo BR-PLC-03. | Chốt |
 | BR-PLC-09 | Đơn đăng ký nhận địa điểm đang chờ duyệt giữ chỗ địa điểm đó: trong lúc chờ, Shop khác không đăng ký được. Đơn bị từ chối thì địa điểm mở lại cho Shop khác (bổ sung BR-PLC-04). | Chốt |
 | BR-PLC-10 | Staff từ chối địa điểm đề xuất thì địa điểm chuyển sang trạng thái bị từ chối, kèm lý do. Người đề xuất nhận thông báo kết quả duyệt địa điểm (duyệt hoặc từ chối); Shop nhận thông báo kết quả duyệt đơn đăng ký Shop. | Chốt |
+| BR-PLC-11 | Đăng ký Shop gồm hai bước: tạo tài khoản Shop (họ tên người đại diện, đồng ý chính sách theo BR-ACC-02), rồi nhận quản lý một địa điểm (BR-PLC-03). Giữa hai bước, Shop được đề xuất địa điểm của quán (BR-PLC-08). | Chốt |
+| BR-PLC-12 | Admin từ chối đơn đăng ký Shop thì bắt buộc ghi lý do; Shop thấy lý do và nộp lại trên đơn cũ, được đổi địa điểm. | Chốt |
+| BR-PLC-13 | Lọc địa điểm theo nhiều tag thì chỉ hiện quán có tất cả các tag đã chọn. | Chốt |
+| BR-PLC-14 | Shop đang chờ duyệt được cấu hình tiền cọc trước; cọc chỉ áp dụng khi Shop đã được duyệt và nhận đặt chỗ. | Chốt |
 
 ## Mạng xã hội
 
@@ -150,6 +154,7 @@ Mọi người dùng đều thuộc một gói, và gói quyết định số l�
 | BR-AI-08 | Mua gói thanh toán qua cổng thanh toán; thanh toán thất bại thì được thanh toán lại. Mỗi giao dịch từ cổng chỉ được ghi nhận một lần. | Chốt |
 | BR-AI-09 | Không có hoàn tiền một phần. | Chốt |
 | BR-AI-10 | Admin sửa số lượt AI của gói thì áp dụng ngay cho mọi người đang dùng gói đó, không giữ quyền lợi cũ đến hết kỳ. | Chốt |
+| BR-AI-11 | Tài khoản Shop không được gán gói và không dùng AI gợi ý hay tạo plan; gán gói cho Shop khi có gói thu phí Shop. | Chốt |
 
 ## Đặt chỗ
 

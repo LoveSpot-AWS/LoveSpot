@@ -205,7 +205,7 @@ erDiagram
   AI_REQUESTS { uuid id PK uuid user_id FK enum type text prompt json response int tokens_used datetime created_at }
   DATE_PLANS { uuid id PK uuid created_by FK uuid couple_id FK string title date plan_date bool generated_by_ai bool is_shared datetime created_at datetime updated_at }
   PLAN_ITEMS { uuid id PK uuid plan_id FK uuid place_id FK int sort_order time start_time text note datetime created_at }
-  SHOPS { uuid id PK uuid owner_user_id FK uuid place_id FK string business_name string license_no enum status bool deposit_required enum deposit_type int deposit_amount uuid approved_by FK datetime approved_at datetime created_at datetime updated_at }
+  SHOPS { uuid id PK uuid owner_user_id FK uuid place_id FK string business_name string license_no enum status text reject_reason bool deposit_required enum deposit_type int deposit_amount uuid approved_by FK datetime approved_at datetime created_at datetime updated_at }
   BOOKINGS { uuid id PK uuid user_id FK uuid shop_id FK uuid plan_item_id FK datetime booking_time int party_size int deposit_amount enum status enum cancelled_by text cancel_reason text note datetime confirmed_at datetime cancelled_at datetime created_at datetime updated_at }
   PACKAGES { int id PK string name enum target int price int duration_days int ai_quota bool is_active datetime created_at datetime updated_at }
   SUBSCRIPTIONS { uuid id PK uuid user_id FK int package_id FK datetime start_at datetime end_at enum status datetime created_at }
