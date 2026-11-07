@@ -1,0 +1,227 @@
+# Relationships – ghép đôi, match, Couple, kết nối, follow, chặn, tìm kiếm.
+# Luồng: hai Member (An: Nam tìm Nữ, Bình: Nữ tìm Nam) thích nhau → match → Couple → công khai → kết thúc
+# → mời lại (BR-MAT-17) → kết nối → follow → chặn → bỏ chặn.
+# Cần: API ở Development, đã chạy db/sql/dev_seed.sql (genders Nam, Nữ; sở thích; accounts.policy_version).
+# Chạy lần lượt từ trên xuống. Thử lại từ đầu thì đổi @run sang giá trị mới (sub và email phải chưa dùng).
+
+@baseUrl = http://localhost:5080
+@run = rel-demo-1
+
+### ---------- Chuẩn bị: danh mục, hai Member ----------
+
+# @name genders
+GET {{baseUrl}}/api/genders
+
+###
+# @name interests
+GET {{baseUrl}}/api/interests
+
+###
+# @name an
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-an", "email": "{{run}}-an@lovespot.local" }
+
+###
+# @name anProfile
+POST {{baseUrl}}/api/me/profile
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "fullName": "An Thử",
+  "birthDate": "1998-05-20",
+  "genderId": {{genders.response.body.$[0].id}},
+  "seekingGenderIds": [{{genders.response.body.$[1].id}}],
+  "interestTagIds": [{{interests.response.body.$[0].id}}],
+  "policyVersion": "dev-1"
+}
+
+###
+# @name binh
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-binh", "email": "{{run}}-binh@lovespot.local" }
+
+###
+# @name binhProfile
+POST {{baseUrl}}/api/me/profile
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Bình Thử",
+  "birthDate": "1999-08-10",
+  "genderId": {{genders.response.body.$[1].id}},
+  "seekingGenderIds": [{{genders.response.body.$[0].id}}],
+  "interestTagIds": [{{interests.response.body.$[0].id}}],
+  "policyVersion": "dev-1"
+}
+
+### ---------- Ghép đôi ----------
+
+### Gợi ý của An: 20 hồ sơ, nhiều sở thích chung trước (BR-MAT-01, BR-MAT-26); có tuổi, không có ngày sinh (BR-MAT-27)
+GET {{baseUrl}}/api/matching/suggestions
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### An thích Bình: chưa match
+POST {{baseUrl}}/api/matching/swipes
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "toUserId": "{{binhProfile.response.body.id}}", "action": "like" }
+
+### Lỗi: quẹt lại → 409 MAT_ALREADY_SWIPED (BR-MAT-02)
+POST {{baseUrl}}/api/matching/swipes
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "toUserId": "{{binhProfile.response.body.id}}", "action": "skip" }
+
+### Bình thích An → match, cả hai nhận thông báo "match" (BR-MAT-03)
+# @name swipeBack
+POST {{baseUrl}}/api/matching/swipes
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{ "toUserId": "{{anProfile.response.body.id}}", "action": "like" }
+
+###
+GET {{baseUrl}}/api/matches
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### ---------- Couple ----------
+
+### An mời Bình (đang match, BR-MAT-04); Bình nhận "couple_invite"
+# @name invite
+POST {{baseUrl}}/api/couples/invitations
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "userId": "{{binhProfile.response.body.id}}" }
+
+### Lỗi: Bình mời ngược lại khi đang có lời mời → 409 MAT_COUPLE_INVITE_PENDING (BR-MAT-13)
+POST {{baseUrl}}/api/couples/invitations
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{ "userId": "{{anProfile.response.body.id}}" }
+
+### Lời mời đến và đã gửi của Bình
+GET {{baseUrl}}/api/couples/invitations
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### Bình chấp nhận; các lời mời đang chờ khác của hai người thành superseded (BR-MAT-12)
+POST {{baseUrl}}/api/couples/invitations/{{invite.response.body.id}}/accept
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### An bật công khai: isPublic vẫn false vì Bình chưa bật (BR-MAT-05)
+PATCH {{baseUrl}}/api/couple
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "isPublic": true }
+
+### Bình bật: isPublic = true, hồ sơ của hai người hiện couplePartner
+PATCH {{baseUrl}}/api/couple
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{ "isPublic": true }
+
+### Hồ sơ Bình nhìn từ An: profile + quan hệ (match, kết nối, follow, Couple)
+GET {{baseUrl}}/api/users/{{binhProfile.response.body.id}}
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Bình kết thúc Couple: match tự hủy, An nhận "couple_ended" (BR-MAT-14, BR-MAT-15)
+POST {{baseUrl}}/api/couple/end
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### Lỗi: An không còn Couple → 404 MAT_COUPLE_NOT_FOUND
+GET {{baseUrl}}/api/couple
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Từng là Couple nên mời lại được dù không còn match (BR-MAT-17)
+# @name reinvite
+POST {{baseUrl}}/api/couples/invitations
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "userId": "{{binhProfile.response.body.id}}" }
+
+### An rút lại lời mời
+POST {{baseUrl}}/api/couples/invitations/{{reinvite.response.body.id}}/cancel
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### ---------- Kết nối, follow ----------
+
+### An gửi lời mời kết nối; Bình nhận "connection_request" (BR-MAT-07)
+# @name connection
+POST {{baseUrl}}/api/connections
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "userId": "{{binhProfile.response.body.id}}" }
+
+### Lỗi: Bình gửi ngược lại → 409 MAT_CONNECTION_PENDING, kèm connectionId để chấp nhận
+POST {{baseUrl}}/api/connections
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{ "userId": "{{anProfile.response.body.id}}" }
+
+### Lời mời đến của Bình (type: accepted | incoming | outgoing)
+GET {{baseUrl}}/api/connections?type=incoming
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### Bình chấp nhận: hai người tự follow nhau (BR-MAT-09), An nhận "connection_accepted"
+POST {{baseUrl}}/api/connections/{{connection.response.body.id}}/accept
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+###
+GET {{baseUrl}}/api/me/following/users
+Authorization: Bearer {{an.response.body.accessToken}}
+
+###
+GET {{baseUrl}}/api/me/followers
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Hủy kết nối: không thông báo, follow giữ nguyên (BR-MAT-21)
+POST {{baseUrl}}/api/connections/{{connection.response.body.id}}/remove
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Bỏ follow rồi follow lại; gọi lại không lỗi. Follow thì người được follow nhận "follow" (BR-MAT-28)
+DELETE {{baseUrl}}/api/follows/users/{{binhProfile.response.body.id}}
+Authorization: Bearer {{an.response.body.accessToken}}
+
+###
+PUT {{baseUrl}}/api/follows/users/{{binhProfile.response.body.id}}
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Follow trang Shop: chỉ Shop đã duyệt (BR-MAT-28). Lấy shopId từ GET /api/places/{id} (places.http)
+# PUT {{baseUrl}}/api/follows/shops/<shopId>
+# Authorization: Bearer {{an.response.body.accessToken}}
+
+### ---------- Tìm kiếm, chặn ----------
+
+### Tìm theo tên (BR-MAT-25)
+GET {{baseUrl}}/api/users/search?q=Bình
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### An chặn Bình: match, lời mời, kết nối, follow hai chiều bị gỡ (BR-MAT-10, BR-MAT-11)
+PUT {{baseUrl}}/api/blocks/{{binhProfile.response.body.id}}
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Lỗi: Bình không còn thấy An → 404 MAT_USER_NOT_FOUND
+GET {{baseUrl}}/api/users/{{anProfile.response.body.id}}
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+###
+GET {{baseUrl}}/api/blocks
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Bỏ chặn: không khôi phục gì (BR-MAT-23)
+DELETE {{baseUrl}}/api/blocks/{{binhProfile.response.body.id}}
+Authorization: Bearer {{an.response.body.accessToken}}

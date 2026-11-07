@@ -15,13 +15,14 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 - [ ] Đọc email qua `/oauth2/userInfo` (access token không có claim email): thay `TokenClaimsIdentityProvider` bằng bản gọi userInfo, giữ interface `IExternalIdentityProvider`.
 - [ ] Đặt `Auth__Mode=Cognito`, `Auth__Authority`, `Auth__Audience` trên môi trường AWS.
 
-## Khi có module Notifications (làm cùng Relationships)
+## Thông báo
 
-- [ ] Tự khóa tài khoản mà hủy đơn đặt chỗ sắp tới (UC-ACC-06) thì gửi thông báo `booking_update` cho Shop của từng đơn.
-- [ ] BR-PLC-10: Staff duyệt hoặc từ chối địa điểm đề xuất thì gửi `place_review_result` (target `place`) cho người đề xuất
-  (`PlaceProposalService.ApproveAsync`, `RejectAsync`).
-- [ ] BR-PLC-10: Admin duyệt hoặc từ chối đơn Shop thì gửi `shop_review_result` (target `shop`) cho tài khoản Shop
-  (`ShopService.ApproveAsync`, `RejectAsync`).
+- [ ] Kênh email khi người dùng không mở web: chưa có nhà cung cấp (SES). Gắn vào `Notifier` khi chọn xong.
+- [ ] Việc định kỳ tạo thông báo (ví dụ tự đóng đơn, BR-BKG-09) gọi `INotificationDispatcher.DispatchPendingAsync` sau khi lưu.
+
+## Khi làm module Moderation / xóa tài khoản
+
+- [ ] BR-MAT-16: ban vĩnh viễn hoặc xóa tài khoản thì Couple active kết thúc (`end_reason` = `banned` / `account_deleted`).
 
 ## Khi làm module AiPlans
 

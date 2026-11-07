@@ -8,7 +8,10 @@ public static class AgePolicy
 {
     public const int MinimumAge = 18;
 
-    public static bool IsOldEnough(DateOnly birthDate, DateOnly today)
+    public static bool IsOldEnough(DateOnly birthDate, DateOnly today) => AgeOn(birthDate, today) >= MinimumAge;
+
+    /// <summary>Số tuổi tròn tại ngày <paramref name="today"/>. Hồ sơ công khai chỉ hiện tuổi, không hiện ngày sinh (BR-MAT-27).</summary>
+    public static int AgeOn(DateOnly birthDate, DateOnly today)
     {
         var age = today.Year - birthDate.Year;
         if (birthDate > today.AddYears(-age))
@@ -16,6 +19,6 @@ public static class AgePolicy
             age--;
         }
 
-        return age >= MinimumAge;
+        return age;
     }
 }

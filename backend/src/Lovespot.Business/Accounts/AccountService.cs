@@ -1,5 +1,6 @@
 using FluentValidation;
 using Lovespot.Business.Common;
+using Lovespot.Business.Notifications;
 using Lovespot.DataAccess.Entities;
 using Lovespot.DataAccess.Persistence;
 using Lovespot.DataAccess.Repositories;
@@ -127,6 +128,8 @@ public sealed class AccountService(
     ISanctionRepository sanctions,
     IUnitOfWork unitOfWork,
     IAccountRegistrar registrar,
+    IShopRepository shops,
+    INotifier notifier,
     TimeProvider clock,
     IValidator<CompleteProfileRequest> completeValidator,
     IValidator<UpdateProfileRequest> updateValidator) : IAccountService
@@ -275,6 +278,7 @@ public sealed class AccountService(
     /// UC-ACC-06. BR-ACC-06: điều kiện chặn, xem <see cref="DeactivationPolicy"/>; đơn sắp tới của mình bị hủy
     /// bởi người dùng: đơn pending được hoàn cọc (BR-BKG-07), đơn confirmed mất cọc (BR-BKG-08), việc hoàn cọc
     /// do khách và quán tự xử lý ngoài hệ thống.
+    /// Shop của từng đơn bị hủy nhận thông báo booking_update (BR-BKG-13).
     /// BR-ACC-07: gói trả phí giữ nguyên tới hết hạn; hồ sơ, cuộc trò chuyện bị ẩn ở các module đọc chúng;
     /// Couple giữ nguyên (BR-MAT-16).
     /// </summary>
@@ -312,6 +316,17 @@ public sealed class AccountService(
             booking.Status = BookingStatus.Cancelled;
             booking.CancelledBy = BookingCancelledBy.User;
             booking.CancelledAt = now;
+        }
+
+        // BR-BKG-13: khách hủy đơn thì Shop nhận thông báo.
+        var owners = await shops.GetOwnerIdsAsync(ownUpcoming.Select(b => b.ShopId).Distinct().ToList(), ct);
+        foreach (var booking in ownUpcoming)
+        {
+            if (owners.TryGetValue(booking.ShopId, out var ownerId))
+            {
+                await notifier.NotifyAsync(
+                    ownerId, user.Id, NotificationType.BookingUpdate, NotificationTargetType.Booking, booking.Id, ct);
+            }
         }
 
         user.Status = UserStatus.Deactivated;

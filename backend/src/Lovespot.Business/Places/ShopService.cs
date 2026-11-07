@@ -1,6 +1,7 @@
 using FluentValidation;
 using Lovespot.Business.Accounts;
 using Lovespot.Business.Common;
+using Lovespot.Business.Notifications;
 using Lovespot.DataAccess.Entities;
 using Lovespot.DataAccess.Persistence;
 using Lovespot.DataAccess.Repositories;
@@ -123,6 +124,7 @@ public sealed class ShopService(
     IPlaceRepository places,
     IUserRepository users,
     ICurrentUser currentUser,
+    INotifier notifier,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     IValidator<CreateShopAccountRequest> accountValidator,
@@ -260,6 +262,7 @@ public sealed class ShopService(
         shop.RejectReason = null;
         shop.ApprovedBy = currentUser.UserId;
         shop.ApprovedAt = clock.GetUtcNow().UtcDateTime;
+        await NotifyOwnerAsync(shop, ct);
         await unitOfWork.SaveChangesAsync(ct);
 
         return await GetAdminDtoAsync(shop, ct);
@@ -273,6 +276,7 @@ public sealed class ShopService(
 
         shop.Status = ShopStatus.Rejected;
         shop.RejectReason = request.Reason.Trim();
+        await NotifyOwnerAsync(shop, ct);
         await unitOfWork.SaveChangesAsync(ct);
 
         return await GetAdminDtoAsync(shop, ct);
@@ -308,6 +312,11 @@ public sealed class ShopService(
             throw AlreadyRegistered();
         }
     }
+
+    /// <summary>BR-PLC-10: Shop nhận thông báo kết quả duyệt đơn đăng ký Shop.</summary>
+    private Task NotifyOwnerAsync(Shop shop, CancellationToken ct) =>
+        notifier.NotifyAsync(
+            shop.OwnerUserId, currentUser.UserId, NotificationType.ShopReviewResult, NotificationTargetType.Shop, shop.Id, ct);
 
     private async Task<Shop> GetPendingShopAsync(Guid shopId, CancellationToken ct)
     {

@@ -2,7 +2,9 @@ using FluentValidation;
 using Lovespot.Business.Accounts;
 using Lovespot.Business.Common;
 using Lovespot.Business.Jobs;
+using Lovespot.Business.Notifications;
 using Lovespot.Business.Places;
+using Lovespot.Business.Relationships;
 using Lovespot.DataAccess;
 using Lovespot.DataAccess.Persistence;
 using Microsoft.Extensions.Configuration;
@@ -15,7 +17,7 @@ public static class BusinessRegistration
     /// <summary>
     /// Đăng ký lớp Business, và qua đó lớp Data Access. Lớp API chỉ gọi hàm này,
     /// nên API không cần biết DbContext hay repository.
-    /// Yêu cầu: lớp API đã đăng ký ICurrentUser.
+    /// Yêu cầu: lớp API đã đăng ký ICurrentUser và INotificationPusher.
     /// </summary>
     public static IServiceCollection AddBusiness(this IServiceCollection services, IConfiguration configuration)
     {
@@ -36,6 +38,21 @@ public static class BusinessRegistration
         services.AddScoped<IPlaceService, PlaceService>();
         services.AddScoped<IPlaceProposalService, PlaceProposalService>();
         services.AddScoped<IShopService, ShopService>();
+
+        // Thông báo dùng chung: một Notifier mỗi request cho cả ghi và đẩy realtime.
+        services.AddScoped<Notifier>();
+        services.AddScoped<INotifier>(sp => sp.GetRequiredService<Notifier>());
+        services.AddScoped<INotificationDispatcher>(sp => sp.GetRequiredService<Notifier>());
+        services.AddScoped<INotificationService, NotificationService>();
+
+        services.AddScoped<RelationshipGuard>();
+        services.AddScoped<ProfileCardBuilder>();
+        services.AddScoped<IMatchingService, MatchingService>();
+        services.AddScoped<ICoupleService, CoupleService>();
+        services.AddScoped<IConnectionService, ConnectionService>();
+        services.AddScoped<IFollowService, FollowService>();
+        services.AddScoped<IBlockService, BlockService>();
+        services.AddScoped<IUserDirectoryService, UserDirectoryService>();
 
         // Việc định kỳ.
         services.AddSingleton<IScheduledJobRunner, ScheduledJobRunner>();

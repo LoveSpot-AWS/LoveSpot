@@ -46,7 +46,7 @@ Module là thư mục cùng tên ở cả ba lớp. `Places` là mẫu đầu-cu
 | Module | Use case (SRS) | Bảng chính | Trạng thái |
 | --- | --- | --- | --- |
 | Accounts | UC-ACC-01..07 | users, consents, genders, user_seeking_genders, user_interests | **Có service**: hoàn tất hồ sơ, đăng nhập (mở lại tài khoản tự khóa), xem và sửa hồ sơ, tự khóa. Chưa có: rút đồng ý, xóa tài khoản, xác thực số điện thoại. Đăng nhập qua Cognito (users.cognito_sub), không có bảng user_identities |
-| Relationships | UC-MAT-01..12 | swipes, matches, couples, connections, follows, blocks | Có entity; chưa có service |
+| Relationships | UC-MAT-01..12 | swipes, matches, couples, connections, follows, blocks | **Có service**: gợi ý và quẹt (khóa theo cặp để hai người thích nhau cùng lúc vẫn tạo match), match, Couple (công khai theo từng người, BR-MAT-05), kết nối, follow người dùng và trang Shop, chặn, tìm kiếm và hồ sơ công khai |
 | Messaging | UC-MSG-01..04 | conversations, messages | Có entity; chưa có service; ChatHub đã có khung |
 | Places | UC-PLC-01..09 | places, categories, tags, place_tags, place_images, saved_places, shops | **Có service**: xem, lọc, lưu địa điểm; đề xuất và Staff duyệt; Shop đăng ký hai bước (BR-PLC-11), Admin duyệt; cấu hình cọc. Chưa có: nạp dữ liệu (UC-PLC-09), chỉ đường (web gọi Map Service) |
 | Social | UC-SOC-01..11 | posts, post_images, comments, reactions, reaction_types, mentions, saved_posts | Có entity; chưa có service |
@@ -55,7 +55,7 @@ Module là thư mục cùng tên ở cả ba lớp. `Places` là mẫu đầu-cu
 | Bookings | UC-BKG-01..06 | bookings | Có entity; chưa có service; có việc tự đóng đơn |
 | Moderation | UC-MOD-01..08 | reports, user_sanctions, violation_types, appeals | Có entity; chưa có service; có việc tự mở khóa |
 | Admin | UC-ADM-01..04 | system_settings, audit_logs (chỉ đọc), thống kê | Có entity system_settings; chưa có service |
-| Notifications | Dùng chung | notifications | Có entity; chưa có service |
+| Notifications | Dùng chung | notifications | **Có service**: `INotifier.NotifyAsync` ghi trong cùng transaction của use case, bỏ qua khi hai người chặn nhau; sau khi request thành công, `DispatchNotificationsFilter` đẩy qua SignalR (sự kiện `notification`). Danh sách theo con trỏ, đếm chưa đọc, đánh dấu đã đọc. Chưa có: gửi email |
 
 ## Thêm một use case, theo mẫu Places
 
@@ -69,6 +69,8 @@ Module là thư mục cùng tên ở cả ba lớp. `Places` là mẫu đầu-cu
    Repository chỉ đọc ghi; điều kiện nghiệp vụ truyền xuống bằng tham số.
 2. **Business**: DTO, validator, service trong `<Module>/`; đăng ký trong `BusinessRegistration`.
    Đổi entity sang DTO ở đây; entity không được trả lên API.
+   Cần thông báo thì gọi `INotifier.NotifyAsync` trước `SaveChangesAsync` (cùng transaction); request thành công thì
+   thông báo được đẩy realtime. Việc định kỳ không qua controller nên phải tự gọi `INotificationDispatcher.DispatchPendingAsync`.
 3. **API**: controller mỏng trong `Controllers/`. API cho web quản trị đặt dưới `/api/admin`.
 4. **Test**: quy tắc nghiệp vụ trong `tests/Lovespot.UnitTests`.
 5. **File `.http`**: thêm `backend/http/<module>.http` chạy được từ trên xuống cho các endpoint của module

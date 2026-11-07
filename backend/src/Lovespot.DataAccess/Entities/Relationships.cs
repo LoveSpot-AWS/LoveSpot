@@ -69,8 +69,11 @@ public class Couple : Entity
     public Guid RequestedBy { get; set; }
     public CoupleStatus Status { get; set; } = CoupleStatus.Pending;
 
-    /// <summary>BR-MAT-05: hiện Couple trên hồ sơ khi bật công khai.</summary>
-    public bool IsPublic { get; set; }
+    /// <summary>BR-MAT-05: mỗi người tự bật công khai phần của mình; Couple chỉ hiện trên hồ sơ khi cả hai cùng bật.</summary>
+    public bool User1Public { get; set; }
+
+    /// <summary>BR-MAT-05, xem <see cref="User1Public"/>.</summary>
+    public bool User2Public { get; set; }
 
     public DateTime? StartedAt { get; set; }
     public DateTime? EndedAt { get; set; }

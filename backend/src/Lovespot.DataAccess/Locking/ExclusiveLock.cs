@@ -11,6 +11,12 @@ public interface IExclusiveLock
 {
     /// <returns>true nếu lấy được khóa và đã chạy xong việc; false nếu bản khác đang giữ khóa.</returns>
     Task<bool> TryRunAsync(long lockKey, Func<CancellationToken, Task> work, CancellationToken ct);
+
+    /// <summary>
+    /// Chờ tới khi giữ được khóa rồi chạy việc trong transaction, lưu và commit. Dùng để hai request tác động
+    /// lên cùng một đối tượng chạy lần lượt (ví dụ hai người thích nhau cùng lúc). Lỗi trong việc thì rollback.
+    /// </summary>
+    Task RunAsync(long lockKey, Func<CancellationToken, Task> work, CancellationToken ct);
 }
 
 public sealed class PostgresExclusiveLock(AppDbContext db) : IExclusiveLock
@@ -33,5 +39,15 @@ public sealed class PostgresExclusiveLock(AppDbContext db) : IExclusiveLock
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return true;
+    }
+
+    public async Task RunAsync(long lockKey, Func<CancellationToken, Task> work, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({lockKey})", ct);
+
+        await work(ct);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
     }
 }

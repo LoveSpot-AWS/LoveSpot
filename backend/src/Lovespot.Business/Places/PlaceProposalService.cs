@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentValidation;
 using Lovespot.Business.Common;
+using Lovespot.Business.Notifications;
 using Lovespot.DataAccess.Entities;
 using Lovespot.DataAccess.Persistence;
 using Lovespot.DataAccess.Repositories;
@@ -84,11 +85,12 @@ public interface IPlaceProposalService
 /// <summary>
 /// UC-PLC-04 Đề xuất địa điểm (Member, Shop) và UC-PLC-05 Duyệt địa điểm đề xuất (Staff; Admin kế thừa).
 /// BR-PLC-02: địa điểm đề xuất ở trạng thái pending, chỉ hiển thị sau khi Staff duyệt.
-/// BR-PLC-08: Shop không thấy quán của mình thì đề xuất theo cách này. BR-PLC-10: từ chối thì kèm lý do.
+/// BR-PLC-08: Shop không thấy quán của mình thì đề xuất theo cách này. BR-PLC-10: từ chối thì kèm lý do; người đề xuất nhận thông báo kết quả duyệt.
 /// </summary>
 public sealed class PlaceProposalService(
     IPlaceRepository places,
     ICurrentUser currentUser,
+    INotifier notifier,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     IValidator<ProposePlaceRequest> proposeValidator,
@@ -166,6 +168,7 @@ public sealed class PlaceProposalService(
         var place = await GetPendingProposalAsync(placeId, ct);
         place.Status = PlaceStatus.Active;
         place.RejectReason = null;
+        await NotifyProposerAsync(place, ct);
         await unitOfWork.SaveChangesAsync(ct);
         return await GetDtoAsync(place.Id, ct);
     }
@@ -177,8 +180,19 @@ public sealed class PlaceProposalService(
         var place = await GetPendingProposalAsync(placeId, ct);
         place.Status = PlaceStatus.Rejected;
         place.RejectReason = request.Reason.Trim();
+        await NotifyProposerAsync(place, ct);
         await unitOfWork.SaveChangesAsync(ct);
         return await GetDtoAsync(place.Id, ct);
+    }
+
+    /// <summary>BR-PLC-10: người đề xuất nhận thông báo kết quả duyệt địa điểm (duyệt hoặc từ chối).</summary>
+    private async Task NotifyProposerAsync(Place place, CancellationToken ct)
+    {
+        if (place.CreatedBy is { } proposer)
+        {
+            await notifier.NotifyAsync(
+                proposer, currentUser.UserId, NotificationType.PlaceReviewResult, NotificationTargetType.Place, place.Id, ct);
+        }
     }
 
     private async Task<Place> GetPendingProposalAsync(Guid placeId, CancellationToken ct)

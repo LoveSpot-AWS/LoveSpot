@@ -15,6 +15,12 @@ public interface IUserRepository
 
     Task<User?> GetAsync(Guid id, CancellationToken ct);
 
+    /// <summary>Tài khoản chưa xóa theo danh sách id, không theo dõi thay đổi.</summary>
+    Task<IReadOnlyList<User>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+
+    /// <summary>Sở thích của nhiều người cùng lúc, theo id người dùng.</summary>
+    Task<IReadOnlyDictionary<Guid, IReadOnlyList<Tag>>> GetInterestsOfAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct);
+
     /// <summary>Tính cả tài khoản đã xóa mềm, vì cột cognito_sub unique trên mọi dòng.</summary>
     Task<bool> SubjectExistsAsync(string cognitoSub, CancellationToken ct);
 
@@ -49,6 +55,20 @@ public sealed class UserRepository(AppDbContext db) : IUserRepository
 
     public Task<User?> GetAsync(Guid id, CancellationToken ct) =>
         db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct);
+
+    public async Task<IReadOnlyList<User>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+        await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToListAsync(ct);
+
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<Tag>>> GetInterestsOfAsync(
+        IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        var rows = await db.UserInterests.AsNoTracking()
+            .Where(x => userIds.Contains(x.UserId))
+            .Join(db.Tags, ui => ui.TagId, t => t.Id, (ui, t) => new { ui.UserId, Tag = t })
+            .ToListAsync(ct);
+        return rows.GroupBy(r => r.UserId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<Tag>)g.Select(r => r.Tag).OrderBy(t => t.Name).ToList());
+    }
 
     public Task<bool> SubjectExistsAsync(string cognitoSub, CancellationToken ct) =>
         db.Users.IgnoreQueryFilters().AnyAsync(u => u.CognitoSub == cognitoSub, ct);

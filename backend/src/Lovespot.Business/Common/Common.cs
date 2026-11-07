@@ -120,3 +120,48 @@ public sealed class PageQueryValidator : AbstractValidator<PageQuery>
         RuleFor(x => x.PageSize).InclusiveBetween(1, 50);
     }
 }
+
+/// <summary>
+/// Kết quả phân trang theo con trỏ (tài liệu kiến trúc, mục 4): bảng tin, tin nhắn, thông báo.
+/// NextCursor null khi đã hết.
+/// </summary>
+public sealed record CursorPage<T>(IReadOnlyList<T> Items, string? NextCursor);
+
+/// <summary>Con trỏ trỏ tới dòng cuối của trang trước, mã hóa (created_at, id) thành chuỗi base64url.</summary>
+public static class Cursor
+{
+    public static string Encode(DateTime createdAt, Guid id) =>
+        Convert.ToBase64String(System.Text.Encoding.ASCII.GetBytes($"{createdAt.Ticks}:{id:N}"))
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    public static bool TryDecode(string? cursor, out DateTime createdAt, out Guid id)
+    {
+        createdAt = default;
+        id = default;
+        if (string.IsNullOrEmpty(cursor) || cursor.Length > 100)
+        {
+            return false;
+        }
+
+        try
+        {
+            var base64 = cursor.Replace('-', '+').Replace('_', '/');
+            base64 = base64.PadRight(base64.Length + (4 - base64.Length % 4) % 4, '=');
+            var parts = System.Text.Encoding.ASCII.GetString(Convert.FromBase64String(base64)).Split(':');
+            if (parts.Length == 2
+                && long.TryParse(parts[0], out var ticks)
+                && ticks >= DateTime.MinValue.Ticks && ticks <= DateTime.MaxValue.Ticks
+                && Guid.TryParseExact(parts[1], "N", out id))
+            {
+                createdAt = new DateTime(ticks, DateTimeKind.Utc);
+                return true;
+            }
+        }
+        catch (FormatException)
+        {
+        }
+
+        id = default;
+        return false;
+    }
+}

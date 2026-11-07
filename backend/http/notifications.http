@@ -1,0 +1,42 @@
+# Notifications – danh sách theo con trỏ, đếm chưa đọc, đánh dấu đã đọc.
+# Thông báo mới còn được đẩy qua SignalR: kết nối /hubs/chat (access_token trong query), nghe sự kiện "notification".
+# Cần: chạy relationships.http trước (cùng @run) để An đã có thông báo match, couple_ended, connection_accepted.
+
+@baseUrl = http://localhost:5080
+@run = rel-demo-1
+
+###
+# @name an
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-an", "email": "{{run}}-an@lovespot.local" }
+
+###
+GET {{baseUrl}}/api/notifications/unread-count
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Trang đầu, mới nhất trước
+# @name page1
+GET {{baseUrl}}/api/notifications?limit=2
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Trang sau: cursor = nextCursor của trang trước (null là hết)
+GET {{baseUrl}}/api/notifications?limit=2&cursor={{page1.response.body.nextCursor}}
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Lỗi: con trỏ sai → 400 NTF_INVALID_CURSOR
+GET {{baseUrl}}/api/notifications?cursor=abc
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Đánh dấu một thông báo đã đọc
+POST {{baseUrl}}/api/notifications/{{page1.response.body.$.items[0].id}}/read
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Đánh dấu tất cả đã đọc
+POST {{baseUrl}}/api/notifications/read-all
+Authorization: Bearer {{an.response.body.accessToken}}
+
+###
+GET {{baseUrl}}/api/notifications/unread-count
+Authorization: Bearer {{an.response.body.accessToken}}

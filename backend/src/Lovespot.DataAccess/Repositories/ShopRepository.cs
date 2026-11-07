@@ -16,6 +16,11 @@ public interface IShopRepository
 
     Task<Shop?> GetForUpdateAsync(Guid id, CancellationToken ct);
 
+    Task<Shop?> GetAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Chủ sở hữu (users.id) của từng Shop trong danh sách.</summary>
+    Task<IReadOnlyDictionary<Guid, Guid>> GetOwnerIdsAsync(IReadOnlyCollection<Guid> shopIds, CancellationToken ct);
+
     /// <summary>Địa điểm đã có Shop chưa bị từ chối (pending hoặc approved), không tính Shop <paramref name="exceptShopId"/>.</summary>
     Task<bool> IsPlaceTakenAsync(Guid placeId, Guid? exceptShopId, CancellationToken ct);
 
@@ -38,6 +43,14 @@ public sealed class ShopRepository(AppDbContext db) : IShopRepository
 
     public Task<Shop?> GetForUpdateAsync(Guid id, CancellationToken ct) =>
         db.Shops.FirstOrDefaultAsync(s => s.Id == id, ct);
+
+    public Task<Shop?> GetAsync(Guid id, CancellationToken ct) =>
+        db.Shops.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct);
+
+    public async Task<IReadOnlyDictionary<Guid, Guid>> GetOwnerIdsAsync(IReadOnlyCollection<Guid> shopIds, CancellationToken ct) =>
+        await db.Shops.AsNoTracking()
+            .Where(s => shopIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, s => s.OwnerUserId, ct);
 
     public Task<bool> IsPlaceTakenAsync(Guid placeId, Guid? exceptShopId, CancellationToken ct) =>
         db.Shops.AnyAsync(s => s.PlaceId == placeId && s.Status != ShopStatus.Rejected && s.Id != exceptShopId, ct);

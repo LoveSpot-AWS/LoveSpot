@@ -15,7 +15,7 @@ builder.Services.AddBusiness(builder.Configuration);
 
 // API, lỗi theo ProblemDetails, OpenAPI.
 builder.Services
-    .AddControllers()
+    .AddControllers(o => o.Filters.Add<DispatchNotificationsFilter>())
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(
         new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower)));
 builder.Services.AddProblemDetails();
@@ -29,6 +29,7 @@ builder.AddLovespotAuth();
 // Thời gian thực.
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IUserIdProvider, AccountUserIdProvider>();
+builder.Services.AddSingleton<Lovespot.Business.Notifications.INotificationPusher, SignalRNotificationPusher>();
 
 // Việc định kỳ.
 builder.Services.AddHostedService<ScheduledJobsService>();

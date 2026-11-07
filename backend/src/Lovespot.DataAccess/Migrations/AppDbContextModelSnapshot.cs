@@ -493,10 +493,6 @@ namespace Lovespot.DataAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("ended_by");
 
-                    b.Property<bool>("IsPublic")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_public");
-
                     b.Property<Guid>("RequestedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("requested_by");
@@ -515,9 +511,17 @@ namespace Lovespot.DataAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("user1_id");
 
+                    b.Property<bool>("User1Public")
+                        .HasColumnType("boolean")
+                        .HasColumnName("user1_public");
+
                     b.Property<Guid>("User2Id")
                         .HasColumnType("uuid")
                         .HasColumnName("user2_id");
+
+                    b.Property<bool>("User2Public")
+                        .HasColumnType("boolean")
+                        .HasColumnName("user2_public");
 
                     b.HasKey("Id")
                         .HasName("pk_couples");
