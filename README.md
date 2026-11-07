@@ -58,13 +58,15 @@ Dữ liệu thử cho máy local (tài khoản `dev-admin`, `dev-staff`), chạy
 Chạy API và test:
 
 ```powershell
-dotnet run --project src/Lovespot.Api            # http://localhost:5080, OpenAPI ở /openapi/v1.json
+dotnet run --project src/Lovespot.Api            # http://localhost:5080; trang thử API ở /scalar (Development)
 dotnet test
 ```
 
 Migration nằm trong `src/Lovespot.DataAccess/Migrations` và đã commit. Không tạo lại migration đã push; thay đổi cấu trúc thì thêm migration mới: `dotnet tool run dotnet-ef migrations add <Tên> -p src/Lovespot.DataAccess -s src/Lovespot.Api`.
 
 ### 3. Web
+
+> **Tạm thời `web/` và `admin/` không đăng nhập được** cho tới giai đoạn làm FE (sau khi xong cả 10 module backend): hai web vẫn gửi `{userId, role}` tới `/api/dev/token`, còn backend giờ nhận `{sub, email}`. Thử API bằng trang Scalar hoặc file `.http` ở mục dưới.
 
 ```bash
 cd web && npm install && npm run dev             # Web người dùng, http://localhost:5174
@@ -76,8 +78,10 @@ cd admin && npm install && npm run dev           # Web quản trị, http://loca
 - `GET http://localhost:5080/health` trả `Healthy`.
 - `GET http://localhost:5080/api/places` trả danh sách rỗng (chưa nạp dữ liệu).
 - Trigger nhật ký đã bật: `SELECT tgrelid::regclass, tgname FROM pg_trigger WHERE NOT tgisinternal;` có `audit_users`, `audit_places`, `audit_logs_no_update_delete`.
-- Web người dùng: chưa đăng nhập chỉ thấy Khám phá, Bảng tin; đăng nhập thử Member hoặc Shop thì menu đổi (Shop không có Ghép đôi).
-- Web quản trị: đăng nhập thử vai trò Admin hoặc Staff; menu đổi theo vai trò.
+- Trang thử API: mở `http://localhost:5080/scalar`, gọi `POST /api/dev/token` với `{"sub":"dev-admin","email":"admin@lovespot.local"}`, dán `accessToken` vào ô Bearer, rồi gọi `GET /api/admin/me`.
+- File `.http` trong `backend/http/` (VS Code cài extension REST Client, hoặc Visual Studio, Rider): mỗi module một file, chạy lần lượt từ trên xuống. Hiện có `auth.http`, `accounts.http`.
+
+Việc còn treo cho các giai đoạn sau ghi ở `TODO.md`.
 
 ## Quy ước chính
 

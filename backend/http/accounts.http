@@ -1,0 +1,86 @@
+# Accounts – luồng Member: lấy token, đăng nhập, hoàn tất hồ sơ, xem, sửa, tự khóa, mở lại.
+# Chạy lần lượt từ trên xuống. Muốn thử lại từ đầu thì đổi @sub và @email sang giá trị mới
+# (hồ sơ chỉ tạo được một lần cho mỗi sub; email không được trùng).
+
+@baseUrl = http://localhost:5080
+@sub = member-demo-1
+@email = member-demo-1@lovespot.local
+
+### 1. Token dev cho Member mới (chưa có dòng users)
+# @name member
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{sub}}", "email": "{{email}}" }
+
+### 2. Đăng nhập: chưa có hồ sơ thì profileCompleted = false
+POST {{baseUrl}}/api/me/sign-in
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### 3. Danh mục để khai hồ sơ (Guest gọi được)
+GET {{baseUrl}}/api/genders
+
+###
+GET {{baseUrl}}/api/interests
+
+### 4. Hoàn tất hồ sơ (BR-ACC-14 đủ 18 tuổi, BR-ACC-02 phiên bản chính sách, BR-AI-03 gán gói Free)
+# genderId, seekingGenderIds lấy từ /api/genders (số dưới đây là ví dụ, có thể khác trên máy bạn); policyVersion là system_settings "accounts.policy_version" (dev: "dev-1").
+POST {{baseUrl}}/api/me/profile
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Người Thử",
+  "birthDate": "2000-05-01",
+  "genderId": 2,
+  "seekingGenderIds": [3],
+  "interestTagIds": [],
+  "policyVersion": "dev-1"
+}
+
+### 4b. Chưa đủ 18 tuổi: ACC_UNDERAGE (dùng sub khác để thấy lỗi này trước khi có hồ sơ)
+POST {{baseUrl}}/api/me/profile
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Người Thử",
+  "birthDate": "2012-01-01",
+  "genderId": 2,
+  "seekingGenderIds": [3],
+  "policyVersion": "dev-1"
+}
+
+### 5. Hồ sơ của tôi
+GET {{baseUrl}}/api/me
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### 6. Sửa hồ sơ: trường null giữ nguyên; avatarUrl, bio gửi "" để xóa (BR-ACC-16 họ tên sửa tự do)
+PATCH {{baseUrl}}/api/me/profile
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Tên Mới",
+  "bio": "Thích cà phê yên tĩnh",
+  "avatarUrl": "https://example.com/avatar.jpg"
+}
+
+### 7. Tự khóa (BR-ACC-06): có đơn sắp tới mà chưa đồng ý hủy thì 409 ACC_CONFIRM_CANCEL_BOOKINGS
+POST {{baseUrl}}/api/me/deactivate
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "cancelUpcomingBookings": true }
+
+### 8. Đang tự khóa: 403 ACC_DEACTIVATED
+GET {{baseUrl}}/api/me
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### 9. Đăng nhập lại mở tài khoản (BR-ACC-08): reactivated = true
+POST {{baseUrl}}/api/me/sign-in
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### 10. Đã mở lại
+GET {{baseUrl}}/api/me
+Authorization: Bearer {{member.response.body.accessToken}}

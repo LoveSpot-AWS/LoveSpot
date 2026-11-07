@@ -71,3 +71,5 @@ Module là thư mục cùng tên ở cả ba lớp. `Places` là mẫu đầu-cu
    Đổi entity sang DTO ở đây; entity không được trả lên API.
 3. **API**: controller mỏng trong `Controllers/`. API cho web quản trị đặt dưới `/api/admin`.
 4. **Test**: quy tắc nghiệp vụ trong `tests/Lovespot.UnitTests`.
+5. **File `.http`**: thêm `backend/http/<module>.http` chạy được từ trên xuống cho các endpoint của module
+   (lấy token dev, các ca thành công và vài ca lỗi chính). Trang thử API ở `/scalar` (Development).

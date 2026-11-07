@@ -20,7 +20,7 @@ builder.Services
         new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower)));
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
-builder.Services.AddOpenApi();
+builder.Services.AddLovespotOpenApi();
 builder.Services.AddHealthChecks();
 
 // Xác thực (Dev hoặc Cognito) và phân quyền theo vai trò, trạng thái đọc từ bảng users. Xem Auth/AuthSetup.cs.
@@ -46,9 +46,10 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
+// Trang thử API: http://localhost:5080/scalar (chỉ Development).
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapLovespotApiReference();
 }
 
 app.UseCors();

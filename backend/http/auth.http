@@ -1,0 +1,30 @@
+# Auth – thử bằng VS Code (extension REST Client) hoặc Visual Studio / Rider.
+# Cần: API chạy ở Development (dotnet run --project src/Lovespot.Api) và đã chạy db/sql/dev_seed.sql.
+# Token dev giống token Cognito: chỉ mang sub và email; vai trò, trạng thái đọc từ bảng users theo sub.
+
+@baseUrl = http://localhost:5080
+
+### Token Admin (tài khoản seed dev-admin)
+# @name admin
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "dev-admin", "email": "admin@lovespot.local" }
+
+### Token Staff (tài khoản seed dev-staff)
+# @name staff
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "dev-staff", "email": "staff@lovespot.local" }
+
+### Web quản trị: biết người đăng nhập là Staff hay Admin
+GET {{baseUrl}}/api/admin/me
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Staff cũng vào được
+GET {{baseUrl}}/api/admin/me
+Authorization: Bearer {{staff.response.body.accessToken}}
+
+### Không có token: 401
+GET {{baseUrl}}/api/me
