@@ -35,7 +35,7 @@ public sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subscri
         builder.HasIndex(x => new { x.UserId, x.Status });
         builder.HasIndex(x => new { x.Status, x.EndAt });
 
-        // Mỗi người tối đa một gói active (quyết định ngày 07/11/2026); đổi gói thì gói cũ phải rời active trước.
+        // BR-AI-02, BR-AI-03 (Bàn giao: ràng buộc bổ sung): mỗi người tối đa một gói active; đổi gói thì gói cũ phải rời active trước.
         builder.HasIndex(x => x.UserId)
             .IsUnique()
             .HasFilter("status = 'active'")

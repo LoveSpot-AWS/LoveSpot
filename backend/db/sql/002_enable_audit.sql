@@ -54,7 +54,7 @@ SELECT lovespot_enable_audit('reports');
 SELECT lovespot_enable_audit('user_sanctions');
 SELECT lovespot_enable_audit('appeals');
 
--- Notifications: không bật (BR-ADM-09, quyết định ngày 07/11/2026). Gỡ trigger nếu database cũ đã bật.
+-- Notifications: không bật (BR-ADM-09). Gỡ trigger nếu database cũ đã bật.
 DROP TRIGGER IF EXISTS audit_notifications ON notifications;
 
 -- Admin (BR-ADM-12: mọi lần chỉnh tham số được ghi nhật ký; record_id là key)
