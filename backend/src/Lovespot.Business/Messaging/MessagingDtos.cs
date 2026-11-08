@@ -21,7 +21,7 @@ public sealed record MessageDto(
 /// <param name="Type">"direct" hoặc "shop".</param>
 /// <param name="Counterpart">Bên kia, nhìn từ người gọi.</param>
 /// <param name="CannotSendReason">
-/// Khi CanSend = false: "no_relationship", "blocked", "shop_unavailable" hoặc "customer_not_eligible".
+/// Khi CanSend = false: "no_relationship", "blocked", "shop_unavailable", "customer_unavailable" hoặc "customer_not_eligible".
 /// </param>
 public sealed record ConversationDto(
     Guid Id,

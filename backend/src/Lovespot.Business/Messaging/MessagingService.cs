@@ -50,6 +50,7 @@ public sealed class MessagingService(
     public const string Blocked = "blocked";
     public const string ShopUnavailable = "shop_unavailable";
     public const string CustomerNotEligible = "customer_not_eligible";
+    public const string CustomerUnavailable = "customer_unavailable";
 
     // ---------- Danh sách, mở cuộc trò chuyện ----------
 
@@ -200,6 +201,12 @@ public sealed class MessagingService(
         if (await relationships.IsBlockedEitherAsync(viewer.UserId, customer.Id, ct))
         {
             throw CannotStart(Blocked);
+        }
+
+        // BR-MSG-10: khách bị khóa thì không nhắn được.
+        if (customer.Status != UserStatus.Active)
+        {
+            throw CannotStart(CustomerUnavailable);
         }
 
         if ((await bookings.GetCustomersWithBookingsAsync(shop.Id, [customer.Id], ct)).Count == 0)
@@ -448,7 +455,8 @@ public sealed class MessagingService(
     /// <summary>
     /// BR-MSG-05. Hai người dùng: match active hoặc kết nối accepted (BR-MSG-02, BR-MSG-03).
     /// Khách gửi Shop: Shop đã duyệt và tài khoản Shop active (BR-MSG-08, BR-MSG-10).
-    /// Shop gửi khách: khách đã nhắn trước hoặc có đơn đặt chỗ với quán (BR-MSG-09).
+    /// Shop gửi khách: khách không bị khóa (BR-MSG-10: khách bị khóa thì cả hai bên chỉ xem), và khách đã nhắn trước
+    /// hoặc có đơn đặt chỗ với quán (BR-MSG-09).
     /// Chặn nhau thì không gửi được (BR-MAT-11, BR-MAT-24).
     /// </summary>
     private static (bool CanSend, string? Reason) CanSend(Context context, Conversation c)
@@ -472,6 +480,11 @@ public sealed class MessagingService(
             if (context.Blocked.Contains(c.User1Id))
             {
                 return (false, Blocked);
+            }
+
+            if (context.Users[c.User1Id].Status != UserStatus.Active)
+            {
+                return (false, CustomerUnavailable);
             }
 
             return context.CustomerMessaged.Contains(c.Id) || context.Booked.Contains(c.User1Id)
