@@ -18,6 +18,7 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 ## Khi chốt nơi lưu ảnh (S3)
 
 - [ ] BR-MSG-13: gửi ảnh trong tin nhắn (phase 1 chỉ có chữ).
+- [ ] Ảnh bài đăng: hiện nhận URL (tối đa 10), giống đề xuất địa điểm; đổi sang tải lên S3.
 
 ## Thông báo
 
@@ -26,6 +27,7 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 
 ## Khi làm module Moderation / xóa tài khoản
 
+- [ ] Staff ẩn bài vi phạm (posts.status = hidden); bài bị ẩn không tự khôi phục được (BR-SOC-07, đã kiểm tra ở API khôi phục).
 - [ ] BR-MSG-07 (còn Đề xuất): khi xử lý báo cáo tin nhắn, Staff chỉ xem tin bị báo cáo và vài tin trước sau.
 - [ ] BR-MAT-16: ban vĩnh viễn hoặc xóa tài khoản thì Couple active kết thúc (`end_reason` = `banned` / `account_deleted`).
 

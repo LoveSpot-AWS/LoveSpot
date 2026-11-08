@@ -36,6 +36,9 @@ public interface IPlaceRepository
 
     Task<Place?> GetForUpdateAsync(Guid id, CancellationToken ct);
 
+    /// <summary>Địa điểm theo danh sách id, kể cả đã xóa mềm (để bài cũ vẫn hiện tên địa điểm).</summary>
+    Task<IReadOnlyList<Place>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+
     Task<IReadOnlyList<PlaceImage>> GetImagesAsync(Guid placeId, CancellationToken ct);
 
     Task<IReadOnlyList<Tag>> GetTagsAsync(Guid placeId, CancellationToken ct);
@@ -126,6 +129,9 @@ public sealed class PlaceRepository(AppDbContext db) : IPlaceRepository
 
     public Task<Place?> GetForUpdateAsync(Guid id, CancellationToken ct) =>
         db.Places.FirstOrDefaultAsync(p => p.Id == id, ct);
+
+    public async Task<IReadOnlyList<Place>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+        await db.Places.IgnoreQueryFilters().AsNoTracking().Where(p => ids.Contains(p.Id)).ToListAsync(ct);
 
     public async Task<IReadOnlyList<PlaceImage>> GetImagesAsync(Guid placeId, CancellationToken ct) =>
         await db.PlaceImages.AsNoTracking()

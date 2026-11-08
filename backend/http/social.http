@@ -1,0 +1,204 @@
+# Social – bảng tin, đăng bài, repost, bình luận, reaction, nhắc tên, lưu bài, thùng rác.
+# Cần: API ở Development, đã chạy db/sql/dev_seed.sql và migration SocialSeed (5 loại reaction, social.trash_retention_days).
+# Cần một địa điểm active: điền @placeId (GET /api/places). Phần Shop đăng shop_intro dùng tài khoản Shop đã duyệt
+# ở places.http. Thử lại từ đầu thì đổi @run sang giá trị mới.
+
+@baseUrl = http://localhost:5080
+@run = soc-demo-1
+@placeId = 00000000-0000-0000-0000-000000000000
+
+### ---------- Xem: Guest xem được ----------
+
+### Bảng tin "Tất cả" (BR-SOC-10); trang sau gửi cursor = nextCursor
+GET {{baseUrl}}/api/feed?limit=10
+
+### Lỗi: Guest xem "Đang theo dõi" → 401 SOC_SIGN_IN_REQUIRED
+GET {{baseUrl}}/api/feed?scope=following
+
+###
+# @name reactionTypes
+GET {{baseUrl}}/api/reaction-types
+
+### ---------- Chuẩn bị: hai Member ----------
+
+# @name genders
+GET {{baseUrl}}/api/genders
+
+###
+# @name an
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-an", "email": "{{run}}-an@lovespot.local" }
+
+###
+# @name anProfile
+POST {{baseUrl}}/api/me/profile
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "fullName": "An Viết",
+  "birthDate": "1998-05-20",
+  "genderId": {{genders.response.body.$[0].id}},
+  "seekingGenderIds": [{{genders.response.body.$[1].id}}],
+  "policyVersion": "dev-1"
+}
+
+###
+# @name binh
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-binh", "email": "{{run}}-binh@lovespot.local" }
+
+###
+# @name binhProfile
+POST {{baseUrl}}/api/me/profile
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Bình Đọc",
+  "birthDate": "1999-08-10",
+  "genderId": {{genders.response.body.$[1].id}},
+  "seekingGenderIds": [{{genders.response.body.$[0].id}}],
+  "policyVersion": "dev-1"
+}
+
+### ---------- Đăng bài ----------
+
+### Lỗi: review thiếu sao → 400 VALIDATION_FAILED (BR-SOC-02)
+POST {{baseUrl}}/api/posts
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "postType": "review", "placeId": "{{placeId}}", "content": "Ngon" }
+
+### An đăng review, nhắc tên Bình: hiện ngay (BR-SOC-01), Bình nhận "mention" (BR-SOC-05)
+# @name review
+POST {{baseUrl}}/api/posts
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "postType": "review",
+  "rating": 5,
+  "placeId": "{{placeId}}",
+  "content": "Cà phê ngon, view đẹp @Bình",
+  "imageUrls": ["https://example.com/review-1.jpg"],
+  "mentions": { "userIds": ["{{binhProfile.response.body.id}}"] }
+}
+
+### Lỗi: Member đăng shop_intro → 403 SOC_POST_TYPE_NOT_ALLOWED
+POST {{baseUrl}}/api/posts
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "postType": "shop_intro", "content": "x" }
+
+### Bình repost kèm lời bình; An nhận "repost" (BR-SOC-13)
+# @name repost
+POST {{baseUrl}}/api/posts
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{ "postType": "repost", "originalPostId": "{{review.response.body.id}}", "content": "Phải thử mới được" }
+
+### ---------- Bình luận, reaction ----------
+
+### Bình bình luận; An (chủ bài) nhận "comment"
+# @name comment
+POST {{baseUrl}}/api/posts/{{review.response.body.id}}/comments
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{ "content": "Quán ở đâu vậy?" }
+
+### An trả lời; Bình nhận "reply". Bình luận chỉ hai cấp (BR-SOC-11)
+POST {{baseUrl}}/api/posts/{{review.response.body.id}}/comments
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "content": "Gần hồ Con Rùa nha", "parentCommentId": "{{comment.response.body.id}}" }
+
+###
+GET {{baseUrl}}/api/posts/{{review.response.body.id}}/comments
+
+###
+GET {{baseUrl}}/api/comments/{{comment.response.body.id}}/replies
+
+### Bình thả reaction "love"; đổi loại thì cập nhật, không thông báo lại (BR-SOC-03)
+PUT {{baseUrl}}/api/posts/{{review.response.body.id}}/reaction
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{ "reactionTypeId": {{reactionTypes.response.body.$[1].id}} }
+
+###
+PUT {{baseUrl}}/api/posts/{{review.response.body.id}}/reaction
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{ "reactionTypeId": {{reactionTypes.response.body.$[2].id}} }
+
+### Bài nhìn từ Bình: số reaction theo loại, reaction của tôi, số bình luận, đã lưu chưa
+GET {{baseUrl}}/api/posts/{{review.response.body.id}}
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### ---------- Nhắc tên ----------
+
+### Trang "được nhắc tới" của Bình (BR-SOC-08)
+# @name mentions
+GET {{baseUrl}}/api/me/mentions
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### Bình tự gỡ tên mình; bài giữ nguyên (BR-SOC-09)
+DELETE {{baseUrl}}/api/mentions/{{mentions.response.body.$.items[0].mentionId}}
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### An sửa bài: chỉ người mới được nhắc nhận thông báo (BR-SOC-06); Bình đã tự gỡ nên không bị nhắc lại
+PATCH {{baseUrl}}/api/posts/{{review.response.body.id}}
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "content": "Cà phê ngon, view đẹp (đã sửa)", "mentions": { "userIds": ["{{binhProfile.response.body.id}}"] } }
+
+### ---------- Lưu bài, bảng tin theo dõi ----------
+
+PUT {{baseUrl}}/api/me/saved-posts/{{review.response.body.id}}
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+###
+GET {{baseUrl}}/api/me/saved-posts
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+###
+PUT {{baseUrl}}/api/follows/users/{{anProfile.response.body.id}}
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### "Đang theo dõi": bài của An và của chính Bình
+GET {{baseUrl}}/api/feed?scope=following
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### ---------- Thùng rác (BR-SOC-07) ----------
+
+DELETE {{baseUrl}}/api/posts/{{review.response.body.id}}
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Repost của Bình vẫn hiện, phần bài gốc: originalUnavailable = true (BR-SOC-13)
+GET {{baseUrl}}/api/posts/{{repost.response.body.id}}
+
+### Thùng rác của An: hạn khôi phục 30 ngày
+GET {{baseUrl}}/api/me/trash
+Authorization: Bearer {{an.response.body.accessToken}}
+
+###
+POST {{baseUrl}}/api/posts/{{review.response.body.id}}/restore
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Bài của một người, của một địa điểm
+GET {{baseUrl}}/api/users/{{anProfile.response.body.id}}/posts
+
+###
+GET {{baseUrl}}/api/places/{{placeId}}/posts

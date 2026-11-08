@@ -34,6 +34,9 @@ public interface IShopRepository
     /// <summary>Shop theo trạng thái, cũ nhất trước, kèm địa điểm và chủ quán.</summary>
     Task<IReadOnlyList<ShopWithDetails>> ListAsync(ShopStatus status, int skip, int take, CancellationToken ct);
 
+    /// <summary>Id Shop theo chủ quán (users.id), cho các chủ quán trong danh sách.</summary>
+    Task<IReadOnlyDictionary<Guid, Guid>> GetIdsByOwnersAsync(IReadOnlyCollection<Guid> ownerUserIds, CancellationToken ct);
+
     /// <summary>Thẻ hiển thị của các Shop; ảnh là place_images có sort_order nhỏ nhất của địa điểm.</summary>
     Task<IReadOnlyDictionary<Guid, ShopCard>> GetCardsAsync(IReadOnlyCollection<Guid> shopIds, CancellationToken ct);
 
@@ -76,6 +79,12 @@ public sealed class ShopRepository(AppDbContext db) : IShopRepository
             .Take(take)
             .Select(x => new ShopWithDetails(x.s, x.p, x.u))
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyDictionary<Guid, Guid>> GetIdsByOwnersAsync(
+        IReadOnlyCollection<Guid> ownerUserIds, CancellationToken ct) =>
+        await db.Shops.AsNoTracking()
+            .Where(s => ownerUserIds.Contains(s.OwnerUserId))
+            .ToDictionaryAsync(s => s.OwnerUserId, s => s.Id, ct);
 
     public async Task<IReadOnlyDictionary<Guid, ShopCard>> GetCardsAsync(
         IReadOnlyCollection<Guid> shopIds, CancellationToken ct) =>

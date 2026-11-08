@@ -6,6 +6,7 @@ using Lovespot.Business.Messaging;
 using Lovespot.Business.Notifications;
 using Lovespot.Business.Places;
 using Lovespot.Business.Relationships;
+using Lovespot.Business.Social;
 using Lovespot.DataAccess;
 using Lovespot.DataAccess.Persistence;
 using Microsoft.Extensions.Configuration;
@@ -56,6 +57,12 @@ public static class BusinessRegistration
         services.AddScoped<IBlockService, BlockService>();
         services.AddScoped<IUserDirectoryService, UserDirectoryService>();
         services.AddScoped<IMessagingService, MessagingService>();
+
+        services.AddScoped<SocialAccess>();
+        services.AddScoped<SocialViewBuilder>();
+        services.AddScoped<MentionWriter>();
+        services.AddScoped<IPostService, PostService>();
+        services.AddScoped<IInteractionService, InteractionService>();
 
         // Việc định kỳ.
         services.AddSingleton<IScheduledJobRunner, ScheduledJobRunner>();
