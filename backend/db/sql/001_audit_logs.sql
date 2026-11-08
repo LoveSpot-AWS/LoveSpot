@@ -72,6 +72,7 @@ $$;
 
 -- Trigger ghi nhật ký. Người thay đổi lấy từ biến cục bộ của transaction mà API đặt
 -- (AuditActorInterceptor): lovespot.actor_type, lovespot.actor_id. Thiếu thì coi là 'system'.
+-- lovespot.reason (nếu có) là lý do của thao tác, ví dụ Admin xác nhận hoàn tiền (BR-AI-13).
 -- Gắn được cho mọi bảng có khóa chính: khóa uuid, khóa số, khóa chuỗi hay khóa ghép.
 CREATE OR REPLACE FUNCTION lovespot_audit() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -80,6 +81,7 @@ DECLARE
     new_j   jsonb;
     actor_t text := NULLIF(current_setting('lovespot.actor_type', true), '');
     actor_i text := NULLIF(current_setting('lovespot.actor_id', true), '');
+    reason_t text := NULLIF(current_setting('lovespot.reason', true), '');
 BEGIN
     -- BR-ADM-04: mật khẩu không bao giờ vào nhật ký. Mật khẩu do Cognito giữ, users không có cột này;
     -- vẫn loại password_hash để phòng bảng nào sau này lỡ thêm.
@@ -95,7 +97,7 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    INSERT INTO audit_logs (table_name, record_id, action, old_data, new_data, actor_type, actor_id)
+    INSERT INTO audit_logs (table_name, record_id, action, old_data, new_data, actor_type, actor_id, reason)
     VALUES (
         TG_TABLE_NAME,
         lovespot_audit_record_id(TG_RELID, COALESCE(new_j, old_j)),
@@ -103,7 +105,8 @@ BEGIN
         old_j,
         new_j,
         COALESCE(actor_t, 'system'),
-        actor_i::uuid
+        actor_i::uuid,
+        reason_t
     );
 
     RETURN COALESCE(NEW, OLD);

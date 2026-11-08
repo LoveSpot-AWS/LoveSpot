@@ -1,0 +1,218 @@
+# Billing – luồng đầy đủ: Admin tạo gói → checkout → simulate failed → retry → simulate success → gia hạn (cộng dồn)
+# → đổi gói → hết hạn → hoàn tiền.
+# Cần: API ở Development với Payments:Gateway = Fake (appsettings.Development.json), đã chạy dev_seed.sql và các migration
+# (FreePackageSeed, BillingSeed). Chạy lần lượt từ trên xuống. Thử lại từ đầu thì đổi @run sang giá trị mới.
+
+@baseUrl = http://localhost:5080
+@run = bill-demo-1
+
+### ---------- Chuẩn bị: Admin tạo hai gói, một Member ----------
+
+# @name admin
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "dev-admin", "email": "admin@lovespot.local" }
+
+### Admin tạo gói (BR-AI-07); gói trả phí bắt buộc có số ngày hiệu lực
+# @name plus
+POST {{baseUrl}}/api/admin/packages
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "name": "Plus {{run}}", "price": 49000, "durationDays": 30, "aiQuota": 10 }
+
+###
+# @name pro
+POST {{baseUrl}}/api/admin/packages
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "name": "Pro {{run}}", "price": 99000, "durationDays": 30, "aiQuota": 30 }
+
+### Gói đang bán (Guest xem được); gói Free có purchasable = false
+GET {{baseUrl}}/api/packages
+
+###
+# @name genders
+GET {{baseUrl}}/api/genders
+
+###
+# @name member
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-member", "email": "{{run}}-member@lovespot.local" }
+
+###
+POST {{baseUrl}}/api/me/profile
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Member Mua Gói",
+  "birthDate": "1999-03-15",
+  "genderId": {{genders.response.body.$[0].id}},
+  "seekingGenderIds": [{{genders.response.body.$[1].id}}],
+  "policyVersion": "dev-1"
+}
+
+### Gói đang dùng: Free (BR-AI-03)
+GET {{baseUrl}}/api/me/subscription
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### ---------- Mua gói Plus ----------
+
+### Checkout: đăng ký pending + thanh toán pending, giá chốt 49.000 (BR-AI-08); trả redirectUrl của cổng
+# @name checkout1
+POST {{baseUrl}}/api/billing/checkout
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "packageId": {{plus.response.body.id}} }
+
+### Lỗi: checkout tiếp khi đang chờ kết quả → 409 BILL_PAYMENT_IN_PROGRESS
+POST {{baseUrl}}/api/billing/checkout
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "packageId": {{pro.response.body.id}} }
+
+### Cổng giả lập báo thất bại (đi qua đúng đường IPN)
+POST {{baseUrl}}/api/dev/payments/{{checkout1.response.body.paymentId}}/simulate
+Content-Type: application/json
+
+{ "result": "failed" }
+
+### Thanh toán lại: thanh toán mới trên cùng đăng ký (BR-AI-08, UC-AI-05)
+# @name retry
+POST {{baseUrl}}/api/billing/payments/{{checkout1.response.body.paymentId}}/retry
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### Cổng báo thành công: gói Plus active 30 ngày, gói Free cancelled
+POST {{baseUrl}}/api/dev/payments/{{retry.response.body.paymentId}}/simulate
+Content-Type: application/json
+
+{ "result": "success" }
+
+### Báo lại lần nữa: không đổi gì (mỗi giao dịch ghi nhận một lần)
+POST {{baseUrl}}/api/dev/payments/{{retry.response.body.paymentId}}/simulate
+Content-Type: application/json
+
+{ "result": "success" }
+
+### Trang quay về từ cổng hỏi trạng thái
+GET {{baseUrl}}/api/me/payments/{{retry.response.body.paymentId}}
+Authorization: Bearer {{member.response.body.accessToken}}
+
+###
+GET {{baseUrl}}/api/me/subscription
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### ---------- Gia hạn: mua lại Plus, thời hạn cộng dồn (BR-AI-12) ----------
+
+# @name renew
+POST {{baseUrl}}/api/billing/checkout
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "packageId": {{plus.response.body.id}} }
+
+###
+POST {{baseUrl}}/api/dev/payments/{{renew.response.body.paymentId}}/simulate
+Content-Type: application/json
+
+{ "result": "success" }
+
+### endAt ≈ 60 ngày nữa
+GET {{baseUrl}}/api/me/subscription
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### ---------- Đổi gói: Pro có hiệu lực ngay, Plus bị hủy, không hoàn phần còn lại (BR-AI-12, BR-AI-09) ----------
+
+# @name upgrade
+POST {{baseUrl}}/api/billing/checkout
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "packageId": {{pro.response.body.id}} }
+
+###
+POST {{baseUrl}}/api/dev/payments/{{upgrade.response.body.paymentId}}/simulate
+Content-Type: application/json
+
+{ "result": "success" }
+
+###
+GET {{baseUrl}}/api/me/subscription
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### ---------- Hết hạn (UC-AI-07): cho Pro hết hạn ngay rồi chạy việc định kỳ → về Free ----------
+
+POST {{baseUrl}}/api/dev/billing/expire-my-subscription
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### Lịch sử gói: Free (cancelled), Plus (cancelled), Plus (cancelled), Pro (expired), Free (active)
+GET {{baseUrl}}/api/me/subscriptions
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### ---------- Hoàn tiền (BR-AI-13) ----------
+
+### Mua Pro lần nữa để có gói đang dùng rồi hoàn
+# @name buyAgain
+POST {{baseUrl}}/api/billing/checkout
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "packageId": {{pro.response.body.id}} }
+
+###
+POST {{baseUrl}}/api/dev/payments/{{buyAgain.response.body.paymentId}}/simulate
+Content-Type: application/json
+
+{ "result": "success" }
+
+### Lỗi: thiếu lý do → 400 VALIDATION_FAILED
+POST {{baseUrl}}/api/admin/payments/{{buyAgain.response.body.paymentId}}/refund
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "reason": "" }
+
+### Admin đã hoàn ngoài hệ thống, xác nhận kèm lý do (ghi vào audit_logs.reason): payment refunded, gói cancelled, về Free
+POST {{baseUrl}}/api/admin/payments/{{buyAgain.response.body.paymentId}}/refund
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "reason": "Khách bị trừ tiền hai lần, đã hoàn qua cổng" }
+
+### Lỗi: chỉ hoàn được thanh toán thành công → 409 BILL_NOT_REFUNDABLE
+POST {{baseUrl}}/api/admin/payments/{{checkout1.response.body.paymentId}}/refund
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "reason": "x" }
+
+###
+GET {{baseUrl}}/api/me/subscription
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### Lịch sử thanh toán của Member
+GET {{baseUrl}}/api/me/payments
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### Đối soát (Admin)
+GET {{baseUrl}}/api/admin/payments?status=refunded
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### ---------- Admin: ngừng bán, sửa số lượt AI (áp dụng ngay, BR-AI-10) ----------
+
+POST {{baseUrl}}/api/admin/packages/{{plus.response.body.id}}/deactivate
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+###
+PATCH {{baseUrl}}/api/admin/packages/{{pro.response.body.id}}
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "aiQuota": 50 }

@@ -1,5 +1,6 @@
 using FluentValidation;
 using Lovespot.Business.Accounts;
+using Lovespot.Business.Billing;
 using Lovespot.Business.Common;
 using Lovespot.Business.Jobs;
 using Lovespot.Business.Messaging;
@@ -64,11 +65,19 @@ public static class BusinessRegistration
         services.AddScoped<IPostService, PostService>();
         services.AddScoped<IInteractionService, InteractionService>();
 
+        services.AddScoped<SubscriptionLifecycle>();
+        services.AddScoped<PaymentProcessor>();
+        services.AddScoped<BillingMaintenance>();
+        services.AddScoped<IBillingService, BillingService>();
+        services.AddScoped<IAdminBillingService, AdminBillingService>();
+        services.AddScoped<IDevBillingTools, DevBillingTools>();
+
         // Việc định kỳ.
         services.AddSingleton<IScheduledJobRunner, ScheduledJobRunner>();
         services.AddScoped<IScheduledJob, CloseOverduePendingBookingsJob>();
         services.AddScoped<IScheduledJob, LiftExpiredSuspensionsJob>();
         services.AddScoped<IScheduledJob, ExpireSubscriptionsJob>();
+        services.AddScoped<IScheduledJob, FailStalePaymentsJob>();
 
         return services;
     }

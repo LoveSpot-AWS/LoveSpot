@@ -42,6 +42,13 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .AllowAnyMethod()
     .AllowCredentials()));
 
+// Cổng thanh toán giả lập chỉ dùng ở Development.
+if (string.Equals(builder.Configuration["Payments:Gateway"], "Fake", StringComparison.OrdinalIgnoreCase)
+    && !builder.Environment.IsDevelopment())
+{
+    throw new InvalidOperationException("Payments:Gateway = Fake chỉ dùng ở môi trường Development.");
+}
+
 var app = builder.Build();
 
 app.UseExceptionHandler();

@@ -21,13 +21,6 @@ public interface IAiClient
     Task<string> CompleteAsync(string prompt, CancellationToken ct);
 }
 
-public sealed record PaymentCheckout(string GatewayTxnId, string RedirectUrl);
-
-public interface IPaymentGateway
-{
-    Task<PaymentCheckout> CreateCheckoutAsync(Guid paymentId, int amount, CancellationToken ct);
-}
-
 public sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEmailSender
 {
     public Task SendAsync(string to, string subject, string body, CancellationToken ct)
@@ -52,8 +45,3 @@ public sealed class NotConfiguredAiClient : IAiClient
         throw new NotSupportedException("Chưa cấu hình nhà cung cấp mô hình AI.");
 }
 
-public sealed class NotConfiguredPaymentGateway : IPaymentGateway
-{
-    public Task<PaymentCheckout> CreateCheckoutAsync(Guid paymentId, int amount, CancellationToken ct) =>
-        throw new NotSupportedException("Chưa cấu hình cổng thanh toán.");
-}

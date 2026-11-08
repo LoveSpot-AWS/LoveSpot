@@ -50,7 +50,18 @@ public static class DataAccessRegistration
         services.AddScoped<IEmailSender, LoggingEmailSender>();
         services.AddScoped<ISmsSender, LoggingSmsSender>();
         services.AddScoped<IAiClient, NotConfiguredAiClient>();
-        services.AddScoped<IPaymentGateway, NotConfiguredPaymentGateway>();
+        // Cổng thanh toán: Payments:Gateway = Fake (cổng giả lập, chỉ Development; lớp API kiểm tra môi trường).
+        // Chưa chọn nhà cung cấp thật thì dùng bản báo lỗi.
+        if (string.Equals(configuration["Payments:Gateway"], "Fake", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<FakePaymentGateway>();
+            services.AddSingleton<IPaymentGateway>(sp => sp.GetRequiredService<FakePaymentGateway>());
+            services.AddSingleton<IPaymentGatewaySimulator>(sp => sp.GetRequiredService<FakePaymentGateway>());
+        }
+        else
+        {
+            services.AddScoped<IPaymentGateway, NotConfiguredPaymentGateway>();
+        }
 
         return services;
     }

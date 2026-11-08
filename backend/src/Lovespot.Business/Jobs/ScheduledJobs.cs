@@ -1,3 +1,4 @@
+using Lovespot.Business.Billing;
 using Lovespot.DataAccess.Locking;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -104,16 +105,36 @@ public sealed class LiftExpiredSuspensionsJob(ILogger<LiftExpiredSuspensionsJob>
 }
 
 /// <summary>BR-AI-03, UC-AI-07: gói trả phí hết hạn thì subscription expired và tài khoản về gói Free.</summary>
-public sealed class ExpireSubscriptionsJob(ILogger<ExpireSubscriptionsJob> logger) : IScheduledJob
+/// <summary>UC-AI-07, BR-AI-03: gói trả phí quá hạn chuyển expired, người dùng về gói Free.</summary>
+public sealed class ExpireSubscriptionsJob(BillingMaintenance maintenance, ILogger<ExpireSubscriptionsJob> logger) : IScheduledJob
 {
     public string Name => "expire-subscriptions";
     public long LockKey => 7003;
     public TimeSpan Interval => TimeSpan.FromMinutes(5);
 
-    public Task RunAsync(CancellationToken ct)
+    public async Task RunAsync(CancellationToken ct)
     {
-        // TODO(Billing): subscriptions active có end_at < now → expired; tạo subscription gói Free cho người dùng đó.
-        logger.LogDebug("{Job}: chưa cài đặt", Name);
-        return Task.CompletedTask;
+        var count = await maintenance.ExpireSubscriptionsAsync(ct);
+        if (count > 0)
+        {
+            logger.LogInformation("{Job}: {Count} gói hết hạn, đã về gói Free", Name, count);
+        }
+    }
+}
+
+/// <summary>BR-AI-14: thanh toán chờ quá thời hạn thì hỏi lại cổng; cổng không báo thành công thì thất bại.</summary>
+public sealed class FailStalePaymentsJob(BillingMaintenance maintenance, ILogger<FailStalePaymentsJob> logger) : IScheduledJob
+{
+    public string Name => "fail-stale-payments";
+    public long LockKey => 7004;
+    public TimeSpan Interval => TimeSpan.FromMinutes(5);
+
+    public async Task RunAsync(CancellationToken ct)
+    {
+        var count = await maintenance.FailStalePaymentsAsync(ct);
+        if (count > 0)
+        {
+            logger.LogInformation("{Job}: đã xử lý {Count} thanh toán chờ quá hạn", Name, count);
+        }
     }
 }

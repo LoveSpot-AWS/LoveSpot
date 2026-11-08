@@ -42,6 +42,8 @@ Module là thư mục cùng tên ở cả ba lớp. `Places` là mẫu đầu-cu
   `Policies.AccountReadable`: có tài khoản, kể cả bị khóa (BR-MOD-09). Bị chặn thì trả 403 kèm `code`
   (`ACC_PROFILE_REQUIRED`, `ACC_DEACTIVATED`, `ACC_RESTRICTED`, `AUTH_FORBIDDEN`).
 - Use case tạo dòng `users` (người dùng chưa có id) gọi `IAuditActorScope.ActAsUser` để nhật ký ghi đúng người tạo.
+  Thông báo từ cổng thanh toán gọi `ActAsPaymentGateway`; thao tác cần lý do (Admin xác nhận hoàn tiền) gọi `WithReason`,
+  lý do vào `audit_logs.reason`. Sửa `db/sql/001_audit_logs.sql` thì chạy lại file (chạy lại được nhiều lần).
 
 | Module | Use case (SRS) | Bảng chính | Trạng thái |
 | --- | --- | --- | --- |
@@ -51,7 +53,7 @@ Module là thư mục cùng tên ở cả ba lớp. `Places` là mẫu đầu-cu
 | Places | UC-PLC-01..09 | places, categories, tags, place_tags, place_images, saved_places, shops | **Có service**: xem, lọc, lưu địa điểm; đề xuất và Staff duyệt; Shop đăng ký hai bước (BR-PLC-11), Admin duyệt; cấu hình cọc. Chưa có: nạp dữ liệu (UC-PLC-09), chỉ đường (web gọi Map Service) |
 | Social | UC-SOC-01..11 | posts, post_images, comments, reactions, reaction_types, mentions, saved_posts | **Có service**: bảng tin (all, following), bài của người, Shop, địa điểm; đăng review, recommend, shop_intro, repost; sửa, xóa mềm, thùng rác 30 ngày; bình luận hai cấp; reaction; nhắc tên, gỡ nhắc tên; lưu bài. Chưa có: Staff ẩn bài (module Moderation) |
 | AiPlans | UC-AI-01..03 | ai_requests, date_plans, plan_items | Có entity; chưa có service; có IAiClient. Chưa có profiles, ai_suggestion_results |
-| Billing | UC-AI-04..07 | packages, subscriptions, payments | Có entity; chưa có service; có IPaymentGateway, việc gói hết hạn |
+| Billing | UC-AI-04..07 | packages, subscriptions, payments | **Có service**: mua gói qua cổng (IPaymentGateway: tạo link, kiểm chữ ký IPN, tra trạng thái, hoàn tiền), thanh toán lại, gia hạn cộng dồn, đổi gói, hết hạn về Free, thanh toán chờ quá hạn thành failed, Admin cấu hình gói và xác nhận hoàn tiền. Cổng thật chưa chọn: Development dùng cổng giả lập |
 | Bookings | UC-BKG-01..06 | bookings | Có entity; chưa có service; có việc tự đóng đơn |
 | Moderation | UC-MOD-01..08 | reports, user_sanctions, violation_types, appeals | Có entity; chưa có service; có việc tự mở khóa |
 | Admin | UC-ADM-01..04 | system_settings, audit_logs (chỉ đọc), thống kê | Có entity system_settings; chưa có service |

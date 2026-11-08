@@ -4,25 +4,46 @@ using Lovespot.DataAccess.Persistence;
 namespace Lovespot.Business.Common;
 
 /// <summary>
-/// Cho phép use case chỉ định người thay đổi khi người dùng hiện tại chưa có dòng users,
-/// ví dụ hoàn tất hồ sơ lần đầu: dòng users mới phải ghi nhật ký là do chính người đó tạo, không phải system.
+/// Cho phép use case chỉ định người thay đổi và lý do ghi vào nhật ký, khi không lấy được từ người dùng hiện tại.
+/// Phải gọi trước khi lưu: giá trị được gán vào transaction lúc transaction bắt đầu.
 /// </summary>
 public interface IAuditActorScope
 {
+    /// <summary>Người dùng hiện tại chưa có dòng users, ví dụ hoàn tất hồ sơ lần đầu.</summary>
     void ActAsUser(Guid userId);
+
+    /// <summary>Thay đổi đến từ thông báo của cổng thanh toán (BR-ADM-03).</summary>
+    void ActAsPaymentGateway();
+
+    /// <summary>Lý do của thao tác, ghi vào audit_logs.reason (ví dụ Admin xác nhận hoàn tiền, BR-AI-13).</summary>
+    void WithReason(string reason);
 }
 
 /// <summary>
 /// Nối người dùng hiện tại (lớp API cung cấp) với người thay đổi mà nhật ký cần (lớp Data Access hỏi).
 /// Có người dùng đăng nhập thì actor là user; không có (việc định kỳ, Guest) thì là system.
-/// Script nạp dữ liệu, webhook cổng thanh toán, AI dùng provider riêng khi cài đặt.
 /// </summary>
 public sealed class CurrentUserAuditActorProvider(ICurrentUser currentUser) : IAuditActorProvider, IAuditActorScope
 {
     private Guid? _actingUserId;
+    private bool _paymentGateway;
+    private string? _reason;
 
     public void ActAsUser(Guid userId) => _actingUserId = userId;
 
-    public (AuditActorType Type, Guid? Id) GetActor() =>
-        (_actingUserId ?? currentUser.UserId) is { } id ? (AuditActorType.User, id) : (AuditActorType.System, null);
+    public void ActAsPaymentGateway() => _paymentGateway = true;
+
+    public void WithReason(string reason) => _reason = reason;
+
+    public (AuditActorType Type, Guid? Id) GetActor()
+    {
+        if (_paymentGateway)
+        {
+            return (AuditActorType.PaymentGateway, null);
+        }
+
+        return (_actingUserId ?? currentUser.UserId) is { } id ? (AuditActorType.User, id) : (AuditActorType.System, null);
+    }
+
+    public string? GetReason() => _reason;
 }

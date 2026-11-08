@@ -11,6 +11,9 @@ public static class SettingKeys
 
     /// <summary>Phiên bản điều khoản và chính sách dữ liệu hiện hành (BR-ACC-02). Admin đặt.</summary>
     public const string PolicyVersion = "accounts.policy_version";
+
+    /// <summary>Số phút chờ thanh toán trước khi hỏi lại cổng (BR-AI-14). Seed bởi migration BillingSeed.</summary>
+    public const string PendingPaymentTimeoutMinutes = "billing.pending_payment_timeout_minutes";
 }
 
 /// <summary>Đọc tham số vận hành và đổi từ JSON sang kiểu .NET.</summary>

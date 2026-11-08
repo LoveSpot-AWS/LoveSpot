@@ -11,18 +11,22 @@ namespace Lovespot.DataAccess.Persistence;
 public interface IAuditActorProvider
 {
     (AuditActorType Type, Guid? Id) GetActor();
+
+    /// <summary>Lý do của thao tác (ví dụ Admin xác nhận hoàn tiền), ghi vào audit_logs.reason; null khi không có.</summary>
+    string? GetReason();
 }
 
 /// <summary>
 /// Mỗi khi EF Core mở transaction, gán người thay đổi vào biến cục bộ của transaction:
-/// lovespot.actor_type và lovespot.actor_id. Trigger nhật ký (db/sql/001_audit_logs.sql) đọc hai biến này (BR-ADM-03).
+/// lovespot.actor_type, lovespot.actor_id và lovespot.reason. Trigger nhật ký (db/sql/001_audit_logs.sql) đọc các biến này (BR-ADM-03).
 /// Lưu ý: ExecuteUpdate/ExecuteDelete và SQL thô không tự mở transaction; hãy bọc chúng trong
 /// Database.BeginTransactionAsync() để nhật ký có người thay đổi.
 /// </summary>
 public sealed class AuditActorInterceptor(IAuditActorProvider actorProvider) : DbTransactionInterceptor
 {
     private const string Sql =
-        "SELECT set_config('lovespot.actor_type', @actor_type, true), set_config('lovespot.actor_id', @actor_id, true)";
+        "SELECT set_config('lovespot.actor_type', @actor_type, true), set_config('lovespot.actor_id', @actor_id, true), "
+        + "set_config('lovespot.reason', @reason, true)";
 
     public override DbTransaction TransactionStarted(
         DbConnection connection, TransactionEndEventData eventData, DbTransaction result)
@@ -60,6 +64,11 @@ public sealed class AuditActorInterceptor(IAuditActorProvider actorProvider) : D
         idParam.ParameterName = "actor_id";
         idParam.Value = id?.ToString() ?? string.Empty;
         command.Parameters.Add(idParam);
+
+        var reasonParam = command.CreateParameter();
+        reasonParam.ParameterName = "reason";
+        reasonParam.Value = actorProvider.GetReason() ?? string.Empty;
+        command.Parameters.Add(reasonParam);
 
         return command;
     }

@@ -28,8 +28,10 @@ public class Package : IHasUpdatedAt
     public DateTime? UpdatedAt { get; set; }
 }
 
+/// <summary>pending: chờ thanh toán; thanh toán thành công thì active (BR-AI-08, Bàn giao: SUBSCRIPTIONS.status).</summary>
 public enum SubscriptionStatus
 {
+    Pending,
     Active,
     Expired,
     Cancelled,
