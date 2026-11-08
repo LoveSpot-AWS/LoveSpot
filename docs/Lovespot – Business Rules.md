@@ -139,10 +139,15 @@ Mạng xã hội theo hướng LinkedIn, chuyên về giới thiệu và recomme
 | BR-SOC-03 | Bài và bình luận nhận được nhiều loại reaction; mỗi người chỉ có một reaction trên mỗi bài hoặc bình luận, đổi loại thì cập nhật reaction cũ. | Chốt |
 | BR-SOC-04 | Người dùng được trả lời bình luận, chia sẻ lại (repost) kèm lời bình riêng, và lưu bài viết. | Chốt |
 | BR-SOC-05 | Được nhắc tên (@) người dùng hoặc quán trong bài và bình luận; người được nhắc nhận thông báo. Chỉ nhắc được quán đã có Shop. | Chốt |
-| BR-SOC-06 | Sửa bài hoặc bình luận thì chỉ gửi thông báo cho người **mới** được nhắc. | Đề xuất |
-| BR-SOC-07 | Xóa bài là xóa mềm: bài vào thùng rác và khôi phục được trong một thời hạn. Bài bị Staff ẩn do vi phạm thì người dùng không tự khôi phục được. | Chốt |
-| BR-SOC-08 | Bài, bình luận đã xóa hoặc bị ẩn không xuất hiện trong trang "được nhắc tới" của người dùng hay Shop. | Đề xuất |
+| BR-SOC-06 | Sửa bài hoặc bình luận thì chỉ gửi thông báo cho người **mới** được nhắc. | Chốt |
+| BR-SOC-07 | Xóa bài là xóa mềm: bài vào thùng rác và khôi phục được trong 30 ngày (Admin chỉnh được thời hạn này); quá hạn thì không khôi phục được nữa. Bài bị Staff ẩn do vi phạm thì người dùng không tự khôi phục được. | Chốt |
+| BR-SOC-08 | Bài, bình luận đã xóa hoặc bị ẩn không xuất hiện trong trang "được nhắc tới" của người dùng hay Shop. | Chốt |
 | BR-SOC-09 | Người được nhắc tên tự gỡ nhắc tên của mình khỏi bài hoặc bình luận của người khác, như Facebook; bài vẫn giữ nguyên. | Chốt |
+| BR-SOC-10 | Bảng tin có hai tab: "Tất cả" (mọi bài, mới nhất trước; mặc định, Guest chỉ có tab này) và "Đang theo dõi" (bài của người và Shop mình follow cùng bài của mình). | Chốt |
+| BR-SOC-11 | Bình luận xóa được bởi tác giả bình luận và chủ bài (với bình luận trên bài của mình); xóa mềm. Bình luận chỉ hai cấp; bình luận gốc đã xóa mà còn trả lời thì hiện dòng "Bình luận đã bị xóa". | Chốt |
+| BR-SOC-12 | Bài và bình luận của tài khoản bị khóa có thời hạn vẫn hiện; của tài khoản bị ban vĩnh viễn hoặc tự khóa (BR-ACC-07) thì ẩn khỏi mọi danh sách. | Chốt |
+| BR-SOC-13 | Tác giả bài gốc nhận thông báo khi bài được chia sẻ lại. Bài gốc bị xóa hoặc bị ẩn thì bài chia sẻ lại vẫn hiện, phần bài gốc ghi "Bài viết không còn". | Chốt |
+| BR-SOC-14 | Các loại reaction ban đầu: Thích, Yêu thích, Ngon, Muốn thử, Haha. Admin quản lý danh sách này. | Chốt |
 
 ## AI gợi ý và gói dịch vụ
 
@@ -252,8 +257,8 @@ Còn 13 điểm cần quyết trước khi viết SRS, cùng với việc duyệ
 
 - [x] Shop không tìm thấy địa điểm của quán trong dữ liệu có sẵn thì làm gì.
 - [ ] Danh sách các trường trong bộ dữ liệu quán đã thu thập.
-- [ ] Thời hạn giữ bài trong thùng rác.
-- [ ] Danh sách loại reaction cụ thể.
+- [x] Thời hạn giữ bài trong thùng rác.
+- [x] Danh sách loại reaction cụ thể.
 
 **AI và gói**
 
