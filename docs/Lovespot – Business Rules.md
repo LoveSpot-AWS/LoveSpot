@@ -166,6 +166,9 @@ Mọi người dùng đều thuộc một gói, và gói quyết định số l�
 | BR-AI-09 | Không có hoàn tiền một phần. | Chốt |
 | BR-AI-10 | Admin sửa số lượt AI của gói thì áp dụng ngay cho mọi người đang dùng gói đó, không giữ quyền lợi cũ đến hết kỳ. | Chốt |
 | BR-AI-11 | Tài khoản Shop không được gán gói và không dùng AI gợi ý hay tạo plan; gán gói cho Shop khi có gói thu phí Shop. | Chốt |
+| BR-AI-12 | Mua lại gói đang dùng thì thời hạn được cộng dồn. Mua gói khác thì gói mới có hiệu lực ngay, gói cũ bị hủy, phần còn lại không hoàn (BR-AI-09). Không tự gia hạn; người dùng tự mua lại. | Chốt |
+| BR-AI-13 | Admin được hoàn toàn bộ một giao dịch: hoàn tiền ngoài hệ thống rồi xác nhận trên web quản trị. Giao dịch chuyển sang đã hoàn, gói bị hủy và người dùng về gói Free. | Chốt |
+| BR-AI-14 | Thanh toán đang chờ quá 30 phút thì hệ thống kiểm tra với cổng; cổng không báo thành công thì giao dịch chuyển thất bại. Người dùng thanh toán lại theo BR-AI-08. | Chốt |
 
 ## Đặt chỗ
 

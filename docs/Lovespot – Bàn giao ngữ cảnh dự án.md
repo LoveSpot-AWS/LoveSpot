@@ -244,7 +244,7 @@ erDiagram
 | BOOKINGS.status | pending, confirmed, rejected, cancelled, done, no\_show |
 | BOOKINGS.cancelled\_by | user, shop, system |
 | PACKAGES.target | user, shop |
-| SUBSCRIPTIONS.status | active, expired, cancelled |
+| SUBSCRIPTIONS.status | pending, active, expired, cancelled |
 | PAYMENTS.status | pending, success, failed, refunded |
 | AUDIT\_LOGS.action | insert, update, delete, restore |
 | AUDIT\_LOGS.actor\_type | user, system, payment\_gateway, import, ai |
