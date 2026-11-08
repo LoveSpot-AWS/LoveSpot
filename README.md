@@ -49,6 +49,11 @@ Sau mỗi lần `database update` có bảng mới, bật lại trigger nhật k
 docker compose exec -T postgres psql -U lovespot -d lovespot < backend/db/sql/002_enable_audit.sql
 ```
 
+> **Khi `001_audit_logs.sql` thay đổi** (ví dụ ngày 08/11/2026: hàm trigger ghi thêm `audit_logs.reason`, dùng cho lý do hoàn tiền BR-AI-13),
+> **mọi môi trường đã có cơ sở dữ liệu phải chạy lại file này** (local, Docker, AWS). File chạy lại được nhiều lần, không đụng dữ liệu:
+> Cách A dùng lệnh ở trên với `001_audit_logs.sql`; Cách B: `docker compose exec -T postgres psql -U lovespot -d lovespot < backend/db/sql/001_audit_logs.sql`.
+> Docker chỉ tự chạy file này lúc tạo cơ sở dữ liệu lần đầu.
+
 Dữ liệu thử cho máy local (tài khoản `dev-admin`, `dev-staff`), chạy lại được nhiều lần:
 
 ```powershell

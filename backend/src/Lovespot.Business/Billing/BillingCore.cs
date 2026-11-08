@@ -26,19 +26,21 @@ public sealed class SubscriptionLifecycle(
     IUnitOfWork unitOfWork)
 {
     /// <summary>
-    /// Kích hoạt đăng ký đã thanh toán (BR-AI-12): mua lại đúng gói đang dùng thì thời hạn cộng dồn từ ngày hết hạn cũ;
-    /// gói khác thì có hiệu lực ngay. Gói đang dùng (kể cả Free) chuyển cancelled, phần còn lại không hoàn (BR-AI-09).
+    /// Kích hoạt đăng ký đã thanh toán (BR-AI-12). Mỗi thanh toán ứng với một dòng subscriptions, và [start_at, end_at]
+    /// của dòng là đúng khoảng thời gian lần thanh toán đó mua:
+    /// mua lại đúng gói đang dùng (gia hạn) thì khoảng mới nối tiếp: start_at = end_at của dòng đang dùng, thời hạn cộng dồn;
+    /// gói khác thì có hiệu lực ngay. Dòng đang dùng (kể cả Free) chuyển cancelled, phần còn lại không hoàn (BR-AI-09).
     /// </summary>
     public async Task ActivateAsync(Subscription subscription, Package package, DateTime now, CancellationToken ct)
     {
-        DateTime? end = package.DurationDays is { } days ? now.AddDays(days) : null;
+        var start = now;
         foreach (var current in await billing.GetSubscriptionsForUpdateAsync(subscription.UserId, SubscriptionStatus.Active, ct))
         {
             if (current.PackageId == subscription.PackageId
                 && current.EndAt is { } currentEnd && currentEnd > now
-                && package.DurationDays is { } renewDays)
+                && package.DurationDays is not null)
             {
-                end = currentEnd.AddDays(renewDays);
+                start = currentEnd;
             }
 
             current.Status = SubscriptionStatus.Cancelled;
@@ -48,8 +50,8 @@ public sealed class SubscriptionLifecycle(
         await unitOfWork.SaveChangesAsync(ct);
 
         subscription.Status = SubscriptionStatus.Active;
-        subscription.StartAt = now;
-        subscription.EndAt = end;
+        subscription.StartAt = start;
+        subscription.EndAt = package.DurationDays is { } days ? start.AddDays(days) : null;
     }
 
     /// <summary>BR-AI-03: về gói Free (gói đang active, nếu có, phải đã rời active và đã lưu).</summary>

@@ -156,9 +156,56 @@ Authorization: Bearer {{member.response.body.accessToken}}
 GET {{baseUrl}}/api/me/subscriptions
 Authorization: Bearer {{member.response.body.accessToken}}
 
-### ---------- Hoàn tiền (BR-AI-13) ----------
+### ---------- Hoàn tiền lần gia hạn: chỉ trừ số ngày của lần đó (BR-AI-13) ----------
+# Mỗi thanh toán ứng với một dòng subscriptions; [startAt, endAt] của dòng là khoảng thời gian lần đó mua.
+# Gia hạn nối tiếp: dòng mới bắt đầu đúng lúc dòng trước hết hạn (xem GET /api/me/subscriptions).
 
-### Mua Pro lần nữa để có gói đang dùng rồi hoàn
+# @name plusAgain
+POST {{baseUrl}}/api/billing/checkout
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "packageId": {{plus.response.body.id}} }
+
+###
+POST {{baseUrl}}/api/dev/payments/{{plusAgain.response.body.paymentId}}/simulate
+Content-Type: application/json
+
+{ "result": "success" }
+
+### Gia hạn Plus
+# @name plusRenew
+POST {{baseUrl}}/api/billing/checkout
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "packageId": {{plus.response.body.id}} }
+
+###
+POST {{baseUrl}}/api/dev/payments/{{plusRenew.response.body.paymentId}}/simulate
+Content-Type: application/json
+
+{ "result": "success" }
+
+### endAt ≈ 60 ngày nữa; startAt là ngày mua lần đầu của chuỗi
+GET {{baseUrl}}/api/me/subscription
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### Admin xác nhận hoàn lần gia hạn: endAt lùi đúng 30 ngày, người dùng vẫn giữ Plus phần đã trả trước
+POST {{baseUrl}}/api/admin/payments/{{plusRenew.response.body.paymentId}}/refund
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "reason": "Hoàn lần gia hạn theo yêu cầu khách" }
+
+### endAt ≈ 30 ngày nữa, vẫn là gói Plus.
+# (Nếu hạn sau khi trừ đã qua thì gói chuyển expired và về Free; ca này có trong unit test RenewalRefundTests.)
+GET {{baseUrl}}/api/me/subscription
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### ---------- Hoàn toàn bộ (BR-AI-13): gói có một lần mua → hủy, về Free ----------
+
+### Mua Pro (gói khác: có hiệu lực ngay, Plus bị hủy) rồi hoàn
 # @name buyAgain
 POST {{baseUrl}}/api/billing/checkout
 Authorization: Bearer {{member.response.body.accessToken}}

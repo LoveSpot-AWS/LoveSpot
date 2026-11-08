@@ -9,6 +9,11 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 - [ ] Web người dùng: sau mỗi lần đăng nhập gọi `POST /api/me/sign-in`; `profileCompleted: false` thì chuyển tới màn hình hoàn tất hồ sơ (`POST /api/me/profile`).
 - [ ] Xử lý mã lỗi 403 theo `code`: `ACC_PROFILE_REQUIRED` (hoàn tất hồ sơ), `ACC_DEACTIVATED` (đăng nhập lại để mở), `ACC_RESTRICTED` (màn hình giới hạn, BR-MOD-09).
 
+## Triển khai
+
+- [ ] Mọi môi trường đã có cơ sở dữ liệu (Docker của từng người, AWS) chạy lại `backend/db/sql/001_audit_logs.sql`:
+  hàm trigger đổi ngày 08/11/2026 để ghi `audit_logs.reason` (lý do hoàn tiền, BR-AI-13). Local của máy dev đã chạy.
+
 ## Cổng thanh toán
 
 - [ ] Chọn nhà cung cấp (VNPay, MoMo hoặc PayOS) rồi viết bản cài đặt `IPaymentGateway` (tạo link, kiểm chữ ký IPN, tra trạng thái,

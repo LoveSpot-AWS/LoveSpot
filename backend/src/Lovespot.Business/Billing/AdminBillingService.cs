@@ -134,8 +134,10 @@ public sealed class AdminBillingService(
 
     /// <summary>
     /// BR-AI-13: Admin đã hoàn toàn bộ giao dịch ngoài hệ thống rồi xác nhận, kèm lý do (ghi vào nhật ký).
-    /// Chỉ hoàn thanh toán thành công. Thanh toán chuyển refunded; gói của thanh toán bị hủy, gói đó đang dùng thì
-    /// người dùng về gói Free. BR-AI-09: không hoàn một phần.
+    /// Chỉ hoàn thanh toán thành công; thanh toán chuyển refunded. BR-AI-09: không hoàn một phần.
+    /// Thanh toán thuộc chuỗi gia hạn của gói đang dùng: chỉ trừ khoảng thời gian của lần đó, người dùng giữ phần đã trả
+    /// (<see cref="RenewalChain.RemovePeriod"/>); hạn mới đã qua thì gói expired, về gói Free. Chuỗi chỉ có lần này thì
+    /// gói bị hủy, về gói Free. Thanh toán của gói đã hết hạn hoặc đã bị thay thì chỉ đánh dấu đăng ký đó cancelled.
     /// </summary>
     public async Task<AdminPaymentDto> ConfirmRefundAsync(Guid paymentId, RefundRequest request, CancellationToken ct)
     {
@@ -157,15 +159,33 @@ public sealed class AdminBillingService(
             payment.RefundedAt = now;
 
             var subscription = await billing.GetSubscriptionForUpdateAsync(payment.SubscriptionId, c);
-            if (subscription?.Status == SubscriptionStatus.Active)
+            if (subscription is null)
             {
-                subscription.Status = SubscriptionStatus.Cancelled;
-                await unitOfWork.SaveChangesAsync(c);
-                await lifecycle.AssignFreeAsync(payment.UserId, now, c);
+                return;
             }
-            else if (subscription is not null && subscription.Status != SubscriptionStatus.Cancelled)
+
+            var samePackage = await billing.GetSubscriptionsOfPackageForUpdateAsync(payment.UserId, subscription.PackageId, c);
+            var active = samePackage.FirstOrDefault(s => s.Status == SubscriptionStatus.Active && s.EndAt is not null);
+            var paidIds = await billing.GetSubscriptionIdsWithPaymentAsync(
+                samePackage.Select(s => s.Id).ToList(), PaymentStatus.Success, c);
+            IReadOnlyList<Subscription> chain = active is null ? [] : RenewalChain.Build(samePackage, active, paidIds);
+            if (!chain.Contains(subscription))
             {
                 subscription.Status = SubscriptionStatus.Cancelled;
+                return;
+            }
+
+            var outcome = RenewalChain.RemovePeriod(chain, subscription, now);
+            await unitOfWork.SaveChangesAsync(c);
+            if (outcome.Current is { } current)
+            {
+                current.Status = outcome.StillValid ? SubscriptionStatus.Active : SubscriptionStatus.Expired;
+                await unitOfWork.SaveChangesAsync(c);
+            }
+
+            if (!outcome.StillValid)
+            {
+                await lifecycle.AssignFreeAsync(payment.UserId, now, c);
             }
         }, ct);
 

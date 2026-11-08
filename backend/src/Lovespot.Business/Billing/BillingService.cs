@@ -44,12 +44,26 @@ public sealed class BillingService(
             .ToList();
     }
 
+    /// <summary>
+    /// Gói đang dùng. Với chuỗi gia hạn (BR-AI-12), startAt là ngày bắt đầu của lần mua đầu tiên trong chuỗi
+    /// (dòng đang active chỉ giữ khoảng thời gian của lần gia hạn gần nhất); lịch sử gói giữ khoảng của từng lần.
+    /// </summary>
     public async Task<SubscriptionDto> GetMySubscriptionAsync(CancellationToken ct)
     {
         var me = RequireMember();
         var current = await billing.GetSubscriptionWithPackageAsync(me, SubscriptionStatus.Active, ct)
             ?? throw new NotFoundException("BILL_NO_SUBSCRIPTION", "Tài khoản chưa có gói.");
-        return BillingMapper.ToDto(current.Subscription, current.Package, await FreePackageIdAsync(ct));
+        var dto = BillingMapper.ToDto(current.Subscription, current.Package, await FreePackageIdAsync(ct));
+        if (current.Subscription.EndAt is null)
+        {
+            return dto;
+        }
+
+        var samePackage = await billing.GetSubscriptionsOfPackageForUpdateAsync(me, current.Package.Id, ct);
+        var active = samePackage.First(s => s.Id == current.Subscription.Id);
+        var paidIds = await billing.GetSubscriptionIdsWithPaymentAsync(
+            samePackage.Select(s => s.Id).ToList(), PaymentStatus.Success, ct);
+        return dto with { StartAt = RenewalChain.Build(samePackage, active, paidIds)[0].StartAt };
     }
 
     /// <summary>Lịch sử gói; đăng ký đang chờ thanh toán không hiện (xem lịch sử thanh toán).</summary>

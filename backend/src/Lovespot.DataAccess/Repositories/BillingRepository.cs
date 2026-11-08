@@ -33,6 +33,9 @@ public interface IBillingRepository
     Task<IReadOnlyList<Subscription>> GetSubscriptionsForUpdateAsync(
         Guid userId, SubscriptionStatus status, CancellationToken ct);
 
+    /// <summary>Mọi đăng ký của người dùng với một gói, có theo dõi thay đổi (dựng chuỗi gia hạn).</summary>
+    Task<IReadOnlyList<Subscription>> GetSubscriptionsOfPackageForUpdateAsync(Guid userId, int packageId, CancellationToken ct);
+
     Task<SubscriptionWithPackage?> GetSubscriptionWithPackageAsync(
         Guid userId, SubscriptionStatus status, CancellationToken ct);
 
@@ -62,6 +65,10 @@ public interface IBillingRepository
     Task<IReadOnlyList<Payment>> GetPaymentsCreatedBeforeAsync(
         PaymentStatus status, DateTime createdBefore, int take, CancellationToken ct);
 
+    /// <summary>Trong danh sách, những đăng ký có thanh toán ở trạng thái cho trước.</summary>
+    Task<HashSet<Guid>> GetSubscriptionIdsWithPaymentAsync(
+        IReadOnlyCollection<Guid> subscriptionIds, PaymentStatus status, CancellationToken ct);
+
     Task<bool> AnyPaymentOfSubscriptionAsync(Guid subscriptionId, PaymentStatus status, CancellationToken ct);
 }
 
@@ -89,6 +96,10 @@ public sealed class BillingRepository(AppDbContext db) : IBillingRepository
     public async Task<IReadOnlyList<Subscription>> GetSubscriptionsForUpdateAsync(
         Guid userId, SubscriptionStatus status, CancellationToken ct) =>
         await db.Subscriptions.Where(s => s.UserId == userId && s.Status == status).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Subscription>> GetSubscriptionsOfPackageForUpdateAsync(
+        Guid userId, int packageId, CancellationToken ct) =>
+        await db.Subscriptions.Where(s => s.UserId == userId && s.PackageId == packageId).ToListAsync(ct);
 
     public Task<SubscriptionWithPackage?> GetSubscriptionWithPackageAsync(
         Guid userId, SubscriptionStatus status, CancellationToken ct) =>
@@ -143,6 +154,14 @@ public sealed class BillingRepository(AppDbContext db) : IBillingRepository
             .OrderBy(p => p.CreatedAt)
             .Take(take)
             .ToListAsync(ct);
+
+    public async Task<HashSet<Guid>> GetSubscriptionIdsWithPaymentAsync(
+        IReadOnlyCollection<Guid> subscriptionIds, PaymentStatus status, CancellationToken ct) =>
+        (await db.Payments.AsNoTracking()
+            .Where(p => subscriptionIds.Contains(p.SubscriptionId) && p.Status == status)
+            .Select(p => p.SubscriptionId)
+            .Distinct()
+            .ToListAsync(ct)).ToHashSet();
 
     public Task<bool> AnyPaymentOfSubscriptionAsync(Guid subscriptionId, PaymentStatus status, CancellationToken ct) =>
         db.Payments.AnyAsync(p => p.SubscriptionId == subscriptionId && p.Status == status, ct);
