@@ -40,3 +40,8 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 
 - [ ] Admin đặt `accounts.policy_version` trong `system_settings` (môi trường thật chưa có; hoàn tất hồ sơ trả `SYS_SETTING_MISSING`).
 - [ ] Admin tạo tài khoản Staff trên web quản trị (BR-ADM-01). Admin đầu tiên tạo bằng SQL.
+
+## Nếu thêm CHECK cho cột enum
+
+- [ ] Các cột enum (lưu varchar snake_case) hiện không có CHECK trong database, ví dụ `notifications.type`.
+  Nếu quyết định thêm thì làm chung cho mọi bảng trong một migration (sinh từ enum C#), không thêm lẻ từng cột.
