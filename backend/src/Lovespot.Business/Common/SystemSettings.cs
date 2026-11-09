@@ -20,6 +20,16 @@ public static class SettingKeys
 
     /// <summary>Giờ hẹn không quá ngần này ngày tới (BR-BKG-17). Seed bởi migration BookingsSeed.</summary>
     public const string BookingMaxAdvanceDays = "bookings.max_advance_days";
+
+    /// <summary>BR-MOD-17: số lần khách không đến trong cửa sổ để tự gắn cờ. Seed bởi migration ModerationNotes.</summary>
+    public const string NoShowFlagThreshold = "moderation.no_show_flag_threshold";
+
+    public const string NoShowWindowDays = "moderation.no_show_window_days";
+
+    /// <summary>BR-MOD-17: số lần Shop hủy đơn đã xác nhận trong cửa sổ để tự gắn cờ.</summary>
+    public const string ShopCancelFlagThreshold = "moderation.shop_cancel_flag_threshold";
+
+    public const string ShopCancelWindowDays = "moderation.shop_cancel_window_days";
 }
 
 /// <summary>Đọc tham số vận hành và đổi từ JSON sang kiểu .NET.</summary>

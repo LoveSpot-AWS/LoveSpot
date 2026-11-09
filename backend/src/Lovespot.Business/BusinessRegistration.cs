@@ -5,6 +5,7 @@ using Lovespot.Business.Billing;
 using Lovespot.Business.Bookings;
 using Lovespot.Business.Common;
 using Lovespot.Business.Jobs;
+using Lovespot.Business.Moderation;
 using Lovespot.Business.Messaging;
 using Lovespot.Business.Notifications;
 using Lovespot.Business.Places;
@@ -81,10 +82,19 @@ public static class BusinessRegistration
         services.AddScoped<IBookingService, BookingService>();
         services.AddScoped<BookingMaintenance>();
 
+        services.AddScoped<ModerationAccess>();
+        services.AddScoped<SanctionManager>();
+        services.AddScoped<ISanctionService, SanctionService>();
+        services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<IAppealService, AppealService>();
+        services.AddScoped<ModerationMaintenance>();
+        services.AddScoped<IDevModerationTools, DevModerationTools>();
+
         // Việc định kỳ.
         services.AddSingleton<IScheduledJobRunner, ScheduledJobRunner>();
         services.AddScoped<IScheduledJob, CloseOverduePendingBookingsJob>();
         services.AddScoped<IScheduledJob, LiftExpiredSuspensionsJob>();
+        services.AddScoped<IScheduledJob, RaiseModerationFlagsJob>();
         services.AddScoped<IScheduledJob, ExpireSubscriptionsJob>();
         services.AddScoped<IScheduledJob, FailStalePaymentsJob>();
 

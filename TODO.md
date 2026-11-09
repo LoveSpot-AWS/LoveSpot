@@ -46,11 +46,9 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 
 - [ ] Kênh email khi người dùng không mở web: chưa có nhà cung cấp (SES). Gắn vào `Notifier` khi chọn xong.
 
-## Khi làm module Moderation / xóa tài khoản
+## Khi làm xóa tài khoản (UC-ACC-07)
 
-- [ ] Staff ẩn bài vi phạm (posts.status = hidden); bài bị ẩn không tự khôi phục được (BR-SOC-07, đã kiểm tra ở API khôi phục).
-- [ ] BR-MSG-07 (còn Đề xuất): khi xử lý báo cáo tin nhắn, Staff chỉ xem tin bị báo cáo và vài tin trước sau.
-- [ ] BR-MAT-16: ban vĩnh viễn hoặc xóa tài khoản thì Couple active kết thúc (`end_reason` = `banned` / `account_deleted`).
+- [ ] BR-MAT-16: xóa tài khoản thì Couple active kết thúc (`end_reason` = `account_deleted`). Ban vĩnh viễn đã làm (BR-MOD-18).
 
 ## Khi có module Admin
 

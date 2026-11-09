@@ -89,6 +89,10 @@ namespace Lovespot.DataAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("handled_by");
 
+                    b.Property<string>("Response")
+                        .HasColumnType("text")
+                        .HasColumnName("response");
+
                     b.Property<Guid>("SanctionId")
                         .HasColumnType("uuid")
                         .HasColumnName("sanction_id");
@@ -118,7 +122,10 @@ namespace Lovespot.DataAccess.Migrations
                     b.HasIndex("Status", "CreatedAt")
                         .HasDatabaseName("ix_appeals_status_created_at");
 
-                    b.ToTable("appeals");
+                    b.ToTable("appeals", t =>
+                        {
+                            t.HasCheckConstraint("ck_appeals_response", "status <> 'rejected' OR response IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Block", b =>
@@ -1455,6 +1462,10 @@ namespace Lovespot.DataAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("reporter_id");
 
+                    b.Property<string>("ResolutionNote")
+                        .HasColumnType("text")
+                        .HasColumnName("resolution_note");
+
                     b.Property<DateTime?>("ResolvedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolved_at");
@@ -1499,6 +1510,8 @@ namespace Lovespot.DataAccess.Migrations
                     b.ToTable("reports", t =>
                         {
                             t.HasCheckConstraint("ck_reports_reporter", "source <> 'user' OR reporter_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_reports_resolution_note", "status = 'open' OR resolution_note IS NOT NULL");
                         });
                 });
 

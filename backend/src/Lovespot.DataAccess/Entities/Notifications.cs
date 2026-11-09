@@ -4,8 +4,7 @@ namespace Lovespot.DataAccess.Entities;
 
 /// <summary>
 /// ERD bản 12, thêm place_review_result và shop_review_result cho kết quả duyệt địa điểm, duyệt Shop (BR-PLC-10),
-/// và repost khi bài được chia sẻ lại (BR-SOC-13). Cột type là varchar, không có CHECK, nên thêm giá trị không đổi cấu trúc.
-/// Chưa có loại cho kết quả báo cáo: BR-MOD-12 còn ở trạng thái Đề xuất.
+/// và repost khi bài được chia sẻ lại (BR-SOC-13). report_result khi báo cáo có kết quả (BR-MOD-12). Cột type là varchar, không có CHECK, nên thêm giá trị không đổi cấu trúc.
 /// </summary>
 public enum NotificationType
 {
@@ -26,6 +25,7 @@ public enum NotificationType
     PlaceReviewResult,
     ShopReviewResult,
     Repost,
+    ReportResult,
 }
 
 public enum NotificationTargetType
@@ -42,6 +42,7 @@ public enum NotificationTargetType
     Sanction,
     Appeal,
     Place,
+    Report,
 }
 
 /// <summary>

@@ -69,6 +69,9 @@ public class Report : Entity
     public ReportStatus Status { get; set; } = ReportStatus.Open;
     public Guid? HandledBy { get; set; }
     public DateTime? ResolvedAt { get; set; }
+
+    /// <summary>Ghi chú kết quả của Staff khi xử lý hoặc bác; người báo cáo thấy, không kèm hình phạt cụ thể (BR-MOD-16).</summary>
+    public string? ResolutionNote { get; set; }
 }
 
 /// <summary>
@@ -112,4 +115,7 @@ public class Appeal : Entity
     public AppealStatus Status { get; set; } = AppealStatus.Pending;
     public Guid? HandledBy { get; set; }
     public DateTime? HandledAt { get; set; }
+
+    /// <summary>Phản hồi của Staff, Admin; bắt buộc khi từ chối, người kháng nghị thấy (BR-MOD-16).</summary>
+    public string? Response { get; set; }
 }

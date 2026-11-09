@@ -1,0 +1,226 @@
+# Moderation – báo cáo, Staff xử lý (ẩn nội dung, xử phạt) hoặc bác, người bị khóa kháng nghị, gỡ xử phạt, ban (Admin),
+# cờ tự động của hệ thống, danh mục loại lỗi.
+# Cần: API ở Development, đã chạy dev_seed.sql (dev-staff, dev-admin) và migration ModerationNotes (7 loại lỗi, ngưỡng cờ).
+# Cần một địa điểm active để đăng bài: điền @placeId (GET /api/places).
+# Chạy lần lượt từ trên xuống. Thử lại từ đầu thì đổi @run sang giá trị mới.
+
+@baseUrl = http://localhost:5080
+@run = mod-demo-1
+@placeId = 00000000-0000-0000-0000-000000000000
+
+### ---------- Chuẩn bị ----------
+
+# @name staff
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "dev-staff", "email": "staff@lovespot.local" }
+
+###
+# @name admin
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "dev-admin", "email": "admin@lovespot.local" }
+
+### Loại lỗi (BR-MOD-15): Spam, Nội dung không phù hợp, Quấy rối, Giả mạo, Không đến nhiều lần, Shop hủy đơn nhiều lần, Lừa đảo
+# @name violations
+GET {{baseUrl}}/api/admin/violation-types
+Authorization: Bearer {{staff.response.body.accessToken}}
+
+###
+# @name genders
+GET {{baseUrl}}/api/genders
+
+###
+# @name reporter
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-reporter", "email": "{{run}}-reporter@lovespot.local" }
+
+###
+POST {{baseUrl}}/api/me/profile
+Authorization: Bearer {{reporter.response.body.accessToken}}
+Content-Type: application/json
+
+{ "fullName": "Người Báo Cáo", "birthDate": "1998-05-20", "genderId": {{genders.response.body.$[0].id}}, "seekingGenderIds": [{{genders.response.body.$[1].id}}], "policyVersion": "dev-1" }
+
+###
+# @name offender
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-offender", "email": "{{run}}-offender@lovespot.local" }
+
+###
+# @name offenderProfile
+POST {{baseUrl}}/api/me/profile
+Authorization: Bearer {{offender.response.body.accessToken}}
+Content-Type: application/json
+
+{ "fullName": "Người Vi Phạm", "birthDate": "1999-08-10", "genderId": {{genders.response.body.$[1].id}}, "seekingGenderIds": [{{genders.response.body.$[0].id}}], "policyVersion": "dev-1" }
+
+###
+# @name post
+POST {{baseUrl}}/api/posts
+Authorization: Bearer {{offender.response.body.accessToken}}
+Content-Type: application/json
+
+{ "postType": "recommend", "placeId": "{{placeId}}", "content": "Mua hàng giá rẻ tại link lạ" }
+
+### ---------- Báo cáo (UC-MOD-01) ----------
+
+# @name reportPost
+POST {{baseUrl}}/api/reports
+Authorization: Bearer {{reporter.response.body.accessToken}}
+Content-Type: application/json
+
+{ "targetType": "post", "targetId": "{{post.response.body.id}}", "reason": "Spam quảng cáo" }
+
+### Lỗi: báo cáo trùng khi báo cáo cũ còn open → 409 MOD_ALREADY_REPORTED
+POST {{baseUrl}}/api/reports
+Authorization: Bearer {{reporter.response.body.accessToken}}
+Content-Type: application/json
+
+{ "targetType": "post", "targetId": "{{post.response.body.id}}", "reason": "Spam" }
+
+###
+# @name reportUser
+POST {{baseUrl}}/api/reports
+Authorization: Bearer {{reporter.response.body.accessToken}}
+Content-Type: application/json
+
+{ "targetType": "user", "targetId": "{{offenderProfile.response.body.id}}", "reason": "Nhắn tin quấy rối" }
+
+### ---------- Staff xử lý (UC-MOD-02) ----------
+
+### Hàng đợi: báo cáo của người dùng và cờ của hệ thống (BR-MOD-14), cũ nhất trước
+GET {{baseUrl}}/api/admin/reports
+Authorization: Bearer {{staff.response.body.accessToken}}
+
+### Chi tiết: đối tượng, người vi phạm, số lần vi phạm (BR-MOD-06). Báo cáo tin nhắn có thêm 5 tin trước, 5 tin sau (BR-MSG-07)
+GET {{baseUrl}}/api/admin/reports/{{reportPost.response.body.id}}
+Authorization: Bearer {{staff.response.body.accessToken}}
+
+### Ẩn bài và cảnh cáo; ghi chú bắt buộc (BR-MOD-16). Người báo cáo nhận report_result (BR-MOD-12), người vi phạm nhận sanction
+POST {{baseUrl}}/api/admin/reports/{{reportPost.response.body.id}}/resolve
+Authorization: Bearer {{staff.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "note": "Đã ẩn bài quảng cáo",
+  "hideContent": true,
+  "sanction": { "violationTypeId": {{violations.response.body.$[0].id}}, "type": "warning", "reason": "Đăng bài quảng cáo" }
+}
+
+### Khóa 7 ngày từ báo cáo người dùng (loại lỗi Quấy rối)
+POST {{baseUrl}}/api/admin/reports/{{reportUser.response.body.id}}/resolve
+Authorization: Bearer {{staff.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "note": "Đã xử lý tài khoản vi phạm",
+  "sanction": { "violationTypeId": {{violations.response.body.$[2].id}}, "type": "suspend", "durationDays": 7, "reason": "Quấy rối qua tin nhắn" }
+}
+
+### Người báo cáo thấy ghi chú kết quả, không thấy hình phạt cụ thể (BR-MOD-16)
+GET {{baseUrl}}/api/me/reports
+Authorization: Bearer {{reporter.response.body.accessToken}}
+
+### ---------- Người bị khóa, kháng nghị (BR-MOD-09, BR-MOD-13) ----------
+
+### Tài khoản bị khóa vẫn xem được xử phạt và kháng nghị
+# @name mySanctions
+GET {{baseUrl}}/api/me/sanctions
+Authorization: Bearer {{offender.response.body.accessToken}}
+
+### Kháng nghị lần khóa 7 ngày (phần tử đầu là xử phạt mới nhất)
+# @name appeal1
+POST {{baseUrl}}/api/me/sanctions/{{mySanctions.response.body.$[0].id}}/appeals
+Authorization: Bearer {{offender.response.body.accessToken}}
+Content-Type: application/json
+
+{ "content": "Tôi không quấy rối, xin xem lại tin nhắn" }
+
+### Lỗi: từ chối phải có lý do → 400 MOD_RESPONSE_REQUIRED
+POST {{baseUrl}}/api/admin/appeals/{{appeal1.response.body.id}}/reject
+Authorization: Bearer {{staff.response.body.accessToken}}
+Content-Type: application/json
+
+{}
+
+### Từ chối; người kháng nghị thấy lý do (BR-MOD-16)
+POST {{baseUrl}}/api/admin/appeals/{{appeal1.response.body.id}}/reject
+Authorization: Bearer {{staff.response.body.accessToken}}
+Content-Type: application/json
+
+{ "response": "Tin nhắn có nội dung quấy rối rõ ràng" }
+
+### Kháng nghị lần 2 (tối đa 3 lần mỗi xử phạt)
+# @name appeal2
+POST {{baseUrl}}/api/me/sanctions/{{mySanctions.response.body.$[0].id}}/appeals
+Authorization: Bearer {{offender.response.body.accessToken}}
+Content-Type: application/json
+
+{ "content": "Tôi đã xin lỗi người kia" }
+
+### Chấp nhận: gỡ khóa (BR-MOD-10, BR-MOD-07), tài khoản trở lại active
+POST {{baseUrl}}/api/admin/appeals/{{appeal2.response.body.id}}/accept
+Authorization: Bearer {{staff.response.body.accessToken}}
+Content-Type: application/json
+
+{ "response": "Đã xác minh, gỡ khóa" }
+
+###
+GET {{baseUrl}}/api/me/sanctions
+Authorization: Bearer {{offender.response.body.accessToken}}
+
+### ---------- Ban vĩnh viễn: chỉ Admin (BR-MOD-03, BR-MOD-05, BR-MOD-18) ----------
+
+### Lỗi: Staff ban → 403 MOD_ADMIN_ONLY
+POST {{baseUrl}}/api/admin/users/{{offenderProfile.response.body.id}}/sanctions
+Authorization: Bearer {{staff.response.body.accessToken}}
+Content-Type: application/json
+
+{ "violationTypeId": {{violations.response.body.$[6].id}}, "type": "ban", "reason": "Lừa đảo" }
+
+### Admin ban: Couple kết thúc, đơn chưa tới giờ tự hủy, bên kia nhận thông báo
+# @name ban
+POST {{baseUrl}}/api/admin/users/{{offenderProfile.response.body.id}}/sanctions
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "violationTypeId": {{violations.response.body.$[6].id}}, "type": "ban", "reason": "Lừa đảo chuyển khoản" }
+
+### Lịch sử xử phạt không bị xóa (BR-MOD-07)
+GET {{baseUrl}}/api/admin/users/{{offenderProfile.response.body.id}}/sanctions
+Authorization: Bearer {{staff.response.body.accessToken}}
+
+### Lỗi: Staff gỡ ban → 403 MOD_ADMIN_ONLY
+POST {{baseUrl}}/api/admin/sanctions/{{ban.response.body.id}}/lift
+Authorization: Bearer {{staff.response.body.accessToken}}
+Content-Type: application/json
+
+{ "reason": "x" }
+
+### ---------- Cờ tự động (BR-MOD-04, BR-MOD-14, BR-MOD-17) ----------
+# Không đến 3 lần trong 90 ngày, Shop hủy đơn đã xác nhận 3 lần trong 30 ngày → báo cáo nguồn system, Staff quyết định.
+# Bình thường quét mỗi ngày; ở Development chạy ngay:
+
+POST {{baseUrl}}/api/dev/moderation/raise-flags
+
+###
+GET {{baseUrl}}/api/admin/reports?source=system
+Authorization: Bearer {{staff.response.body.accessToken}}
+
+### Khóa có thời hạn hết hạn thì tự trở lại active (BR-MOD-08); bình thường chạy mỗi phút
+POST {{baseUrl}}/api/dev/moderation/reactivate-expired
+
+### ---------- Danh mục loại lỗi: chỉ Admin ----------
+
+POST {{baseUrl}}/api/admin/violation-types
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "name": "Mạo danh Shop {{run}}", "severity": "high", "defaultAction": "suspend" }

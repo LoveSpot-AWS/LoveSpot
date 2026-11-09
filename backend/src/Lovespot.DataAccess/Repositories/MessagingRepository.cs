@@ -53,6 +53,14 @@ public interface IMessagingRepository
     Task<HashSet<Guid>> GetConversationsWithCustomerMessageAsync(
         IReadOnlyCollection<Guid> conversationIds, CancellationToken ct);
 
+    /// <summary>
+    /// Một tin (kể cả đã xóa) kèm tối đa <paramref name="around"/> tin trước và <paramref name="around"/> tin sau trong cùng cuộc
+    /// trò chuyện, theo thứ tự thời gian (BR-MSG-07).
+    /// </summary>
+    Task<IReadOnlyList<Message>> GetMessageWithContextAsync(Guid messageId, int around, CancellationToken ct);
+
+    Task<Message?> GetMessageAsync(Guid id, CancellationToken ct);
+
     /// <summary>Đánh dấu đã đọc tin người khác gửi trong cuộc trò chuyện; chạy ngay một câu UPDATE.</summary>
     Task<int> MarkReadAsync(Guid conversationId, Guid readerId, DateTime readAt, CancellationToken ct);
 }
@@ -143,6 +151,28 @@ public sealed class MessagingRepository(AppDbContext db) : IMessagingRepository
                 && db.Messages.IgnoreQueryFilters().Any(m => m.ConversationId == c.Id && m.SenderId == c.User1Id))
             .Select(c => c.Id)
             .ToListAsync(ct)).ToHashSet();
+
+    public async Task<IReadOnlyList<Message>> GetMessageWithContextAsync(Guid messageId, int around, CancellationToken ct)
+    {
+        var all = db.Messages.IgnoreQueryFilters().AsNoTracking();
+        var target = await all.FirstOrDefaultAsync(m => m.Id == messageId, ct);
+        if (target is null)
+        {
+            return [];
+        }
+
+        var (at, id) = (target.CreatedAt, target.Id);
+        var before = await all.Where(m => m.ConversationId == target.ConversationId
+                && EF.Functions.LessThan(ValueTuple.Create(m.CreatedAt, m.Id), ValueTuple.Create(at, id)))
+            .OrderByDescending(m => m.CreatedAt).ThenByDescending(m => m.Id).Take(around).ToListAsync(ct);
+        var after = await all.Where(m => m.ConversationId == target.ConversationId
+                && EF.Functions.GreaterThan(ValueTuple.Create(m.CreatedAt, m.Id), ValueTuple.Create(at, id)))
+            .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id).Take(around).ToListAsync(ct);
+        return [.. before.AsEnumerable().Reverse(), target, .. after];
+    }
+
+    public Task<Message?> GetMessageAsync(Guid id, CancellationToken ct) =>
+        db.Messages.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(m => m.Id == id, ct);
 
     public Task<int> MarkReadAsync(Guid conversationId, Guid readerId, DateTime readAt, CancellationToken ct) =>
         db.Messages

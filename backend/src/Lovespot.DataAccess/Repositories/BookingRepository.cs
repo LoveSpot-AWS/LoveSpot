@@ -31,6 +31,10 @@ public interface IBookingRepository
     /// <summary>Số lần Shop hủy đơn đã xác nhận (BR-BKG-16), cùng điều kiện với <see cref="BookingFlags.IsShopCancellation"/>.</summary>
     Task<int> CountShopCancellationsAsync(Guid shopId, CancellationToken ct);
 
+    /// <summary>Đơn của một Shop có trạng thái trong danh sách và giờ hẹn sau <paramref name="after"/>; có theo dõi thay đổi.</summary>
+    Task<IReadOnlyList<Booking>> GetByShopForUpdateAsync(
+        Guid shopId, IReadOnlyCollection<BookingStatus> statuses, DateTime after, CancellationToken ct);
+
     /// <summary>Đơn có trạng thái cho trước và giờ hẹn trước <paramref name="before"/>, có theo dõi thay đổi (BR-BKG-09).</summary>
     Task<IReadOnlyList<Booking>> GetDueForUpdateAsync(BookingStatus status, DateTime before, int take, CancellationToken ct);
 
@@ -86,6 +90,12 @@ public sealed class BookingRepository(AppDbContext db) : IBookingRepository
 
     public Task<int> CountShopCancellationsAsync(Guid shopId, CancellationToken ct) =>
         db.Bookings.Where(b => b.ShopId == shopId).CountAsync(BookingFlags.IsShopCancellation, ct);
+
+    public async Task<IReadOnlyList<Booking>> GetByShopForUpdateAsync(
+        Guid shopId, IReadOnlyCollection<BookingStatus> statuses, DateTime after, CancellationToken ct) =>
+        await db.Bookings
+            .Where(b => b.ShopId == shopId && statuses.Contains(b.Status) && b.BookingTime > after)
+            .ToListAsync(ct);
 
     public async Task<IReadOnlyList<Booking>> GetDueForUpdateAsync(
         BookingStatus status, DateTime before, int take, CancellationToken ct) =>

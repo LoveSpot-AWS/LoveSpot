@@ -1,5 +1,6 @@
 using Lovespot.Business.Billing;
 using Lovespot.Business.Bookings;
+using Lovespot.Business.Moderation;
 using Lovespot.Business.Notifications;
 using Lovespot.DataAccess.Locking;
 using Microsoft.Extensions.DependencyInjection;
@@ -97,18 +98,37 @@ public sealed class CloseOverduePendingBookingsJob(
 }
 
 /// <summary>BR-MOD-08, UC-MOD-08: khóa có thời hạn hết hạn thì tài khoản trở lại active.</summary>
-public sealed class LiftExpiredSuspensionsJob(ILogger<LiftExpiredSuspensionsJob> logger) : IScheduledJob
+public sealed class LiftExpiredSuspensionsJob(
+    ModerationMaintenance maintenance, ILogger<LiftExpiredSuspensionsJob> logger) : IScheduledJob
 {
     public string Name => "lift-expired-suspensions";
     public long LockKey => 7002;
     public TimeSpan Interval => TimeSpan.FromMinutes(1);
 
-    public Task RunAsync(CancellationToken ct)
+    public async Task RunAsync(CancellationToken ct)
     {
-        // TODO(Moderation): người dùng suspended mà không còn user_sanctions loại suspend còn hiệu lực
-        // (end_at > now và lifted_at rỗng) thì đặt lại status = active.
-        logger.LogDebug("{Job}: chưa cài đặt", Name);
-        return Task.CompletedTask;
+        var count = await maintenance.ReactivateExpiredAsync(ct);
+        if (count > 0)
+        {
+            logger.LogInformation("{Job}: {Count} tài khoản hết hạn khóa, trở lại active", Name, count);
+        }
+    }
+}
+
+/// <summary>BR-MOD-04, BR-MOD-14, BR-MOD-17: quét mỗi ngày, gắn cờ khách không đến nhiều lần và Shop hủy nhiều đơn.</summary>
+public sealed class RaiseModerationFlagsJob(ModerationMaintenance maintenance, ILogger<RaiseModerationFlagsJob> logger) : IScheduledJob
+{
+    public string Name => "raise-moderation-flags";
+    public long LockKey => 7005;
+    public TimeSpan Interval => TimeSpan.FromDays(1);
+
+    public async Task RunAsync(CancellationToken ct)
+    {
+        var count = await maintenance.RaiseFlagsAsync(ct);
+        if (count > 0)
+        {
+            logger.LogInformation("{Job}: đã tạo {Count} cờ vào hàng đợi báo cáo", Name, count);
+        }
     }
 }
 

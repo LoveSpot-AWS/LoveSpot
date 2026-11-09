@@ -32,7 +32,12 @@ public sealed class ReportConfiguration : IEntityTypeConfiguration<Report>
         builder.HasIndex(x => x.HandledBy);
 
         // BR-MOD-14: báo cáo của người dùng phải có người báo cáo; cờ của hệ thống thì không.
-        builder.ToTable(t => t.HasCheckConstraint("ck_reports_reporter", "source <> 'user' OR reporter_id IS NOT NULL"));
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_reports_reporter", "source <> 'user' OR reporter_id IS NOT NULL");
+            // BR-MOD-16: xử lý hoặc bác báo cáo thì bắt buộc ghi chú kết quả.
+            t.HasCheckConstraint("ck_reports_resolution_note", "status = 'open' OR resolution_note IS NOT NULL");
+        });
     }
 }
 
@@ -81,5 +86,8 @@ public sealed class AppealConfiguration : IEntityTypeConfiguration<Appeal>
         builder.HasIndex(x => x.SanctionId);
         builder.HasIndex(x => new { x.Status, x.CreatedAt });
         builder.HasIndex(x => x.UserId);
+
+        // BR-MOD-16: từ chối kháng nghị thì bắt buộc ghi lý do.
+        builder.ToTable(t => t.HasCheckConstraint("ck_appeals_response", "status <> 'rejected' OR response IS NOT NULL"));
     }
 }
