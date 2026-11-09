@@ -24,6 +24,13 @@ public interface IBookingRepository
     Task<IReadOnlyList<BookingDetails>> ListForShopAsync(
         Guid shopId, BookingStatus? status, DateTime? from, DateTime? to, int skip, int take, CancellationToken ct);
 
+    /// <summary>Đơn của một khách tại một Shop, có trạng thái trong danh sách và giờ hẹn sau <paramref name="after"/>; có theo dõi thay đổi.</summary>
+    Task<IReadOnlyList<Booking>> GetBetweenForUpdateAsync(
+        Guid userId, Guid shopId, IReadOnlyCollection<BookingStatus> statuses, DateTime after, CancellationToken ct);
+
+    /// <summary>Số lần Shop hủy đơn đã xác nhận (BR-BKG-16), cùng điều kiện với <see cref="BookingFlags.IsShopCancellation"/>.</summary>
+    Task<int> CountShopCancellationsAsync(Guid shopId, CancellationToken ct);
+
     /// <summary>Đơn có trạng thái cho trước và giờ hẹn trước <paramref name="before"/>, có theo dõi thay đổi (BR-BKG-09).</summary>
     Task<IReadOnlyList<Booking>> GetDueForUpdateAsync(BookingStatus status, DateTime before, int take, CancellationToken ct);
 
@@ -71,6 +78,15 @@ public sealed class BookingRepository(AppDbContext db) : IBookingRepository
                 .Take(take))
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Booking>> GetBetweenForUpdateAsync(
+        Guid userId, Guid shopId, IReadOnlyCollection<BookingStatus> statuses, DateTime after, CancellationToken ct) =>
+        await db.Bookings
+            .Where(b => b.UserId == userId && b.ShopId == shopId && statuses.Contains(b.Status) && b.BookingTime > after)
+            .ToListAsync(ct);
+
+    public Task<int> CountShopCancellationsAsync(Guid shopId, CancellationToken ct) =>
+        db.Bookings.Where(b => b.ShopId == shopId).CountAsync(BookingFlags.IsShopCancellation, ct);
+
     public async Task<IReadOnlyList<Booking>> GetDueForUpdateAsync(
         BookingStatus status, DateTime before, int take, CancellationToken ct) =>
         await db.Bookings
@@ -112,4 +128,15 @@ public sealed class BookingRepository(AppDbContext db) : IBookingRepository
             .Select(b => b.UserId)
             .Distinct()
             .ToListAsync(ct)).ToHashSet();
+}
+
+/// <summary>Điều kiện gắn cờ trên đơn, dùng chung cho truy vấn và cho test.</summary>
+public static class BookingFlags
+{
+    /// <summary>
+    /// BR-BKG-16: Shop hủy một đơn đã xác nhận. Đơn bị hủy bởi hệ thống (tự đóng quá giờ BR-BKG-09, chặn nhau BR-MAT-29)
+    /// không tính.
+    /// </summary>
+    public static readonly System.Linq.Expressions.Expression<Func<Booking, bool>> IsShopCancellation =
+        b => b.Status == BookingStatus.Cancelled && b.CancelledBy == BookingCancelledBy.Shop && b.ConfirmedAt != null;
 }

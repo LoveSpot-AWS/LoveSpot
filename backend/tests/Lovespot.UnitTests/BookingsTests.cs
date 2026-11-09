@@ -1,5 +1,6 @@
 using Lovespot.Business.Bookings;
 using Lovespot.DataAccess.Entities;
+using Lovespot.DataAccess.Repositories;
 
 namespace Lovespot.UnitTests;
 
@@ -75,4 +76,44 @@ public class BookingValidationTests
     [Fact]
     public void BR_BKG_18_reject_reason_is_optional() =>
         Assert.True(new RejectBookingRequestValidator().Validate(new RejectBookingRequest(null)).IsValid);
+}
+
+public class BlockCancellationTests
+{
+    private static readonly DateTime BookingTime = new(2030, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+
+    private static Booking SystemCancelled(DateTime cancelledAt, bool wasConfirmed) => new()
+    {
+        Status = BookingStatus.Cancelled,
+        CancelledBy = BookingCancelledBy.System,
+        CancelledAt = cancelledAt,
+        BookingTime = BookingTime,
+        ConfirmedAt = wasConfirmed ? BookingTime.AddDays(-1) : null,
+        DepositAmount = 100000,
+    };
+
+    [Fact]
+    public void BR_MAT_29_block_cancellation_deposit_by_agreement() =>
+        Assert.Equal("by_agreement", BookingService.DepositNoteFor(SystemCancelled(BookingTime.AddHours(-5), wasConfirmed: true)));
+
+    [Fact]
+    public void BR_BKG_09_auto_close_after_booking_time_has_no_note() =>
+        Assert.Null(BookingService.DepositNoteFor(SystemCancelled(BookingTime.AddMinutes(1), wasConfirmed: false)));
+
+    [Fact]
+    public void BR_MAT_29_block_cancellation_not_counted_as_shop_cancellation()
+    {
+        var isShopCancellation = BookingFlags.IsShopCancellation.Compile();
+        var shopCancelled = new Booking
+        {
+            Status = BookingStatus.Cancelled,
+            CancelledBy = BookingCancelledBy.Shop,
+            ConfirmedAt = BookingTime.AddDays(-1),
+            CancelReason = "Quán mất điện",
+        };
+
+        Assert.True(isShopCancellation(shopCancelled));                                              // BR-BKG-16 đếm
+        Assert.False(isShopCancellation(SystemCancelled(BookingTime.AddHours(-5), wasConfirmed: true))); // chặn nhau
+        Assert.False(isShopCancellation(SystemCancelled(BookingTime.AddMinutes(1), wasConfirmed: false))); // tự đóng
+    }
 }

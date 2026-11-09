@@ -20,6 +20,8 @@ public sealed class BlockService(
     RelationshipGuard guard,
     IRelationshipRepository relationships,
     IUserRepository users,
+    IShopRepository shops,
+    IBookingRepository bookings,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     IValidator<PageQuery> pageValidator) : IBlockService
@@ -85,6 +87,8 @@ public sealed class BlockService(
             relationships.RemoveFollow(follow);
         }
 
+        await CancelBookingsBetweenAsync(me, myRole, target, now, ct);
+
         try
         {
             await unitOfWork.SaveChangesAsync(ct);
@@ -112,6 +116,33 @@ public sealed class BlockService(
         var (me, _) = guard.RequireMemberOrShop();
         var rows = await relationships.ListBlocksAsync(me, page.Skip, page.Take, ct);
         return page.ToResult(rows, r => new BlockedUserDto(ProfileCardBuilder.ToLite(r.User), r.Item.CreatedAt));
+    }
+
+    /// <summary>
+    /// BR-MAT-29: khách và Shop chặn nhau (bất kỳ chiều nào) thì mọi đơn pending hoặc confirmed chưa tới giờ giữa họ tự hủy,
+    /// hủy bởi hệ thống, trong cùng transaction với thao tác chặn. Không gửi thông báo: người bị chặn không nhận (BR-MAT-11),
+    /// người chặn tự thao tác. Không tính vào số lần Shop hủy đơn (BR-BKG-16). Chặng plan gắn với đơn được đặt lại (BR-BKG-10).
+    /// </summary>
+    private async Task CancelBookingsBetweenAsync(Guid me, string myRole, User target, DateTime now, CancellationToken ct)
+    {
+        var (customerId, shopOwnerId) = myRole == Roles.Shop ? (target.Id, me) : (me, target.Id);
+        if (target.Role is not (UserRole.Shop or UserRole.Member) || (myRole == Roles.Member && target.Role != UserRole.Shop))
+        {
+            return;
+        }
+
+        if (await shops.GetByOwnerAsync(shopOwnerId, ct) is not { } shop)
+        {
+            return;
+        }
+
+        foreach (var booking in await bookings.GetBetweenForUpdateAsync(
+                     customerId, shop.Id, [BookingStatus.Pending, BookingStatus.Confirmed], now, ct))
+        {
+            booking.Status = BookingStatus.Cancelled;
+            booking.CancelledBy = BookingCancelledBy.System;
+            booking.CancelledAt = now;
+        }
     }
 
     /// <summary>

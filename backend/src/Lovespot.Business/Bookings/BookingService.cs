@@ -342,7 +342,7 @@ public sealed class BookingService(
             ? 0
             : shop.DepositType == DepositType.PerPerson ? amount * partySize : amount;
 
-    /// <summary>Hướng xử lý cọc khi đơn bị hủy, chỉ để hiển thị (BR-BKG-07, BR-BKG-08, BR-BKG-15).</summary>
+    /// <summary>Hướng xử lý cọc khi đơn bị hủy, chỉ để hiển thị (BR-BKG-07, BR-BKG-08, BR-BKG-15, BR-MAT-29).</summary>
     public static string? DepositNoteFor(Booking b) =>
         b.DepositAmount <= 0 || b.Status != BookingStatus.Cancelled
             ? null
@@ -350,6 +350,9 @@ public sealed class BookingService(
             {
                 BookingCancelledBy.User => b.ConfirmedAt is null ? "refundable" : "forfeited",
                 BookingCancelledBy.Shop => "by_agreement",
+                // BR-MAT-29: hệ thống hủy trước giờ hẹn vì khách và Shop chặn nhau; cọc do hai bên thỏa thuận (BR-BKG-04).
+                // Tự đóng đơn quá giờ (BR-BKG-09) xảy ra sau giờ hẹn nên không có ghi chú.
+                BookingCancelledBy.System when b.CancelledAt < b.BookingTime => "by_agreement",
                 _ => null,
             };
 

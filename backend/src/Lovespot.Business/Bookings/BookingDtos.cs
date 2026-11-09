@@ -14,7 +14,8 @@ public sealed record BookingCustomerDto(Guid UserId, string FullName, string? Av
 /// <param name="DepositNote">
 /// Hướng xử lý cọc khi đơn bị hủy, chỉ để hiển thị; Lovespot không thu, giữ hay hoàn cọc (BR-BKG-04):
 /// "refundable" (khách hủy khi pending, BR-BKG-07), "forfeited" (khách hủy khi đã confirmed, BR-BKG-08),
-/// "by_agreement" (Shop hủy đơn đã confirmed, BR-BKG-15); null khi không có cọc hoặc không thuộc các trường hợp trên.
+/// "by_agreement" (Shop hủy đơn đã confirmed, BR-BKG-15; hoặc hệ thống hủy vì khách và Shop chặn nhau, BR-MAT-29);
+/// null khi không có cọc hoặc không thuộc các trường hợp trên.
 /// </param>
 /// <param name="CancelledBy">"user", "shop", "system" khi đơn cancelled.</param>
 /// <param name="CancelReason">Lý do Shop hủy (BR-BKG-14) hoặc từ chối (BR-BKG-18), hoặc lý do khách hủy.</param>

@@ -214,15 +214,37 @@ Authorization: Bearer {{member.response.body.accessToken}}
 GET {{baseUrl}}/api/shop/bookings?from=2029-12-31T00:00:00Z&to=2030-01-02T00:00:00Z
 Authorization: Bearer {{shopToken.response.body.accessToken}}
 
-### ---------- Chặn nhau (BR-MAT-24) ----------
+### ---------- Chặn nhau (BR-MAT-24, BR-MAT-29) ----------
+# Khi khách và Shop chặn nhau (bất kỳ chiều nào), mọi đơn pending hoặc confirmed chưa tới giờ giữa họ tự chuyển cancelled,
+# cancelled_by = system, trong cùng thao tác chặn. Không ai nhận thông báo; không tính vào số lần Shop hủy đơn (BR-BKG-16).
 
 ### Id tài khoản chủ quán
 # @name shopMe
 GET {{baseUrl}}/api/me
 Authorization: Bearer {{shopToken.response.body.accessToken}}
 
-### Khách chặn chủ quán: không đặt mới được (404 BKG_SHOP_NOT_FOUND)...
+### Khách chặn chủ quán: đơn đặt từ plan (đang pending) tự hủy bởi hệ thống
 PUT {{baseUrl}}/api/blocks/{{shopMe.response.body.id}}
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### Đơn vẫn còn trong lịch sử của cả hai: status = cancelled, cancelledBy = system, depositNote = "by_agreement"
+# (cọc do hai bên tự thỏa thuận, BR-BKG-04)
+GET {{baseUrl}}/api/bookings/{{fromPlan.response.body.id}}
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### Shop cũng xem được đơn đó
+GET {{baseUrl}}/api/bookings/{{fromPlan.response.body.id}}
+Authorization: Bearer {{shopToken.response.body.accessToken}}
+
+### Lỗi: đang chặn thì không đặt mới được → 404 BKG_SHOP_NOT_FOUND
+POST {{baseUrl}}/api/bookings
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "shopId": "{{shop.response.body.id}}", "bookingTime": "{{bookingTime}}", "partySize": 2 }
+
+### Bỏ chặn: không khôi phục đơn đã hủy (BR-MAT-23); chặng plan được đặt lại (BR-BKG-10)
+DELETE {{baseUrl}}/api/blocks/{{shopMe.response.body.id}}
 Authorization: Bearer {{member.response.body.accessToken}}
 
 ###
@@ -230,8 +252,4 @@ POST {{baseUrl}}/api/bookings
 Authorization: Bearer {{member.response.body.accessToken}}
 Content-Type: application/json
 
-{ "shopId": "{{shop.response.body.id}}", "bookingTime": "{{bookingTime}}", "partySize": 2 }
-
-### ...nhưng đơn đã đặt trước đó vẫn còn, hai bên vẫn xem và thao tác được; thông báo giữa hai bên không gửi (BR-MAT-11)
-GET {{baseUrl}}/api/bookings/{{fromPlan.response.body.id}}
-Authorization: Bearer {{member.response.body.accessToken}}
+{ "shopId": "{{shop.response.body.id}}", "bookingTime": "{{bookingTime}}", "partySize": 2, "planItemId": "{{plan.response.body.$.items[0].id}}" }

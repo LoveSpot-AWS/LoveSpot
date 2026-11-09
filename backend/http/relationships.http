@@ -210,7 +210,8 @@ Authorization: Bearer {{an.response.body.accessToken}}
 GET {{baseUrl}}/api/users/search?q=Bình
 Authorization: Bearer {{an.response.body.accessToken}}
 
-### An chặn Bình: match, lời mời, kết nối, follow hai chiều bị gỡ (BR-MAT-10, BR-MAT-11)
+### An chặn Bình: match, lời mời, kết nối, follow hai chiều bị gỡ (BR-MAT-10, BR-MAT-11).
+# Nếu một bên là tài khoản Shop: đơn đặt chỗ chưa tới giờ giữa khách và quán cũng tự hủy (BR-MAT-29), xem bookings.http.
 PUT {{baseUrl}}/api/blocks/{{binhProfile.response.body.id}}
 Authorization: Bearer {{an.response.body.accessToken}}
 
