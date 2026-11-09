@@ -4,7 +4,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Lovespot.DataAccess.Repositories;
 
-/// <summary>Bộ lọc địa điểm ứng viên gửi cho AI. Tag: có ít nhất một tag đã chọn.</summary>
+/// <summary>
+/// Bộ lọc địa điểm ứng viên gửi cho AI. Tag: có ít nhất một tag đã chọn (đây là tập ứng viên cho AI chấm, khác bộ lọc
+/// của người dùng ở BR-PLC-13). <paramref name="InterestNames"/>: tên sở thích (viết thường) dùng để xếp hạng.
+/// </summary>
 public sealed record AiCandidateFilter(
     PlaceStatus Status,
     decimal? MinLat,
@@ -13,7 +16,36 @@ public sealed record AiCandidateFilter(
     decimal? MaxLng,
     int? BudgetMax,
     IReadOnlyCollection<int> CategoryIds,
-    IReadOnlyCollection<int> TagIds);
+    IReadOnlyCollection<int> TagIds,
+    IReadOnlyCollection<string> InterestNames);
+
+/// <summary>Một ứng viên kèm các tiêu chí xếp hạng (xem <see cref="CandidateRanking"/>).</summary>
+public sealed class CandidateScore
+{
+    public required Place Place { get; init; }
+
+    /// <summary>Số tag của quán trùng tag lọc hoặc trùng tên sở thích, cộng 1 nếu tên danh mục trùng sở thích.</summary>
+    public int Matches { get; init; }
+
+    /// <summary>Bình phương khoảng cách (độ) tới tâm khung bản đồ; 0 khi không có khung.</summary>
+    public decimal Distance { get; init; }
+
+    public DateTime Freshness { get; init; }
+}
+
+/// <summary>
+/// Thứ tự chọn ứng viên cho AI: nhiều tag trùng (tag lọc, sở thích của người dùng và người kia nếu là Couple) trước;
+/// rồi gần tâm khung bản đồ trước; cuối cùng mới cập nhật trước. Dùng chung cho truy vấn SQL và cho test.
+/// </summary>
+public static class CandidateRanking
+{
+    public static IOrderedQueryable<CandidateScore> Order(IQueryable<CandidateScore> candidates) =>
+        candidates
+            .OrderByDescending(c => c.Matches)
+            .ThenBy(c => c.Distance)
+            .ThenByDescending(c => c.Freshness)
+            .ThenBy(c => c.Place.Id);
+}
 
 /// <summary>Địa điểm kèm tên danh mục và tên các tag.</summary>
 public sealed record PlaceWithTags(Place Place, string CategoryName, IReadOnlyList<string> Tags);
@@ -30,7 +62,7 @@ public interface IAiPlansRepository
 
     Task<AiRequest?> GetRequestAsync(Guid id, CancellationToken ct);
 
-    /// <summary>Tối đa <paramref name="take"/> địa điểm ứng viên, mới cập nhật trước.</summary>
+    /// <summary>Tối đa <paramref name="take"/> địa điểm ứng viên, theo thứ tự <see cref="CandidateRanking"/>.</summary>
     Task<IReadOnlyList<PlaceWithTags>> GetCandidatesAsync(AiCandidateFilter filter, int take, CancellationToken ct);
 
     /// <summary>Địa điểm kèm danh mục và tag, kể cả đã xóa mềm (để plan cũ vẫn hiện).</summary>
@@ -91,7 +123,25 @@ public sealed class AiPlansRepository(AppDbContext db) : IAiPlansRepository
             query = query.Where(p => db.PlaceTags.Any(pt => pt.PlaceId == p.Id && f.TagIds.Contains(pt.TagId)));
         }
 
-        var places = await query.OrderByDescending(p => p.UpdatedAt ?? p.CreatedAt).ThenBy(p => p.Id).Take(take).ToListAsync(ct);
+        var interests = f.InterestNames;
+        var tagIds = f.TagIds;
+        decimal? centerLat = f.MinLat is { } a && f.MaxLat is { } b ? (a + b) / 2 : null;
+        decimal? centerLng = f.MinLng is { } c && f.MaxLng is { } d ? (c + d) / 2 : null;
+        var scored = query.Select(p => new CandidateScore
+        {
+            Place = p,
+            Matches = db.PlaceTags
+                    .Where(pt => pt.PlaceId == p.Id)
+                    .Join(db.Tags, pt => pt.TagId, t => t.Id, (pt, t) => t)
+                    .Count(t => tagIds.Contains(t.Id) || interests.Contains(t.Name.ToLower()))
+                + (db.Categories.Any(cat => cat.Id == p.CategoryId && interests.Contains(cat.Name.ToLower())) ? 1 : 0),
+            Distance = centerLat == null || centerLng == null
+                ? 0
+                : (p.Lat - centerLat.Value) * (p.Lat - centerLat.Value) + (p.Lng - centerLng.Value) * (p.Lng - centerLng.Value),
+            Freshness = p.UpdatedAt ?? p.CreatedAt,
+        });
+
+        var places = await CandidateRanking.Order(scored).Take(take).Select(c => c.Place).ToListAsync(ct);
         return await WithTagsAsync(places, ct);
     }
 

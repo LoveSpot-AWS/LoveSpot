@@ -80,7 +80,7 @@ public sealed class AiService(
         await suggestionValidator.ValidateAndThrowAsync(request, ct);
         var me = access.RequireMember();
         var (mine, partner) = await access.InterestsAsync(me, request.ForCouple, ct);
-        var candidates = await CandidatesAsync(request.Area, request.BudgetMax, request.CategoryIds, request.TagIds, ct);
+        var candidates = await CandidatesAsync(request.Area, request.BudgetMax, request.CategoryIds, request.TagIds, [.. mine, .. partner], ct);
 
         var aiRequest = new AiPlaceSuggestionRequest(
             mine, partner, request.BudgetMax, request.Note, request.Limit, candidates.Select(ToCandidate).ToList());
@@ -116,7 +116,7 @@ public sealed class AiService(
         }
 
         var (mine, partner) = await access.InterestsAsync(me, request.ForCouple, ct);
-        var candidates = await CandidatesAsync(request.Area, request.BudgetMax, request.CategoryIds, null, ct);
+        var candidates = await CandidatesAsync(request.Area, request.BudgetMax, request.CategoryIds, null, [.. mine, .. partner], ct);
         if (candidates.Count < request.Stops)
         {
             throw NoPlaces();
@@ -230,13 +230,18 @@ public sealed class AiService(
             package?.Name ?? string.Empty, quota, used, Math.Max(0, quota - used), VietnamTime.StartOfDayUtc(today.AddDays(1)));
     }
 
+    /// <summary>
+    /// Tối đa 50 ứng viên: quán có nhiều tag trùng tag lọc và sở thích (của cả hai người nếu là Couple) trước, rồi gần tâm
+    /// khung bản đồ trước, cuối cùng mới cập nhật trước (CandidateRanking). Sở thích so theo tên với tag và danh mục của quán.
+    /// </summary>
     private async Task<IReadOnlyList<PlaceWithTags>> CandidatesAsync(
-        MapArea? area, int? budgetMax, IReadOnlyList<int>? categoryIds, IReadOnlyList<int>? tagIds, CancellationToken ct)
+        MapArea? area, int? budgetMax, IReadOnlyList<int>? categoryIds, IReadOnlyList<int>? tagIds,
+        IReadOnlyList<string> interests, CancellationToken ct)
     {
         var candidates = await aiPlans.GetCandidatesAsync(
             new AiCandidateFilter(
                 PlaceStatus.Active, area?.MinLat, area?.MaxLat, area?.MinLng, area?.MaxLng, budgetMax,
-                categoryIds ?? [], tagIds ?? []),
+                categoryIds ?? [], tagIds ?? [], interests.Select(i => i.ToLowerInvariant()).Distinct().ToList()),
             CandidateLimit, ct);
         return candidates.Count == 0 ? throw NoPlaces() : candidates;
     }

@@ -1,6 +1,7 @@
 using Lovespot.Business.AiPlans;
 using Lovespot.Business.Common;
 using Lovespot.DataAccess.External;
+using Lovespot.DataAccess.Repositories;
 using Microsoft.Extensions.Configuration;
 
 namespace Lovespot.UnitTests;
@@ -79,4 +80,41 @@ public class FakeAiClientTests
     public async Task BR_AI_15_simulates_failure_on_keyword() =>
         await Assert.ThrowsAsync<AiServiceException>(() => Client.SuggestPlacesAsync(
             new AiPlaceSuggestionRequest([], [], null, "thử [ai-fail]", 1, [Place("A", "Cà phê", 1)]), CancellationToken.None));
+}
+
+public class CandidateRankingTests
+{
+    private static readonly DateTime Old = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime New = new(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    private static CandidateScore Candidate(string name, int matches, decimal distance, DateTime freshness) => new()
+    {
+        Place = new Lovespot.DataAccess.Entities.Place { Name = name, Address = name },
+        Matches = matches,
+        Distance = distance,
+        Freshness = freshness,
+    };
+
+    private static IReadOnlyList<string> Rank(params CandidateScore[] candidates) =>
+        CandidateRanking.Order(candidates.AsQueryable()).Select(c => c.Place.Name).ToList();
+
+    [Fact]
+    public void More_matching_tags_first_even_if_farther_and_older() =>
+        Assert.Equal(["khớp 2", "khớp 1", "khớp 0"], Rank(
+            Candidate("khớp 0", 0, 0.0001m, New),
+            Candidate("khớp 1", 1, 0.5m, Old),
+            Candidate("khớp 2", 2, 0.9m, Old)));
+
+    [Fact]
+    public void Same_matches_closer_to_center_first() =>
+        Assert.Equal(["gần", "vừa", "xa"], Rank(
+            Candidate("xa", 1, 0.09m, New),
+            Candidate("gần", 1, 0.0001m, Old),
+            Candidate("vừa", 1, 0.01m, New)));
+
+    [Fact]
+    public void Same_matches_and_distance_newer_first() =>
+        Assert.Equal(["mới", "cũ"], Rank(
+            Candidate("cũ", 1, 0.01m, Old),
+            Candidate("mới", 1, 0.01m, New)));
 }
