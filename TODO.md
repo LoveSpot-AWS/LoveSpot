@@ -14,6 +14,12 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 - [ ] Mọi môi trường đã có cơ sở dữ liệu (Docker của từng người, AWS) chạy lại `backend/db/sql/001_audit_logs.sql`:
   hàm trigger đổi ngày 08/11/2026 để ghi `audit_logs.reason` (lý do hoàn tiền, BR-AI-13). Local của máy dev đã chạy.
 
+## Dịch vụ AI (couple-ai-api)
+
+- [ ] Đưa `docs/couple-ai-api-contract.md` cho nhóm làm dịch vụ AI; khi dịch vụ chạy thì đặt `Ai__Client=Http`, `Ai__BaseUrl`, `Ai__ApiKey`
+  trên AWS. Hiện Development dùng bản giả lập (`Ai:Client = Fake`, không chạy được ở môi trường khác).
+- [ ] Bảng `profiles`, `ai_suggestion_results` chưa có trong ERD bản 12 (cấu trúc chưa chốt); làm khi chốt dữ liệu phân tích người dùng.
+
 ## Cổng thanh toán
 
 - [ ] Chọn nhà cung cấp (VNPay, MoMo hoặc PayOS) rồi viết bản cài đặt `IPaymentGateway` (tạo link, kiểm chữ ký IPN, tra trạng thái,
@@ -41,11 +47,6 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 - [ ] Staff ẩn bài vi phạm (posts.status = hidden); bài bị ẩn không tự khôi phục được (BR-SOC-07, đã kiểm tra ở API khôi phục).
 - [ ] BR-MSG-07 (còn Đề xuất): khi xử lý báo cáo tin nhắn, Staff chỉ xem tin bị báo cáo và vài tin trước sau.
 - [ ] BR-MAT-16: ban vĩnh viễn hoặc xóa tài khoản thì Couple active kết thúc (`end_reason` = `banned` / `account_deleted`).
-
-## Khi làm module AiPlans
-
-- [ ] BR-AI-11: tài khoản Shop không dùng AI và không có gói; chặn ở mọi API của AiPlans bằng mã lỗi riêng
-  (đề xuất `AI_SHOP_NOT_ALLOWED`), trước bước kiểm tra hạn mức (BR-AI-02).
 
 ## Khi có module Admin
 

@@ -41,4 +41,8 @@ public static class VietnamTime
 
     public static DateOnly Today(TimeProvider clock) =>
         DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(Offset).DateTime);
+
+    /// <summary>0 giờ (giờ Việt Nam) của một ngày, đổi ra UTC. Ví dụ 0 giờ ngày 9/11 là 17 giờ UTC ngày 8/11.</summary>
+    public static DateTime StartOfDayUtc(DateOnly day) =>
+        DateTime.SpecifyKind(day.ToDateTime(TimeOnly.MinValue) - Offset, DateTimeKind.Utc);
 }

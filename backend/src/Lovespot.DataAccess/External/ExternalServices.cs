@@ -15,12 +15,6 @@ public interface ISmsSender
     Task SendAsync(string phone, string message, CancellationToken ct);
 }
 
-public interface IAiClient
-{
-    /// <summary>Gọi mô hình AI. Đếm hạn mức và lưu ai_requests là việc của lớp Business.</summary>
-    Task<string> CompleteAsync(string prompt, CancellationToken ct);
-}
-
 public sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEmailSender
 {
     public Task SendAsync(string to, string subject, string body, CancellationToken ct)
@@ -39,9 +33,4 @@ public sealed class LoggingSmsSender(ILogger<LoggingSmsSender> logger) : ISmsSen
     }
 }
 
-public sealed class NotConfiguredAiClient : IAiClient
-{
-    public Task<string> CompleteAsync(string prompt, CancellationToken ct) =>
-        throw new NotSupportedException("Chưa cấu hình nhà cung cấp mô hình AI.");
-}
 

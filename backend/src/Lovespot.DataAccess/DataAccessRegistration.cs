@@ -43,13 +43,28 @@ public static class DataAccessRegistration
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<IMessagingRepository, MessagingRepository>();
         services.AddScoped<ISocialRepository, SocialRepository>();
+        services.AddScoped<IAiPlansRepository, AiPlansRepository>();
 
         services.AddScoped<IExclusiveLock, PostgresExclusiveLock>();
 
         // Dịch vụ ngoài: bản giả, thay khi chọn nhà cung cấp.
         services.AddScoped<IEmailSender, LoggingEmailSender>();
         services.AddScoped<ISmsSender, LoggingSmsSender>();
-        services.AddScoped<IAiClient, NotConfiguredAiClient>();
+        // Dịch vụ AI (couple-ai-api): Ai:Client = Fake (giả lập, chỉ Development; lớp API kiểm tra môi trường),
+        // Http (gọi Ai:BaseUrl theo docs/couple-ai-api-contract.md); chưa cấu hình thì dùng bản báo lỗi.
+        switch (configuration["Ai:Client"]?.ToLowerInvariant())
+        {
+            case "fake":
+                services.AddSingleton<IAiClient, FakeAiClient>();
+                break;
+            case "http":
+                services.AddHttpClient<IAiClient, HttpAiClient>(HttpAiClient.HttpClientName,
+                    client => HttpAiClient.Configure(client, configuration));
+                break;
+            default:
+                services.AddSingleton<IAiClient, NotConfiguredAiClient>();
+                break;
+        }
         // Cổng thanh toán: Payments:Gateway = Fake (cổng giả lập, chỉ Development; lớp API kiểm tra môi trường).
         // Chưa chọn nhà cung cấp thật thì dùng bản báo lỗi.
         if (string.Equals(configuration["Payments:Gateway"], "Fake", StringComparison.OrdinalIgnoreCase))

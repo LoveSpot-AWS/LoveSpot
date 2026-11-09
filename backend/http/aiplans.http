@@ -1,0 +1,237 @@
+# AiPlans – lượt AI, AI lỗi không mất lượt, hết lượt, lưu plan từ bản nháp, plan Couple hai người cùng sửa,
+# Couple kết thúc chỉ xem.
+# Cần: API ở Development với Ai:Client = Fake (appsettings.Development.json), đã chạy dev_seed.sql, và có ít nhất
+# 3 địa điểm đang hoạt động (chạy places.http trước). Gói Free mặc định 3 lượt/ngày.
+# Chạy lần lượt từ trên xuống. Thử lại từ đầu thì đổi @run sang giá trị mới (lượt tính theo người dùng, theo ngày).
+
+@baseUrl = http://localhost:5080
+@run = ai-demo-1
+
+### ---------- Chuẩn bị: hai Member thành Couple ----------
+
+# @name genders
+GET {{baseUrl}}/api/genders
+
+###
+# @name interests
+GET {{baseUrl}}/api/interests
+
+###
+# @name an
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-an", "email": "{{run}}-an@lovespot.local" }
+
+###
+# @name anProfile
+POST {{baseUrl}}/api/me/profile
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "fullName": "An Hẹn Hò",
+  "birthDate": "1998-05-20",
+  "genderId": {{genders.response.body.$[0].id}},
+  "seekingGenderIds": [{{genders.response.body.$[1].id}}],
+  "interestTagIds": [{{interests.response.body.$[0].id}}],
+  "policyVersion": "dev-1"
+}
+
+###
+# @name binh
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-binh", "email": "{{run}}-binh@lovespot.local" }
+
+###
+# @name binhProfile
+POST {{baseUrl}}/api/me/profile
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Bình Hẹn Hò",
+  "birthDate": "1999-08-10",
+  "genderId": {{genders.response.body.$[1].id}},
+  "seekingGenderIds": [{{genders.response.body.$[0].id}}],
+  "interestTagIds": [{{interests.response.body.$[1].id}}],
+  "policyVersion": "dev-1"
+}
+
+###
+POST {{baseUrl}}/api/matching/swipes
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "toUserId": "{{binhProfile.response.body.id}}", "action": "like" }
+
+###
+POST {{baseUrl}}/api/matching/swipes
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{ "toUserId": "{{anProfile.response.body.id}}", "action": "like" }
+
+###
+# @name invite
+POST {{baseUrl}}/api/couples/invitations
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "userId": "{{binhProfile.response.body.id}}" }
+
+###
+POST {{baseUrl}}/api/couples/invitations/{{invite.response.body.id}}/accept
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### ---------- Lượt AI (BR-AI-02) ----------
+
+### Free: 3 lượt/ngày, đặt lại lúc 0 giờ giờ Việt Nam
+GET {{baseUrl}}/api/ai/quota
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Lượt 1: AI gợi ý địa điểm (UC-AI-01)
+POST {{baseUrl}}/api/ai/place-suggestions
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "budgetMax": 300000, "limit": 3, "note": "chỗ yên tĩnh" }
+
+### AI lỗi (bản giả lập lỗi khi ghi chú có [ai-fail]): 503 AI_UNAVAILABLE, KHÔNG mất lượt (BR-AI-15)
+POST {{baseUrl}}/api/ai/place-suggestions
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "note": "thử [ai-fail]" }
+
+### Vẫn chỉ dùng 1 lượt
+GET {{baseUrl}}/api/ai/quota
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Lượt 2: AI tạo bản nháp plan cho Couple, dùng sở thích của cả hai (UC-AI-02, BR-AI-06)
+# @name draft
+POST {{baseUrl}}/api/ai/plans
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "planDate": "2030-01-01", "stops": 3, "startTime": "17:30:00", "forCouple": true, "note": "kỷ niệm 1 năm" }
+
+### Lượt 3
+POST {{baseUrl}}/api/ai/place-suggestions
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "limit": 2 }
+
+### Hết lượt: 429 AI_QUOTA_EXCEEDED, kèm dailyQuota, used, resetsAt để web đề nghị nâng gói (BR-AI-04)
+POST {{baseUrl}}/api/ai/place-suggestions
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "limit": 2 }
+
+### ---------- Lưu plan từ bản nháp (generated_by_ai) ----------
+
+# @name plan
+POST {{baseUrl}}/api/plans
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "title": "Tối kỷ niệm",
+  "planDate": "2030-01-01",
+  "forCouple": true,
+  "aiRequestId": "{{draft.response.body.requestId}}",
+  "items": [
+    { "placeId": "{{draft.response.body.$.items[0].place.id}}", "startTime": "{{draft.response.body.$.items[0].startTime}}", "note": "cà phê trước" },
+    { "placeId": "{{draft.response.body.$.items[1].place.id}}", "startTime": "{{draft.response.body.$.items[1].startTime}}" }
+  ]
+}
+
+### Lỗi: Bình dùng bản nháp của An → 400 AI_INVALID_REQUEST
+POST {{baseUrl}}/api/plans
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{ "title": "x", "aiRequestId": "{{draft.response.body.requestId}}", "items": [ { "placeId": "{{draft.response.body.$.items[0].place.id}}" } ] }
+
+### ---------- Plan Couple: hai người cùng xem, cùng sửa (BR-AI-17) ----------
+
+### Bình xem: canEdit = true
+GET {{baseUrl}}/api/plans/{{plan.response.body.id}}
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### Bình thêm chặng
+# @name added
+POST {{baseUrl}}/api/plans/{{plan.response.body.id}}/items
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{ "placeId": "{{draft.response.body.$.items[2].place.id}}", "startTime": "21:00:00", "note": "đi dạo" }
+
+### An sửa giờ chặng Bình vừa thêm
+PATCH {{baseUrl}}/api/plans/{{plan.response.body.id}}/items/{{added.response.body.$.items[2].id}}
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "startTime": "21:30:00" }
+
+### Bình đảo thứ tự (danh sách phải gồm đúng mọi chặng)
+PUT {{baseUrl}}/api/plans/{{plan.response.body.id}}/items/order
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{ "itemIds": ["{{added.response.body.$.items[2].id}}", "{{added.response.body.$.items[0].id}}", "{{added.response.body.$.items[1].id}}"] }
+
+### Lỗi: chỉ người tạo (An) bật chia sẻ được → 403 AI_SHARE_CREATOR_ONLY
+PATCH {{baseUrl}}/api/plans/{{plan.response.body.id}}
+Authorization: Bearer {{binh.response.body.accessToken}}
+Content-Type: application/json
+
+{ "isShared": true }
+
+### An chia sẻ: plan hiện ở trang cá nhân của An, người đăng nhập xem được, chỉ đọc (BR-AI-16)
+PATCH {{baseUrl}}/api/plans/{{plan.response.body.id}}
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "isShared": true }
+
+###
+GET {{baseUrl}}/api/users/{{anProfile.response.body.id}}/plans
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### ---------- Couple kết thúc: plan chung chỉ còn xem (BR-AI-17, BR-MAT-15) ----------
+
+POST {{baseUrl}}/api/couple/end
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### Lỗi: sửa plan Couple → 409 AI_PLAN_READ_ONLY
+PATCH {{baseUrl}}/api/plans/{{plan.response.body.id}}
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "title": "Đổi tên" }
+
+### Vẫn xem được, canEdit = false
+GET {{baseUrl}}/api/plans?scope=couple
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### ---------- Plan cá nhân ----------
+
+# @name solo
+POST {{baseUrl}}/api/plans
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "title": "Đi một mình", "items": [ { "placeId": "{{draft.response.body.$.items[0].place.id}}", "startTime": "09:00:00", "note": "đọc sách" } ] }
+
+### Lỗi: Bình không xem được plan cá nhân của An → 404 AI_PLAN_NOT_FOUND
+GET {{baseUrl}}/api/plans/{{solo.response.body.id}}
+Authorization: Bearer {{binh.response.body.accessToken}}
+
+### Xóa plan (xóa hẳn; chặng từng có đơn đặt chỗ thì 409 AI_ITEM_HAS_BOOKING)
+DELETE {{baseUrl}}/api/plans/{{solo.response.body.id}}
+Authorization: Bearer {{an.response.body.accessToken}}
