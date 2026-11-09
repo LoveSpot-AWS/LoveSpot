@@ -195,6 +195,8 @@ Lovespot không giữ tiền cọc: khách chuyển cọc trực tiếp cho quá
 | BR-BKG-14 | Shop được hủy đơn đã confirmed trước giờ hẹn, bắt buộc nhập lý do và khách thấy lý do này. Sau giờ hẹn Shop chỉ ghi nhận done hoặc no\_show (BR-BKG-11). Đơn bị hủy thì chặng plan gắn với đơn được đặt lại (BR-BKG-10). | Chốt |
 | BR-BKG-15 | Shop hủy đơn đã xác nhận thì Lovespot không quy định nghĩa vụ hoàn cọc; việc hoàn cọc do hai bên tự thỏa thuận và tự chuyển khoản (BR-BKG-04). | Chốt |
 | BR-BKG-16 | Số lần Shop hủy đơn đã xác nhận là căn cứ để Staff xử phạt Shop; hệ thống chỉ gắn cờ, Staff quyết định (BR-MOD-04). Ngưỡng cụ thể nằm trong thang xử phạt chưa chốt. | Chốt |
+| BR-BKG-17 | Giờ hẹn phải sau thời điểm đặt ít nhất 30 phút và không quá 90 ngày tới; hai mốc này Admin chỉnh được (BR-ADM-12). | Chốt |
+| BR-BKG-18 | Shop từ chối đơn đang chờ thì được ghi lý do tùy ý; có lý do thì khách thấy. | Chốt |
 
 ## Báo cáo, xử phạt và kháng nghị
 
