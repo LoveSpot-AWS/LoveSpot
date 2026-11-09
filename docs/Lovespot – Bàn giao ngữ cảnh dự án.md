@@ -179,7 +179,7 @@ erDiagram
   CONSENTS { uuid id PK uuid user_id FK string policy_version datetime created_at datetime revoked_at }
   VIOLATION_TYPES { int id PK string name enum severity enum default_action datetime created_at }
   USER_SANCTIONS { uuid id PK uuid user_id FK int violation_type_id FK uuid report_id FK enum type text reason uuid issued_by FK datetime start_at datetime end_at datetime lifted_at uuid lifted_by FK text lift_reason datetime created_at }
-  APPEALS { uuid id PK uuid sanction_id FK uuid user_id FK text content enum status uuid handled_by FK datetime handled_at datetime created_at }
+  APPEALS { uuid id PK uuid sanction_id FK uuid user_id FK text content enum status uuid handled_by FK datetime handled_at text response datetime created_at }
   BLOCKS { uuid blocker_id PK uuid blocked_id PK datetime created_at }
   SWIPES { uuid id PK uuid from_user_id FK uuid to_user_id FK enum action datetime created_at }
   MATCHES { uuid id PK uuid user1_id FK uuid user2_id FK enum status datetime created_at datetime unmatched_at }
@@ -201,7 +201,7 @@ erDiagram
   COMMENTS { uuid id PK uuid post_id FK uuid user_id FK uuid parent_comment_id FK text content datetime created_at datetime updated_at datetime deleted_at }
   SAVED_POSTS { uuid user_id PK uuid post_id PK datetime created_at }
   MENTIONS { uuid id PK uuid post_id FK uuid comment_id FK uuid mentioned_user_id FK uuid mentioned_shop_id FK datetime created_at datetime removed_at }
-  REPORTS { uuid id PK uuid reporter_id FK enum source enum target_type uuid target_id text reason enum status uuid handled_by FK datetime created_at datetime resolved_at }
+  REPORTS { uuid id PK uuid reporter_id FK enum source enum target_type uuid target_id text reason enum status uuid handled_by FK datetime created_at datetime resolved_at text resolution_note }
   AI_REQUESTS { uuid id PK uuid user_id FK enum type text prompt json response int tokens_used datetime created_at }
   DATE_PLANS { uuid id PK uuid created_by FK uuid couple_id FK string title date plan_date bool generated_by_ai bool is_shared datetime created_at datetime updated_at }
   PLAN_ITEMS { uuid id PK uuid plan_id FK uuid place_id FK int sort_order time start_time text note datetime created_at }
@@ -229,7 +229,7 @@ erDiagram
 | COUPLES.end\_reason | user\_ended, blocked, account\_deleted, banned, unmatched, superseded |
 | CONNECTIONS.status | pending, accepted, declined, cancelled, removed |
 | CONVERSATIONS.type | direct, shop |
-| NOTIFICATIONS.type | reaction, comment, reply, mention, follow, connection\_request, connection\_accepted, message, match, couple\_invite, couple\_ended, booking\_update, sanction, appeal\_result, place\_review\_result, shop\_review\_result, repost |
+| NOTIFICATIONS.type | reaction, comment, reply, mention, follow, connection\_request, connection\_accepted, message, match, couple\_invite, couple\_ended, booking\_update, sanction, appeal\_result, place\_review\_result, shop\_review\_result, repost, report\_result |
 | NOTIFICATIONS.target\_type | post, comment, user, shop, connection, conversation, match, couple, booking, sanction, appeal, place |
 | PLACES.source | imported, user, shop |
 | PLACES.status | pending, active, hidden, rejected |

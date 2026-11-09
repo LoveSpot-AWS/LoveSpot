@@ -100,7 +100,7 @@ Nhắn tin chỉ có dạng 1-1, giữa hai người dùng hoặc giữa khách 
 | BR-MSG-04 | Khách được nhắn tin với Shop; mỗi khách có một cuộc trò chuyện với mỗi Shop. Tin do tài khoản Shop gửi hiển thị dưới tên và ảnh của quán. | Chốt |
 | BR-MSG-05 | Server chỉ nhận tin khi người gửi thỏa quyền ở BR-MSG-02 hoặc thỏa quyền nhắn tin với Shop ở BR-MSG-08 đến BR-MSG-10; ẩn ô nhập trên giao diện là chưa đủ. | Chốt |
 | BR-MSG-06 | Tin nhắn bị báo cáo được. Tin nhắn dùng xóa mềm nên không thể xóa để phi tang sau khi bị báo cáo. | Chốt |
-| BR-MSG-07 | Khi xử lý báo cáo tin nhắn, Staff chỉ xem tin bị báo cáo và vài tin trước sau, không mở toàn bộ cuộc trò chuyện. | Đề xuất |
+| BR-MSG-07 | Khi xử lý báo cáo tin nhắn, Staff chỉ xem tin bị báo cáo và 5 tin trước, 5 tin sau, không mở toàn bộ cuộc trò chuyện. | Chốt |
 | BR-MSG-08 | Mọi người dùng đã đăng nhập được bắt đầu nhắn tin với Shop, không cần đã đặt chỗ. | Chốt |
 | BR-MSG-09 | Tài khoản Shop chỉ được gửi tin cho khách đã nhắn trước với quán, hoặc khách có đơn đặt chỗ với quán ở bất kỳ trạng thái nào, kể cả đơn đã hủy. | Chốt |
 | BR-MSG-10 | Tài khoản Shop bị khóa (suspended hoặc banned) thì cuộc trò chuyện với khách chỉ còn xem, cả hai bên không gửi tiếp; mở khóa thì nhắn lại bình thường. Khách bị khóa thì cả hai bên cũng chỉ xem, không gửi tiếp; mở khóa thì nhắn lại bình thường; cuộc trò chuyện vẫn còn nguyên phía Shop. | Chốt |
@@ -216,9 +216,13 @@ Mọi xử phạt đều do con người xác nhận: Staff cảnh cáo và khó
 | BR-MOD-09 | Người bị khóa vẫn đăng nhập được vào màn hình giới hạn, thấy lý do, thời hạn và gửi kháng nghị từ đó. | Chốt |
 | BR-MOD-10 | Kháng nghị cho khóa có thời hạn do Staff xử lý; cho ban vĩnh viễn do Admin xử lý. Chấp nhận thì gỡ xử phạt theo BR-MOD-07. | Chốt |
 | BR-MOD-11 | Xử phạt từ tin nhắn hoặc bài viết của Shop rơi vào tài khoản của Shop. | Chốt |
-| BR-MOD-12 | Người báo cáo nhận thông báo khi báo cáo của họ có kết quả. | Đề xuất |
+| BR-MOD-12 | Người báo cáo nhận thông báo khi báo cáo của họ có kết quả. | Chốt |
 | BR-MOD-13 | Mỗi lần xử phạt được kháng nghị tối đa 3 lần. | Chốt |
 | BR-MOD-14 | Cờ do hệ thống tự phát hiện (BR-MOD-04, BR-BKG-16) vào cùng hàng đợi với báo cáo của người dùng, ghi rõ nguồn là hệ thống; Staff xử lý như một báo cáo. | Chốt |
+| BR-MOD-15 | Danh mục loại lỗi ban đầu (Admin sửa được): Spam (thấp, cảnh cáo); Nội dung không phù hợp (trung bình, cảnh cáo); Quấy rối (trung bình, khóa có thời hạn); Giả mạo (cao, khóa có thời hạn); Không đến nhiều lần (thấp, cảnh cáo); Shop hủy đơn nhiều lần (trung bình, cảnh cáo); Lừa đảo (nghiêm trọng, ban). | Chốt |
+| BR-MOD-16 | Staff ghi chú kết quả khi xử lý hoặc bác báo cáo, và ghi lý do khi từ chối kháng nghị. Người kháng nghị thấy lý do bị từ chối; người báo cáo thấy ghi chú kết quả, không thấy hình phạt cụ thể của người bị báo cáo. | Chốt |
+| BR-MOD-17 | Ngưỡng tự gắn cờ (BR-MOD-04, BR-MOD-14): khách không đến 3 lần trong 90 ngày; Shop hủy đơn đã xác nhận 3 lần trong 30 ngày. Hệ thống chỉ gắn cờ, Staff quyết định xử phạt. Admin chỉnh được các ngưỡng (BR-ADM-12). | Chốt |
+| BR-MOD-18 | Bị ban vĩnh viễn: Couple kết thúc (BR-MAT-16) và người còn lại nhận thông báo Couple đã kết thúc, không nêu lý do; đơn đặt chỗ chưa tới giờ của người bị ban (là khách hoặc là Shop) tự hủy bởi hệ thống, bên kia nhận thông báo, tiền cọc do hai bên tự thỏa thuận (BR-BKG-04). | Chốt |
 
 ## Quản trị, lịch sử và khôi phục dữ liệu
 
