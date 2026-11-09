@@ -86,6 +86,7 @@ Ghép đôi lọc hai chiều theo giới tính muốn tìm và hỗ trợ đồ
 | BR-MAT-26 | Gợi ý ghép đôi chỉ gồm Member đang active, xếp theo số sở thích chung giảm dần, rồi tài khoản mới hơn trước. | Chốt |
 | BR-MAT-27 | Hồ sơ công khai (gợi ý, tìm kiếm, xem hồ sơ) hiện họ tên, ảnh, giới thiệu, giới tính, tuổi (không lộ ngày sinh), sở thích, và Couple nếu công khai theo BR-MAT-05. | Chốt |
 | BR-MAT-28 | Follow gửi thông báo cho người dùng hoặc tài khoản Shop được follow; chỉ follow được Shop đã duyệt. | Chốt |
+| BR-MAT-29 | Khách và Shop chặn nhau (BR-MAT-24) khi đang có đơn đặt chỗ chưa tới giờ (pending hoặc confirmed) thì đơn tự hủy, hủy bởi hệ thống. Tiền cọc do hai bên tự thỏa thuận (BR-BKG-04); lần hủy này không tính vào số lần Shop hủy đơn (BR-BKG-16). Cả hai vẫn xem đơn trong lịch sử. | Chốt |
 
 ## Nhắn tin
 
