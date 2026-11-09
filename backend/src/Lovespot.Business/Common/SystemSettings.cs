@@ -14,6 +14,12 @@ public static class SettingKeys
 
     /// <summary>Số phút chờ thanh toán trước khi hỏi lại cổng (BR-AI-14). Seed bởi migration BillingSeed.</summary>
     public const string PendingPaymentTimeoutMinutes = "billing.pending_payment_timeout_minutes";
+
+    /// <summary>Giờ hẹn phải sau thời điểm đặt ít nhất ngần này phút (BR-BKG-17). Seed bởi migration BookingsSeed.</summary>
+    public const string BookingMinLeadMinutes = "bookings.min_lead_minutes";
+
+    /// <summary>Giờ hẹn không quá ngần này ngày tới (BR-BKG-17). Seed bởi migration BookingsSeed.</summary>
+    public const string BookingMaxAdvanceDays = "bookings.max_advance_days";
 }
 
 /// <summary>Đọc tham số vận hành và đổi từ JSON sang kiểu .NET.</summary>

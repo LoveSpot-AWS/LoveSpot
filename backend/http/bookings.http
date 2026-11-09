@@ -1,0 +1,237 @@
+# Bookings – đặt chỗ, cọc chốt lúc đặt, Shop xác nhận / từ chối / hủy, khách hủy (mất cọc khi đã xác nhận),
+# đặt từ chặng plan, chặn nhau.
+# Cần: API ở Development, đã chạy dev_seed.sql (dev-staff, dev-admin, danh mục) và migration BookingsSeed.
+# Chạy lần lượt từ trên xuống. Thử lại từ đầu thì đổi @run sang giá trị mới.
+# Giờ hẹn: sau lúc đặt ít nhất 30 phút, không quá 90 ngày (BR-BKG-17); sửa @bookingTime nếu đã qua.
+# Tự đóng đơn pending quá giờ (BR-BKG-09) chạy mỗi phút; thử bằng cách đặt một đơn rồi dời booking_time về quá khứ trong DB.
+
+@baseUrl = http://localhost:5080
+@run = bkg-demo-1
+@bookingTime = 2030-01-01T12:00:00Z
+
+### ---------- Chuẩn bị: Shop đã duyệt, bật cọc 50.000 đ/người ----------
+
+# @name staff
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "dev-staff", "email": "staff@lovespot.local" }
+
+###
+# @name admin
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "dev-admin", "email": "admin@lovespot.local" }
+
+###
+# @name categories
+GET {{baseUrl}}/api/categories
+
+###
+# @name shopToken
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-shop", "email": "{{run}}-shop@lovespot.local" }
+
+###
+POST {{baseUrl}}/api/shop/account
+Authorization: Bearer {{shopToken.response.body.accessToken}}
+Content-Type: application/json
+
+{ "fullName": "Chủ Quán Đặt Chỗ", "policyVersion": "dev-1" }
+
+###
+# @name place
+POST {{baseUrl}}/api/place-proposals
+Authorization: Bearer {{shopToken.response.body.accessToken}}
+Content-Type: application/json
+
+{ "name": "Quán Đặt Chỗ {{run}}", "address": "1 Lê Lợi", "lat": 10.77, "lng": 106.70, "categoryId": {{categories.response.body.$[0].id}} }
+
+###
+POST {{baseUrl}}/api/admin/place-proposals/{{place.response.body.id}}/approve
+Authorization: Bearer {{staff.response.body.accessToken}}
+
+###
+# @name shop
+POST {{baseUrl}}/api/shop/registration
+Authorization: Bearer {{shopToken.response.body.accessToken}}
+Content-Type: application/json
+
+{ "placeId": "{{place.response.body.id}}", "businessName": "Quán Đặt Chỗ", "licenseNo": "0312345678" }
+
+###
+POST {{baseUrl}}/api/admin/shops/{{shop.response.body.id}}/approve
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+###
+PUT {{baseUrl}}/api/shop/deposit
+Authorization: Bearer {{shopToken.response.body.accessToken}}
+Content-Type: application/json
+
+{ "depositRequired": true, "depositType": "per_person", "depositAmount": 50000 }
+
+### ---------- Khách ----------
+
+# @name genders
+GET {{baseUrl}}/api/genders
+
+###
+# @name member
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-member", "email": "{{run}}-member@lovespot.local" }
+
+###
+# @name memberProfile
+POST {{baseUrl}}/api/me/profile
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Khách Đặt Chỗ",
+  "birthDate": "1999-03-15",
+  "genderId": {{genders.response.body.$[0].id}},
+  "seekingGenderIds": [{{genders.response.body.$[1].id}}],
+  "policyVersion": "dev-1"
+}
+
+### Lỗi: giờ hẹn quá xa → 400 BKG_INVALID_TIME (kèm earliest, latest)
+POST {{baseUrl}}/api/bookings
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "shopId": "{{shop.response.body.id}}", "bookingTime": "2099-01-01T12:00:00Z", "partySize": 2 }
+
+### Đặt 2 người: cọc chốt 100.000 đ (BR-BKG-03), đơn pending, Shop nhận booking_update
+# @name booking1
+POST {{baseUrl}}/api/bookings
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "shopId": "{{shop.response.body.id}}", "bookingTime": "{{bookingTime}}", "partySize": 2, "note": "bàn gần cửa sổ" }
+
+### Lỗi: đơn có cọc mà chưa xác nhận đã nhận cọc → 400 BKG_DEPOSIT_NOT_CONFIRMED (BR-BKG-05)
+POST {{baseUrl}}/api/shop/bookings/{{booking1.response.body.id}}/confirm
+Authorization: Bearer {{shopToken.response.body.accessToken}}
+Content-Type: application/json
+
+{}
+
+### Shop xác nhận sau khi đã nhận cọc qua tin nhắn
+POST {{baseUrl}}/api/shop/bookings/{{booking1.response.body.id}}/confirm
+Authorization: Bearer {{shopToken.response.body.accessToken}}
+Content-Type: application/json
+
+{ "depositReceived": true }
+
+### Khách hủy đơn đã xác nhận: depositNote = "forfeited" (mất cọc, BR-BKG-08). Lovespot không xử lý tiền (BR-BKG-04)
+POST {{baseUrl}}/api/bookings/{{booking1.response.body.id}}/cancel
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "reason": "bận đột xuất" }
+
+### ---------- Shop từ chối, Shop hủy ----------
+
+# @name booking2
+POST {{baseUrl}}/api/bookings
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "shopId": "{{shop.response.body.id}}", "bookingTime": "{{bookingTime}}", "partySize": 4 }
+
+### Shop từ chối, lý do tùy ý, khách thấy (BR-BKG-18)
+POST {{baseUrl}}/api/shop/bookings/{{booking2.response.body.id}}/reject
+Authorization: Bearer {{shopToken.response.body.accessToken}}
+Content-Type: application/json
+
+{ "reason": "Hết bàn giờ này" }
+
+###
+# @name booking3
+POST {{baseUrl}}/api/bookings
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "shopId": "{{shop.response.body.id}}", "bookingTime": "{{bookingTime}}", "partySize": 2 }
+
+###
+POST {{baseUrl}}/api/shop/bookings/{{booking3.response.body.id}}/confirm
+Authorization: Bearer {{shopToken.response.body.accessToken}}
+Content-Type: application/json
+
+{ "depositReceived": true }
+
+### Shop hủy đơn đã xác nhận, bắt buộc lý do (BR-BKG-14); depositNote = "by_agreement" (BR-BKG-15)
+POST {{baseUrl}}/api/shop/bookings/{{booking3.response.body.id}}/cancel
+Authorization: Bearer {{shopToken.response.body.accessToken}}
+Content-Type: application/json
+
+{ "reason": "Quán mất điện" }
+
+### Khách xem: thấy lý do Shop hủy
+GET {{baseUrl}}/api/bookings/{{booking3.response.body.id}}
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### ---------- Đặt từ chặng plan (BR-BKG-10) ----------
+
+# @name plan
+POST {{baseUrl}}/api/plans
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "title": "Tối thứ bảy", "items": [ { "placeId": "{{place.response.body.id}}", "startTime": "19:00:00" } ] }
+
+###
+# @name fromPlan
+POST {{baseUrl}}/api/bookings
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "shopId": "{{shop.response.body.id}}", "bookingTime": "{{bookingTime}}", "partySize": 2, "planItemId": "{{plan.response.body.$.items[0].id}}" }
+
+### Lỗi: chặng đã có đơn đang hiệu lực → 409 BKG_ITEM_ALREADY_BOOKED
+POST {{baseUrl}}/api/bookings
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "shopId": "{{shop.response.body.id}}", "bookingTime": "{{bookingTime}}", "partySize": 2, "planItemId": "{{plan.response.body.$.items[0].id}}" }
+
+### Plan hiện đơn của chặng
+GET {{baseUrl}}/api/plans/{{plan.response.body.id}}
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### ---------- Danh sách ----------
+
+GET {{baseUrl}}/api/me/bookings?status=cancelled
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### Shop: đơn theo khoảng giờ hẹn; chỉ thấy tên và ảnh của khách
+GET {{baseUrl}}/api/shop/bookings?from=2029-12-31T00:00:00Z&to=2030-01-02T00:00:00Z
+Authorization: Bearer {{shopToken.response.body.accessToken}}
+
+### ---------- Chặn nhau (BR-MAT-24) ----------
+
+### Id tài khoản chủ quán
+# @name shopMe
+GET {{baseUrl}}/api/me
+Authorization: Bearer {{shopToken.response.body.accessToken}}
+
+### Khách chặn chủ quán: không đặt mới được (404 BKG_SHOP_NOT_FOUND)...
+PUT {{baseUrl}}/api/blocks/{{shopMe.response.body.id}}
+Authorization: Bearer {{member.response.body.accessToken}}
+
+###
+POST {{baseUrl}}/api/bookings
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "shopId": "{{shop.response.body.id}}", "bookingTime": "{{bookingTime}}", "partySize": 2 }
+
+### ...nhưng đơn đã đặt trước đó vẫn còn, hai bên vẫn xem và thao tác được; thông báo giữa hai bên không gửi (BR-MAT-11)
+GET {{baseUrl}}/api/bookings/{{fromPlan.response.body.id}}
+Authorization: Bearer {{member.response.body.accessToken}}

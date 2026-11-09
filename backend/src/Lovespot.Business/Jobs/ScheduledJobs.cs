@@ -1,4 +1,6 @@
 using Lovespot.Business.Billing;
+using Lovespot.Business.Bookings;
+using Lovespot.Business.Notifications;
 using Lovespot.DataAccess.Locking;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -58,7 +60,11 @@ public sealed class ScheduledJobRunner(IServiceScopeFactory scopeFactory, ILogge
                 var job = scope.ServiceProvider.GetServices<IScheduledJob>().Single(j => j.Name == name);
                 var exclusiveLock = scope.ServiceProvider.GetRequiredService<IExclusiveLock>();
 
-                await exclusiveLock.TryRunAsync(job.LockKey, job.RunAsync, ct);
+                // Việc nào tạo thông báo thì đẩy realtime sau khi đã commit; việc lỗi (rollback) thì không đẩy.
+                if (await exclusiveLock.TryRunAsync(job.LockKey, job.RunAsync, ct))
+                {
+                    await scope.ServiceProvider.GetRequiredService<INotificationDispatcher>().DispatchPendingAsync(ct);
+                }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -73,18 +79,20 @@ public sealed class ScheduledJobRunner(IServiceScopeFactory scopeFactory, ILogge
 }
 
 /// <summary>BR-BKG-09, UC-BKG-06: quá giờ hẹn mà đơn vẫn pending thì hủy bởi hệ thống và báo cho khách.</summary>
-public sealed class CloseOverduePendingBookingsJob(ILogger<CloseOverduePendingBookingsJob> logger) : IScheduledJob
+public sealed class CloseOverduePendingBookingsJob(
+    BookingMaintenance maintenance, ILogger<CloseOverduePendingBookingsJob> logger) : IScheduledJob
 {
     public string Name => "close-overdue-pending-bookings";
     public long LockKey => 7001;
     public TimeSpan Interval => TimeSpan.FromMinutes(1);
 
-    public Task RunAsync(CancellationToken ct)
+    public async Task RunAsync(CancellationToken ct)
     {
-        // TODO(Bookings): qua IBookingRepository, lấy đơn pending có booking_time < now,
-        // đặt cancelled, cancelled_by = system, cancelled_at = now; tạo thông báo booking_update cho khách.
-        logger.LogDebug("{Job}: chưa cài đặt", Name);
-        return Task.CompletedTask;
+        var count = await maintenance.CloseOverduePendingAsync(ct);
+        if (count > 0)
+        {
+            logger.LogInformation("{Job}: đã tự đóng {Count} đơn pending quá giờ hẹn", Name, count);
+        }
     }
 }
 

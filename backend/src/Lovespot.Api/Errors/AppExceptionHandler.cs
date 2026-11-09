@@ -54,9 +54,18 @@ public sealed class AppExceptionHandler(IProblemDetailsService problemDetails) :
 
         foreach (var (key, value) in app.Details ?? new Dictionary<string, object?>())
         {
+            // Không để dữ liệu thêm đè các trường chuẩn của ProblemDetails (status, title...) hay "code".
+            if (ReservedKeys.Contains(key))
+            {
+                throw new InvalidOperationException($"Dữ liệu thêm của lỗi {app.Code} dùng tên trường dành riêng \"{key}\".");
+            }
+
             details.Extensions[key] = value;
         }
 
         return details;
     }
+
+    private static readonly HashSet<string> ReservedKeys =
+        new(["type", "title", "status", "detail", "instance", "code", "errors", "traceId"], StringComparer.OrdinalIgnoreCase);
 }

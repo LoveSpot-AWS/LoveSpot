@@ -16,9 +16,14 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 
 ## Dịch vụ AI (couple-ai-api)
 
+- [ ] Ứng viên AI so sở thích với tag và danh mục của quán theo tên. Nếu kết quả kém thì cân nhắc thêm bảng ánh xạ sở thích sang tag quán.
 - [ ] Đưa `docs/couple-ai-api-contract.md` cho nhóm làm dịch vụ AI; khi dịch vụ chạy thì đặt `Ai__Client=Http`, `Ai__BaseUrl`, `Ai__ApiKey`
   trên AWS. Hiện Development dùng bản giả lập (`Ai:Client = Fake`, không chạy được ở môi trường khác).
 - [ ] Bảng `profiles`, `ai_suggestion_results` chưa có trong ERD bản 12 (cấu trúc chưa chốt); làm khi chốt dữ liệu phân tích người dùng.
+
+## Khi chốt cấu trúc open_hours
+
+- [ ] Đặt chỗ: kiểm giờ hẹn nằm trong giờ mở cửa của quán (hiện chỉ kiểm BR-BKG-17).
 
 ## Cổng thanh toán
 
@@ -40,7 +45,6 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 ## Thông báo
 
 - [ ] Kênh email khi người dùng không mở web: chưa có nhà cung cấp (SES). Gắn vào `Notifier` khi chọn xong.
-- [ ] Việc định kỳ tạo thông báo (ví dụ tự đóng đơn, BR-BKG-09) gọi `INotificationDispatcher.DispatchPendingAsync` sau khi lưu.
 
 ## Khi làm module Moderation / xóa tài khoản
 

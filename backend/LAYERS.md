@@ -54,7 +54,7 @@ Module là thư mục cùng tên ở cả ba lớp. `Places` là mẫu đầu-cu
 | Social | UC-SOC-01..11 | posts, post_images, comments, reactions, reaction_types, mentions, saved_posts | **Có service**: bảng tin (all, following), bài của người, Shop, địa điểm; đăng review, recommend, shop_intro, repost; sửa, xóa mềm, thùng rác 30 ngày; bình luận hai cấp; reaction; nhắc tên, gỡ nhắc tên; lưu bài. Chưa có: Staff ẩn bài (module Moderation) |
 | AiPlans | UC-AI-01..03 | ai_requests, date_plans, plan_items | **Có service**: lượt AI theo ngày (khóa theo người dùng, AI lỗi không tính lượt), gợi ý địa điểm, bản nháp plan, lưu và sửa plan cá nhân, plan Couple, chia sẻ plan. Gọi AI qua IAiClient theo docs/couple-ai-api-contract.md; Development dùng bản giả lập. Chưa có: profiles, ai_suggestion_results |
 | Billing | UC-AI-04..07 | packages, subscriptions, payments | **Có service**: mua gói qua cổng (IPaymentGateway: tạo link, kiểm chữ ký IPN, tra trạng thái, hoàn tiền), thanh toán lại, gia hạn cộng dồn, đổi gói, hết hạn về Free, thanh toán chờ quá hạn thành failed, Admin cấu hình gói và xác nhận hoàn tiền. Cổng thật chưa chọn: Development dùng cổng giả lập |
-| Bookings | UC-BKG-01..06 | bookings | Có entity; chưa có service; có việc tự đóng đơn |
+| Bookings | UC-BKG-01..06 | bookings | **Có service**: đặt chỗ (cọc chốt lúc đặt, mốc giờ hẹn trong system_settings, đặt từ chặng plan, chặn nhau), khách hủy, Shop xác nhận / từ chối / hủy / ghi done, no_show; việc định kỳ tự đóng đơn pending quá giờ. Chưa có: kiểm giờ mở cửa (open_hours chưa chốt) |
 | Moderation | UC-MOD-01..08 | reports, user_sanctions, violation_types, appeals | Có entity; chưa có service; có việc tự mở khóa |
 | Admin | UC-ADM-01..04 | system_settings, audit_logs (chỉ đọc), thống kê | Có entity system_settings; chưa có service |
 | Notifications | Dùng chung | notifications | **Có service**: `INotifier.NotifyAsync` ghi trong cùng transaction của use case, bỏ qua khi hai người chặn nhau; sau khi request thành công, `DispatchNotificationsFilter` đẩy qua SignalR (sự kiện `notification`). Danh sách theo con trỏ, đếm chưa đọc, đánh dấu đã đọc. Chưa có: gửi email |
@@ -72,7 +72,7 @@ Module là thư mục cùng tên ở cả ba lớp. `Places` là mẫu đầu-cu
 2. **Business**: DTO, validator, service trong `<Module>/`; đăng ký trong `BusinessRegistration`.
    Đổi entity sang DTO ở đây; entity không được trả lên API.
    Cần thông báo thì gọi `INotifier.NotifyAsync` trước `SaveChangesAsync` (cùng transaction); request thành công thì
-   thông báo được đẩy realtime. Việc định kỳ không qua controller nên phải tự gọi `INotificationDispatcher.DispatchPendingAsync`.
+   thông báo được đẩy realtime. Việc định kỳ cũng tự đẩy sau khi commit (ScheduledJobRunner).
 3. **API**: controller mỏng trong `Controllers/`. API cho web quản trị đặt dưới `/api/admin`.
 4. **Test**: quy tắc nghiệp vụ trong `tests/Lovespot.UnitTests`.
 5. **File `.http`**: thêm `backend/http/<module>.http` chạy được từ trên xuống cho các endpoint của module

@@ -84,7 +84,7 @@ cd admin && npm install && npm run dev           # Web quản trị, http://loca
 - `GET http://localhost:5080/api/places` trả danh sách rỗng (chưa nạp dữ liệu).
 - Trigger nhật ký đã bật: `SELECT tgrelid::regclass, tgname FROM pg_trigger WHERE NOT tgisinternal;` có `audit_users`, `audit_places`, `audit_logs_no_update_delete`.
 - Trang thử API: mở `http://localhost:5080/scalar`, gọi `POST /api/dev/token` với `{"sub":"dev-admin","email":"admin@lovespot.local"}`, dán `accessToken` vào ô Bearer, rồi gọi `GET /api/admin/me`.
-- File `.http` trong `backend/http/` (VS Code cài extension REST Client, hoặc Visual Studio, Rider): mỗi module một file, chạy lần lượt từ trên xuống. Hiện có `auth.http`, `accounts.http`, `places.http`, `relationships.http`, `notifications.http`, `messaging.http`, `social.http`, `billing.http`, `aiplans.http`.
+- File `.http` trong `backend/http/` (VS Code cài extension REST Client, hoặc Visual Studio, Rider): mỗi module một file, chạy lần lượt từ trên xuống. Hiện có `auth.http`, `accounts.http`, `places.http`, `relationships.http`, `notifications.http`, `messaging.http`, `social.http`, `billing.http`, `aiplans.http`, `bookings.http`.
 
 Việc còn treo cho các giai đoạn sau ghi ở `TODO.md`.
 

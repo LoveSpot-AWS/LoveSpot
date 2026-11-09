@@ -92,6 +92,8 @@ public interface IAiPlansRepository
 
     Task<IReadOnlyList<PlanItem>> GetItemsAsync(IReadOnlyCollection<Guid> planIds, CancellationToken ct);
 
+    Task<PlanItem?> GetItemAsync(Guid id, CancellationToken ct);
+
     Task<IReadOnlyList<PlanItem>> GetItemsForUpdateAsync(Guid planId, CancellationToken ct);
 
     void AddItem(PlanItem item);
@@ -185,6 +187,9 @@ public sealed class AiPlansRepository(AppDbContext db) : IAiPlansRepository
             .Where(i => planIds.Contains(i.PlanId))
             .OrderBy(i => i.PlanId).ThenBy(i => i.SortOrder)
             .ToListAsync(ct);
+
+    public Task<PlanItem?> GetItemAsync(Guid id, CancellationToken ct) =>
+        db.PlanItems.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, ct);
 
     public async Task<IReadOnlyList<PlanItem>> GetItemsForUpdateAsync(Guid planId, CancellationToken ct) =>
         await db.PlanItems.Where(i => i.PlanId == planId).OrderBy(i => i.SortOrder).ToListAsync(ct);
