@@ -167,8 +167,11 @@ Mọi người dùng đều thuộc một gói, và gói quyết định số l�
 | BR-AI-10 | Admin sửa số lượt AI của gói thì áp dụng ngay cho mọi người đang dùng gói đó, không giữ quyền lợi cũ đến hết kỳ. | Chốt |
 | BR-AI-11 | Tài khoản Shop không được gán gói và không dùng AI gợi ý hay tạo plan; gán gói cho Shop khi có gói thu phí Shop. | Chốt |
 | BR-AI-12 | Mua lại gói đang dùng thì thời hạn được cộng dồn. Mua gói khác thì gói mới có hiệu lực ngay, gói cũ bị hủy, phần còn lại không hoàn (BR-AI-09). Không tự gia hạn; người dùng tự mua lại. | Chốt |
-| BR-AI-13 | Admin được hoàn toàn bộ một giao dịch: hoàn tiền ngoài hệ thống rồi xác nhận trên web quản trị. Giao dịch chuyển sang đã hoàn, gói bị hủy và người dùng về gói Free. Hoàn tiền một lần gia hạn (BR-AI-12) thì chỉ trừ số ngày của lần gia hạn đó; người dùng giữ phần đã trả trước. | Chốt |
+| BR-AI-13 | Admin được hoàn toàn bộ một giao dịch: hoàn tiền ngoài hệ thống rồi xác nhận trên web quản trị. Giao dịch chuyển sang đã hoàn, gói bị hủy và người dùng về gói Free. Gói đã được gia hạn (BR-AI-12) thì hoàn lần mua nào cũng chỉ trừ số ngày của lần mua đó; người dùng giữ các phần đã trả khác. Gói chỉ có một lần mua thì bị hủy và người dùng về gói Free. | Chốt |
 | BR-AI-14 | Thanh toán đang chờ quá 30 phút thì hệ thống kiểm tra với cổng; cổng không báo thành công thì giao dịch chuyển thất bại. Người dùng thanh toán lại theo BR-AI-08. | Chốt |
+| BR-AI-15 | Chỉ lần gọi AI trả được kết quả mới bị tính vào lượt mỗi ngày; AI lỗi thì không mất lượt. Mọi lần gọi vẫn được lưu (BR-AI-05). | Chốt |
+| BR-AI-16 | Chia sẻ plan lên tường (BR-AI-06) là hiện plan ở trang cá nhân của người tạo: người đã đăng nhập xem được, chỉ đọc; không hiện với người đã chặn nhau. Plan không lên bảng tin. | Chốt |
+| BR-AI-17 | Plan chung của Couple do cả hai người cùng xem và cùng sửa; Couple kết thúc thì cả hai chỉ còn xem (BR-MAT-15). | Chốt |
 
 ## Đặt chỗ
 
