@@ -55,6 +55,10 @@ public interface ISocialRepository
 
     Task<IReadOnlyList<ReactionType>> GetReactionTypesAsync(bool activeOnly, CancellationToken ct);
 
+    Task<ReactionType?> GetReactionTypeForUpdateAsync(int id, CancellationToken ct);
+
+    void AddReactionType(ReactionType type);
+
     Task<IReadOnlyList<ReactionCount>> CountPostReactionsAsync(IReadOnlyCollection<Guid> postIds, CancellationToken ct);
 
     Task<IReadOnlyList<ReactionCount>> CountCommentReactionsAsync(IReadOnlyCollection<Guid> commentIds, CancellationToken ct);
@@ -228,6 +232,11 @@ public sealed class SocialRepository(AppDbContext db) : ISocialRepository
 
     public async Task<IReadOnlyList<ReactionType>> GetReactionTypesAsync(bool activeOnly, CancellationToken ct) =>
         await db.ReactionTypes.AsNoTracking().Where(t => !activeOnly || t.IsActive).OrderBy(t => t.Id).ToListAsync(ct);
+
+    public Task<ReactionType?> GetReactionTypeForUpdateAsync(int id, CancellationToken ct) =>
+        db.ReactionTypes.FirstOrDefaultAsync(t => t.Id == id, ct);
+
+    public void AddReactionType(ReactionType type) => db.ReactionTypes.Add(type);
 
     public async Task<IReadOnlyList<ReactionCount>> CountPostReactionsAsync(IReadOnlyCollection<Guid> postIds, CancellationToken ct) =>
         await db.Reactions.AsNoTracking()

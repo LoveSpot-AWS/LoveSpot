@@ -30,6 +30,7 @@ public sealed class AccountAuthorizationResultHandler(IProblemDetailsService pro
             null => ("ACC_PROFILE_REQUIRED", "Cần hoàn tất hồ sơ trước."),
             AccountStatuses.Deactivated when role is Roles.Staff or Roles.Admin =>
                 ("ACC_DISABLED", "Tài khoản đã bị vô hiệu; liên hệ Admin để mở lại."),
+            AccountStatuses.Deactivated when consentRequired => ("ACC_CONSENT_REQUIRED", "Cần đồng ý chính sách trước."),
             AccountStatuses.Deactivated => ("ACC_DEACTIVATED", "Tài khoản đang tự khóa; đăng nhập lại để mở."),
             _ when consentRequired => ("ACC_CONSENT_REQUIRED", "Cần đồng ý phiên bản chính sách mới trước."),
             AccountStatuses.Suspended or AccountStatuses.Banned => ("ACC_RESTRICTED", "Tài khoản đang bị khóa."),

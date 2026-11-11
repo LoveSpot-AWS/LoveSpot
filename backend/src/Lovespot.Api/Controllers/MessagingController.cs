@@ -19,6 +19,10 @@ public sealed class MessagingController(IMessagingService messaging) : Controlle
     public Task<CursorPage<ConversationDto>> List([FromQuery] ListConversationsQuery query, CancellationToken ct) =>
         messaging.ListConversationsAsync(query, ct);
 
+    /// <summary>Số tin chưa đọc cho huy hiệu tin nhắn.</summary>
+    [HttpGet("api/conversations/unread-count")]
+    public Task<UnreadMessagesDto> UnreadCount(CancellationToken ct) => messaging.CountUnreadAsync(ct);
+
     /// <summary>Mở cuộc trò chuyện với người đã match hoặc đã kết nối; đã có thì trả cái cũ (BR-MSG-01, BR-MSG-02).</summary>
     [HttpPost("api/conversations/direct")]
     public Task<ConversationDto> StartDirect(StartDirectConversationRequest request, CancellationToken ct) =>

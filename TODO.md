@@ -58,9 +58,9 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 
 - [ ] Kênh email khi người dùng không mở web: chưa có nhà cung cấp (SES). Gắn vào `Notifier` khi chọn xong.
 
-## Khi làm xóa tài khoản (UC-ACC-07)
+## Quản trị danh mục
 
-- [ ] BR-MAT-16: xóa tài khoản thì Couple active kết thúc (`end_reason` = `account_deleted`). Ban vĩnh viễn đã làm (BR-MOD-18).
+- [ ] API quản trị danh mục địa điểm, tag địa điểm, sở thích (thêm, sửa, ngừng dùng). Loại reaction đã có (BR-SOC-14).
 
 ## Nếu thêm CHECK cho cột enum
 

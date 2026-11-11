@@ -35,6 +35,21 @@ public sealed class MeController(IAccountService accounts, ICurrentUser currentU
     [Authorize(Policy = Policies.AccountReadableConsentPending)]
     public Task<ConsentDto> Consent(ConsentRequest request, CancellationToken ct) => accounts.ConsentAsync(request, ct);
 
+    /// <summary>Rút lại đồng ý (UC-ACC-05, BR-ACC-17): tài khoản bị chặn và ẩn tới khi đồng ý lại hoặc xóa tài khoản.</summary>
+    [HttpPost("api/me/consents/revoke")]
+    [Authorize(Policy = Policies.AccountReadableConsentPending)]
+    public async Task<IActionResult> RevokeConsent(CancellationToken ct)
+    {
+        await accounts.RevokeConsentAsync(ct);
+        return NoContent();
+    }
+
+    /// <summary>Xóa tài khoản (UC-ACC-07, BR-ACC-09); gọi được cả khi chưa đồng ý chính sách (BR-ACC-17).</summary>
+    [HttpPost("api/me/delete")]
+    [Authorize(Policy = Policies.AccountReadableConsentPending)]
+    public Task<DeleteAccountResultDto> Delete(DeleteAccountRequest request, CancellationToken ct) =>
+        accounts.DeleteAsync(request, ct);
+
     [HttpPatch("api/me/profile")]
     [Authorize]
     public Task<AccountDto> UpdateProfile(UpdateProfileRequest request, CancellationToken ct) =>
@@ -61,4 +76,8 @@ public sealed class AccountCatalogController(IAccountService accounts) : Control
 
     [HttpGet("api/interests")]
     public Task<IReadOnlyList<InterestDto>> Interests(CancellationToken ct) => accounts.GetInterestsAsync(ct);
+
+    /// <summary>Phiên bản và URL văn bản điều khoản, chính sách dữ liệu hiện hành (BR-ACC-02).</summary>
+    [HttpGet("api/policy")]
+    public Task<PolicyDto> Policy(CancellationToken ct) => accounts.GetPolicyAsync(ct);
 }

@@ -16,6 +16,11 @@ INSERT INTO system_settings (key, value, description, updated_at)
 VALUES ('accounts.policy_version', '"dev-1"', 'Phiên bản điều khoản và chính sách dữ liệu hiện hành (BR-ACC-02)', now())
 ON CONFLICT (key) DO NOTHING;
 
+-- URL văn bản chính sách của phiên bản hiện hành (GET /api/policy). Môi trường thật: PUT /api/admin/settings/accounts.policy_url.
+INSERT INTO system_settings (key, value, description, updated_at)
+VALUES ('accounts.policy_url', '"http://localhost:5174/policy/dev-1"', 'URL văn bản điều khoản và chính sách dữ liệu hiện hành (BR-ACC-02)', now())
+ON CONFLICT (key) DO NOTHING;
+
 -- Danh mục và tag địa điểm để thử đề xuất địa điểm, bộ lọc (môi trường thật nạp cùng bộ dữ liệu quán, UC-PLC-09).
 INSERT INTO categories (name, created_at)
 VALUES ('Cà phê', now()), ('Nhà hàng', now()), ('Trà sữa', now())

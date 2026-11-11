@@ -33,6 +33,14 @@ public interface IMessagingRepository
     Task<IReadOnlyList<Conversation>> ListForShopAsync(
         Guid shopId, UserStatus hiddenStatus, DateTime? beforeAt, Guid? beforeId, int take, CancellationToken ct);
 
+    /// <summary>
+    /// Tổng tin chưa đọc, chưa xóa mà người khác gửi tới <paramref name="readerId"/>, và số cuộc trò chuyện có tin chưa đọc,
+    /// trong đúng các cuộc trò chuyện mà danh sách hiện ra (cùng điều kiện với ListForUserAsync, ListForShopAsync).
+    /// </summary>
+    /// <param name="shopId">Có khi người đọc là Shop: tính cuộc trò chuyện của quán; không có thì tính như Member.</param>
+    Task<(int Messages, int Conversations)> CountUnreadTotalAsync(
+        Guid readerId, Guid? shopId, UserStatus hiddenStatus, CancellationToken ct);
+
     void AddMessage(Message message);
 
     /// <summary>Tin chưa xóa, có theo dõi thay đổi.</summary>
@@ -84,10 +92,28 @@ public sealed class MessagingRepository(AppDbContext db) : IMessagingRepository
     public void AddConversation(Conversation conversation) => db.Conversations.Add(conversation);
 
     public async Task<IReadOnlyList<Conversation>> ListForUserAsync(
-        Guid userId, UserStatus hiddenStatus, DateTime? beforeAt, Guid? beforeId, int take, CancellationToken ct)
+        Guid userId, UserStatus hiddenStatus, DateTime? beforeAt, Guid? beforeId, int take, CancellationToken ct) =>
+        await Page(UserConversations(userId, hiddenStatus), beforeAt, beforeId, take, ct);
+
+    public async Task<IReadOnlyList<Conversation>> ListForShopAsync(
+        Guid shopId, UserStatus hiddenStatus, DateTime? beforeAt, Guid? beforeId, int take, CancellationToken ct) =>
+        await Page(ShopConversations(shopId, hiddenStatus), beforeAt, beforeId, take, ct);
+
+    public async Task<(int Messages, int Conversations)> CountUnreadTotalAsync(
+        Guid readerId, Guid? shopId, UserStatus hiddenStatus, CancellationToken ct)
+    {
+        var conversations = shopId is { } s ? ShopConversations(s, hiddenStatus) : UserConversations(readerId, hiddenStatus);
+        var unread = db.Messages.Where(m => m.SenderId != readerId && m.ReadAt == null
+            && conversations.Any(c => c.Id == m.ConversationId));
+        var messages = await unread.CountAsync(ct);
+        var withUnread = messages == 0 ? 0 : await unread.Select(m => m.ConversationId).Distinct().CountAsync(ct);
+        return (messages, withUnread);
+    }
+
+    private IQueryable<Conversation> UserConversations(Guid userId, UserStatus hiddenStatus)
     {
         var visibleUsers = db.Users.Where(u => u.Status != hiddenStatus);
-        var query = db.Conversations.AsNoTracking()
+        return db.Conversations.AsNoTracking()
             .Where(c => c.LastMessageAt != null)
             .Where(c =>
                 (c.Type == ConversationType.Direct
@@ -96,17 +122,12 @@ public sealed class MessagingRepository(AppDbContext db) : IMessagingRepository
                 || (c.Type == ConversationType.Shop
                     && c.User1Id == userId
                     && db.Shops.Any(s => s.Id == c.ShopId && visibleUsers.Any(u => u.Id == s.OwnerUserId))));
-        return await Page(query, beforeAt, beforeId, take, ct);
     }
 
-    public async Task<IReadOnlyList<Conversation>> ListForShopAsync(
-        Guid shopId, UserStatus hiddenStatus, DateTime? beforeAt, Guid? beforeId, int take, CancellationToken ct)
-    {
-        var query = db.Conversations.AsNoTracking()
+    private IQueryable<Conversation> ShopConversations(Guid shopId, UserStatus hiddenStatus) =>
+        db.Conversations.AsNoTracking()
             .Where(c => c.Type == ConversationType.Shop && c.ShopId == shopId && c.LastMessageAt != null)
             .Where(c => db.Users.Any(u => u.Id == c.User1Id && u.Status != hiddenStatus));
-        return await Page(query, beforeAt, beforeId, take, ct);
-    }
 
     public void AddMessage(Message message) => db.Messages.Add(message);
 

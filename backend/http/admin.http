@@ -365,3 +365,38 @@ Authorization: Bearer {{admin.response.body.accessToken}}
 Content-Type: application/json
 
 {}
+
+### ---------- Loại reaction (BR-SOC-14): thêm, sửa tên/biểu tượng, ngừng dùng, dùng lại; không xóa ----------
+
+GET {{baseUrl}}/api/admin/reaction-types
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+###
+# @name newReaction
+POST {{baseUrl}}/api/admin/reaction-types
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "code": "{{run}}_wow", "name": "Wow", "iconUrl": "https://cdn.example.com/reactions/wow.png" }
+
+###
+PATCH {{baseUrl}}/api/admin/reaction-types/{{newReaction.response.body.id}}
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "name": "Wow quá" }
+
+### Ngừng dùng: không còn trong GET /api/reaction-types, không thả mới được; reaction cũ giữ nguyên
+POST {{baseUrl}}/api/admin/reaction-types/{{newReaction.response.body.id}}/deactivate
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+###
+POST {{baseUrl}}/api/admin/reaction-types/{{newReaction.response.body.id}}/activate
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### URL văn bản chính sách (GET /api/policy trả kèm phiên bản)
+PUT {{baseUrl}}/api/admin/settings/accounts.policy_url
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "value": "http://localhost:5174/policy/dev-1", "reason": "Đặt link văn bản chính sách" }

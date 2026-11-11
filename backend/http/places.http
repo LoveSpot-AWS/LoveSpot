@@ -201,3 +201,7 @@ Authorization: Bearer {{member.response.body.accessToken}}
 ###
 DELETE {{baseUrl}}/api/me/saved-places/{{proposal1.response.body.id}}
 Authorization: Bearer {{member.response.body.accessToken}}
+
+### Shop đã duyệt xem đủ thông tin quán mình, kể cả khi Staff đang ẩn địa điểm (status, statusReason) – BR-PLC-15, BR-PLC-16
+GET {{baseUrl}}/api/shop/place
+Authorization: Bearer {{shop.response.body.accessToken}}

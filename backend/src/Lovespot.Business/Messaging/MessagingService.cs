@@ -12,6 +12,7 @@ namespace Lovespot.Business.Messaging;
 public interface IMessagingService
 {
     Task<CursorPage<ConversationDto>> ListConversationsAsync(ListConversationsQuery query, CancellationToken ct);
+    Task<UnreadMessagesDto> CountUnreadAsync(CancellationToken ct);
     Task<ConversationDto> StartDirectAsync(StartDirectConversationRequest request, CancellationToken ct);
     Task<ConversationDto> StartWithShopAsync(StartShopConversationRequest request, CancellationToken ct);
     Task<ConversationDto> StartWithCustomerAsync(StartCustomerConversationRequest request, CancellationToken ct);
@@ -75,6 +76,23 @@ public sealed class MessagingService(
         var items = page.Select(c => described.GetValueOrDefault(c.Id)).OfType<ConversationDto>().ToList();
         var next = rows.Count > query.Limit ? Cursor.Encode(page[^1].LastMessageAt!.Value, page[^1].Id) : null;
         return new CursorPage<ConversationDto>(items, next);
+    }
+
+    /// <summary>
+    /// Số tin chưa đọc cho huy hiệu tin nhắn: tính trên đúng các cuộc trò chuyện mà danh sách hiện ra (bên kia tự khóa thì
+    /// không tính, BR-ACC-07). Shop chưa có đơn đăng ký thì 0.
+    /// </summary>
+    public async Task<UnreadMessagesDto> CountUnreadAsync(CancellationToken ct)
+    {
+        var viewer = await GetViewerAsync(ct);
+        if (viewer.IsShop && viewer.Shop is null)
+        {
+            return new UnreadMessagesDto(0, 0);
+        }
+
+        var (messages, conversations) = await messaging.CountUnreadTotalAsync(
+            viewer.UserId, viewer.IsShop ? viewer.Shop!.Id : null, UserStatus.Deactivated, ct);
+        return new UnreadMessagesDto(messages, conversations);
     }
 
     /// <summary>

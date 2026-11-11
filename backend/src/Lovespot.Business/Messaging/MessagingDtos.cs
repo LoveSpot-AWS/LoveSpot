@@ -92,3 +92,7 @@ public sealed class SendMessageRequestValidator : AbstractValidator<SendMessageR
             .WithMessage($"Tin nhắn từ 1 đến {MaxLength} ký tự.");
     }
 }
+
+/// <param name="Messages">Tổng tin chưa đọc.</param>
+/// <param name="Conversations">Số cuộc trò chuyện có tin chưa đọc.</param>
+public sealed record UnreadMessagesDto(int Messages, int Conversations);

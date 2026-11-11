@@ -3,6 +3,7 @@ using Lovespot.Business.Admin;
 using Lovespot.Business.Admin.Restore;
 using Lovespot.Business.Common;
 using Lovespot.Business.Places;
+using Lovespot.Business.Social;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -101,4 +102,28 @@ public sealed class AdminPlacesController(IPlaceEditService placeEdits) : Contro
     [HttpPatch("{id:guid}")]
     public Task<AdminPlaceDto> Update(Guid id, UpdatePlaceRequest request, CancellationToken ct) =>
         placeEdits.UpdateAsync(id, request, ct);
+}
+
+/// <summary>BR-SOC-14: Admin quản lý loại reaction (thêm, sửa tên và biểu tượng, ngừng dùng, dùng lại; không xóa).</summary>
+[ApiController]
+[Route("api/admin/reaction-types")]
+[Authorize(Policy = Policies.AdminOnly)]
+public sealed class AdminReactionTypesController(IReactionTypeAdminService reactionTypes) : ControllerBase
+{
+    [HttpGet]
+    public Task<IReadOnlyList<AdminReactionTypeDto>> List(CancellationToken ct) => reactionTypes.ListAsync(ct);
+
+    [HttpPost]
+    public Task<AdminReactionTypeDto> Create(CreateReactionTypeRequest request, CancellationToken ct) =>
+        reactionTypes.CreateAsync(request, ct);
+
+    [HttpPatch("{id:int}")]
+    public Task<AdminReactionTypeDto> Update(int id, UpdateReactionTypeRequest request, CancellationToken ct) =>
+        reactionTypes.UpdateAsync(id, request, ct);
+
+    [HttpPost("{id:int}/deactivate")]
+    public Task<AdminReactionTypeDto> Deactivate(int id, CancellationToken ct) => reactionTypes.SetActiveAsync(id, false, ct);
+
+    [HttpPost("{id:int}/activate")]
+    public Task<AdminReactionTypeDto> Activate(int id, CancellationToken ct) => reactionTypes.SetActiveAsync(id, true, ct);
 }

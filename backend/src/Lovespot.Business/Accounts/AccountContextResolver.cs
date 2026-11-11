@@ -75,3 +75,33 @@ public static class ReactivationPolicy
     public static bool ReactivatesOnSignIn(UserRole role, UserStatus status) =>
         status == UserStatus.Deactivated && role is UserRole.Member or UserRole.Shop;
 }
+
+/// <summary>
+/// BR-ACC-09: xóa tài khoản thì thông tin cá nhân được ẩn danh hóa và dòng users đánh dấu xóa mềm. Email và cognito_sub
+/// đổi sang giá trị không trùng, không chứa dữ liệu cũ (hai cột này unique), để email cũ đăng ký lại được.
+/// Vai trò, trạng thái giữ nguyên (lịch sử xử phạt vẫn trỏ tới dòng này).
+/// </summary>
+public static class AccountAnonymizer
+{
+    public const string DeletedName = "Tài khoản đã xóa";
+
+    public static void Anonymize(User user, DateTime now)
+    {
+        user.CognitoSub = $"deleted:{user.Id:N}";
+        user.Email = $"deleted-{user.Id:N}@deleted.invalid";
+        user.EmailVerifiedAt = null;
+        user.Phone = null;
+        user.PhoneVerifiedAt = null;
+        user.FullName = DeletedName;
+        user.AvatarUrl = null;
+        user.Bio = null;
+        // ck_users_member_profile bắt Member có giới tính và ngày sinh: tạm giữ hai cột này với Member cho tới khi
+        // duyệt đổi CHECK (cho phép trống khi deleted_at có giá trị).
+        if (user.Role != UserRole.Member)
+        {
+            user.GenderId = null;
+            user.BirthDate = null;
+        }
+        user.DeletedAt = now;
+    }
+}

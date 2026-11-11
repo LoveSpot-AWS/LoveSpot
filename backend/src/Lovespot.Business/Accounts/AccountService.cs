@@ -1,6 +1,8 @@
 using FluentValidation;
 using Lovespot.Business.Common;
 using Lovespot.Business.Notifications;
+using Lovespot.Business.Relationships;
+using Lovespot.DataAccess.External;
 using Lovespot.DataAccess.Entities;
 using Lovespot.DataAccess.Persistence;
 using Lovespot.DataAccess.Repositories;
@@ -25,6 +27,10 @@ public sealed record RestrictionDto(string Type, string Reason, DateTime StartAt
 public sealed record SignInResultDto(
     bool ProfileCompleted, string? Status, bool Reactivated, RestrictionDto? Restriction,
     bool ConsentRequired = false, string? PolicyVersion = null);
+
+/// <param name="Version">Phiên bản hiện hành; null khi môi trường chưa đặt.</param>
+/// <param name="Url">Văn bản của phiên bản hiện hành; null khi chưa đặt.</param>
+public sealed record PolicyDto(string? Version, string? Url);
 
 public sealed record ConsentRequest(string PolicyVersion);
 
@@ -68,6 +74,11 @@ public sealed record UpdateProfileRequest(
 public sealed record DeactivateRequest(bool CancelUpcomingBookings);
 
 public sealed record DeactivateResultDto(int CancelledBookings);
+
+/// <param name="CancelUpcomingBookings">Người dùng đồng ý hủy mọi đơn đặt chỗ sắp tới của mình (BR-ACC-09, BR-ACC-06).</param>
+public sealed record DeleteAccountRequest(bool CancelUpcomingBookings);
+
+public sealed record DeleteAccountResultDto(int CancelledBookings);
 
 // ---------- Validation ----------
 
@@ -117,12 +128,15 @@ public interface IAccountService
 {
     Task<IReadOnlyList<GenderDto>> GetGendersAsync(CancellationToken ct);
     Task<IReadOnlyList<InterestDto>> GetInterestsAsync(CancellationToken ct);
+    Task<PolicyDto> GetPolicyAsync(CancellationToken ct);
     Task<SignInResultDto> SignInAsync(CancellationToken ct);
     Task<AccountDto> CompleteProfileAsync(CompleteProfileRequest request, CancellationToken ct);
     Task<AccountDto> GetMeAsync(CancellationToken ct);
     Task<AccountDto> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken ct);
     Task<DeactivateResultDto> DeactivateAsync(DeactivateRequest request, CancellationToken ct);
     Task<ConsentDto> ConsentAsync(ConsentRequest request, CancellationToken ct);
+    Task RevokeConsentAsync(CancellationToken ct);
+    Task<DeleteAccountResultDto> DeleteAsync(DeleteAccountRequest request, CancellationToken ct);
 }
 
 /// <summary>Module Accounts: UC-ACC-01 (phần backend), UC-ACC-02 (mở lại khi đăng nhập), UC-ACC-04, UC-ACC-06.</summary>
@@ -137,6 +151,8 @@ public sealed class AccountService(
     IUnitOfWork unitOfWork,
     IAccountRegistrar registrar,
     IShopRepository shops,
+    IRelationshipRepository relationships,
+    IIdentityAdmin identityAdmin,
     INotifier notifier,
     TimeProvider clock,
     IValidator<CompleteProfileRequest> completeValidator,
@@ -153,6 +169,11 @@ public sealed class AccountService(
     public async Task<IReadOnlyList<InterestDto>> GetInterestsAsync(CancellationToken ct) =>
         (await catalog.GetInterestTagsAsync(ct)).Select(t => new InterestDto(t.Id, t.Name)).ToList();
 
+    /// <summary>BR-ACC-02, BR-ADM-15: phiên bản và URL văn bản chính sách hiện hành; Guest đọc được (màn hình đăng ký, đồng ý).</summary>
+    public async Task<PolicyDto> GetPolicyAsync(CancellationToken ct) => new(
+        await settings.GetOptionalAsync<string>(SettingKeys.PolicyVersion, ct),
+        await settings.GetOptionalAsync<string>(SettingKeys.PolicyUrl, ct));
+
     /// <summary>
     /// Web gọi ngay sau mỗi lần đăng nhập. BR-ACC-08: tài khoản tự khóa được mở lại chỉ bằng cách đăng nhập lại.
     /// BR-MOD-09: tài khoản bị khóa vẫn đăng nhập được, thấy lý do và thời hạn.
@@ -166,9 +187,13 @@ public sealed class AccountService(
 
         var user = await users.GetForUpdateAsync(userId, ct) ?? throw AccountNotFound();
         var reactivated = false;
+        var policyVersion = await settings.GetOptionalAsync<string>(SettingKeys.PolicyVersion, ct);
+        var consent = await users.GetLatestConsentAsync(user.Id, ct);
+        var consentRequired = policyVersion is not null && ConsentPolicy.IsRequired(user.Role, consent?.PolicyVersion, policyVersion);
 
-        // BR-ADM-13: Staff bị Admin vô hiệu không tự mở khi đăng nhập.
-        if (ReactivationPolicy.ReactivatesOnSignIn(user.Role, user.Status))
+        // BR-ADM-13: Staff bị Admin vô hiệu không tự mở khi đăng nhập. BR-ACC-17: chưa đồng ý chính sách (đã rút hoặc
+        // có phiên bản mới) thì chưa mở; đồng ý lại (ConsentAsync) mới mở.
+        if (ReactivationPolicy.ReactivatesOnSignIn(user.Role, user.Status) && !consentRequired)
         {
             user.Status = UserStatus.Active;
             user.DeactivatedAt = null;
@@ -187,11 +212,8 @@ public sealed class AccountService(
             }
         }
 
-        var policyVersion = await settings.GetOptionalAsync<string>(SettingKeys.PolicyVersion, ct);
-        var consent = await users.GetLatestConsentAsync(user.Id, ct);
         return new SignInResultDto(
-            true, AccountContextResolver.ToStatus(user.Status), reactivated, restriction,
-            policyVersion is not null && ConsentPolicy.IsRequired(user.Role, consent?.PolicyVersion, policyVersion), policyVersion);
+            true, AccountContextResolver.ToStatus(user.Status), reactivated, restriction, consentRequired, policyVersion);
     }
 
     /// <summary>
@@ -301,6 +323,89 @@ public sealed class AccountService(
         EnsureMemberOrShop(user);
 
         var now = clock.GetUtcNow().UtcDateTime;
+        var cancelled = await CancelOwnBookingsForLeavingAsync(user, request.CancelUpcomingBookings, "tự khóa", now, ct);
+        user.Status = UserStatus.Deactivated;
+        user.DeactivatedAt = now;
+        await unitOfWork.SaveChangesAsync(ct);
+
+        return new DeactivateResultDto(cancelled);
+    }
+
+    /// <summary>
+    /// UC-ACC-07, BR-ACC-09: xóa tài khoản. Điều kiện chặn và hủy đơn như tự khóa (BR-ACC-06). Hệ quả:
+    /// Couple active kết thúc (end_reason account_deleted), người kia nhận couple_ended không nêu lý do (BR-MAT-16);
+    /// gói đang dùng mất luôn, không hoàn tiền (subscriptions active → cancelled); giao dịch thanh toán giữ nguyên;
+    /// thông tin cá nhân ẩn danh hóa, sở thích và giới tính muốn tìm bị xóa, dòng users đánh dấu xóa mềm; tài khoản
+    /// đăng nhập ở Cognito bị xóa. Bài, bình luận, hồ sơ, cuộc trò chuyện của tài khoản đã xóa không còn hiển thị
+    /// (truy vấn bỏ tài khoản đã xóa mềm). Nhật ký giữ nguyên dữ liệu cũ (BR-ADM-10).
+    /// Gọi được cả khi đang bị chặn vì chưa đồng ý chính sách (BR-ACC-17).
+    /// </summary>
+    public async Task<DeleteAccountResultDto> DeleteAsync(DeleteAccountRequest request, CancellationToken ct)
+    {
+        var user = await users.GetForUpdateAsync(RequireUserId(), ct) ?? throw AccountNotFound();
+        EnsureMemberOrShop(user);
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var cancelled = await CancelOwnBookingsForLeavingAsync(user, request.CancelUpcomingBookings, "xóa tài khoản", now, ct);
+
+        if (await relationships.GetCoupleOfUserForUpdateAsync(user.Id, CoupleStatus.Active, ct) is { } couple)
+        {
+            CoupleRules.End(couple, CoupleEndReason.AccountDeleted, endedBy: user.Id, now);
+            await notifier.NotifyAsync(
+                CoupleRules.Partner(couple, user.Id), null, NotificationType.CoupleEnded, NotificationTargetType.Couple, couple.Id, ct);
+        }
+
+        foreach (var subscription in await billing.GetSubscriptionsForUpdateAsync(user.Id, SubscriptionStatus.Active, ct))
+        {
+            subscription.Status = SubscriptionStatus.Cancelled;
+        }
+
+        await users.ReplaceInterestsAsync(user.Id, [], ct);
+        await users.ReplaceSeekingGendersAsync(user.Id, [], ct);
+        var subject = user.CognitoSub;
+        AccountAnonymizer.Anonymize(user, now);
+        await unitOfWork.SaveChangesAsync(ct);
+
+        // Sau khi đã lưu: xóa tài khoản đăng nhập để không đăng nhập lại được bằng danh tính cũ.
+        await identityAdmin.DeleteUserAsync(subject, CancellationToken.None);
+        return new DeleteAccountResultDto(cancelled);
+    }
+
+    /// <summary>
+    /// UC-ACC-05, BR-ACC-02, BR-ACC-17: rút lại mọi lần đồng ý chính sách đang có hiệu lực. Sau đó tài khoản bị chặn như
+    /// chưa đồng ý (ACC_CONSENT_REQUIRED): chỉ gọi được sign-in, GET /api/me, đồng ý lại, xóa tài khoản. Hồ sơ, bài, bình
+    /// luận ẩn như tự khóa: tài khoản đang active chuyển sang deactivated; đang bị khóa thì giữ trạng thái khóa và ghi
+    /// deactivated_at để hết khóa thì về deactivated (BR-MOD-20). Đồng ý lại thì mở (xem ConsentAsync).
+    /// Gọi lại khi đã rút thì không lỗi.
+    /// </summary>
+    public async Task RevokeConsentAsync(CancellationToken ct)
+    {
+        var user = await users.GetForUpdateAsync(RequireUserId(), ct) ?? throw AccountNotFound();
+        EnsureMemberOrShop(user);
+        var now = clock.GetUtcNow().UtcDateTime;
+        foreach (var consent in await users.GetActiveConsentsForUpdateAsync(user.Id, ct))
+        {
+            consent.RevokedAt = now;
+        }
+
+        if (user.Status == UserStatus.Active)
+        {
+            user.Status = UserStatus.Deactivated;
+        }
+
+        user.DeactivatedAt ??= now;
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// BR-ACC-06 (dùng cho tự khóa và xóa tài khoản, BR-ACC-09): chặn khi còn thanh toán pending, khi là Shop còn đơn của
+    /// khách sắp tới; đơn sắp tới của mình phải được đồng ý hủy. Đơn bị hủy bởi người dùng: pending hoàn cọc (BR-BKG-07),
+    /// confirmed mất cọc (BR-BKG-08); Shop của từng đơn nhận booking_update (BR-BKG-13).
+    /// </summary>
+    /// <returns>Số đơn đã hủy.</returns>
+    private async Task<int> CancelOwnBookingsForLeavingAsync(
+        User user, bool agreedToCancel, string action, DateTime now, CancellationToken ct)
+    {
         var ownUpcoming = await bookings.GetByUserForUpdateAsync(user.Id, UpcomingStatuses, now, ct);
         var facts = new DeactivationFacts(
             HasPendingPayment: await billing.HasPaymentWithStatusAsync(user.Id, PaymentStatus.Pending, ct),
@@ -308,7 +413,7 @@ public sealed class AccountService(
             ShopHasUpcomingCustomerBookings: user.Role == UserRole.Shop
                 && await bookings.AnyForShopOwnerAsync(user.Id, UpcomingStatuses, now, ct),
             OwnUpcomingBookings: ownUpcoming.Count,
-            AgreedToCancelOwnBookings: request.CancelUpcomingBookings);
+            AgreedToCancelOwnBookings: agreedToCancel);
 
         switch (DeactivationPolicy.Check(facts))
         {
@@ -320,7 +425,7 @@ public sealed class AccountService(
             case DeactivationPolicy.ConfirmCancelBookings:
                 throw new ConflictException(
                     DeactivationPolicy.ConfirmCancelBookings,
-                    "Bạn có đơn đặt chỗ sắp tới; cần đồng ý hủy tất cả trước khi tự khóa.",
+                    $"Bạn có đơn đặt chỗ sắp tới; cần đồng ý hủy tất cả trước khi {action}.",
                     new Dictionary<string, object?> { ["upcomingBookings"] = ownUpcoming.Count });
         }
 
@@ -331,7 +436,6 @@ public sealed class AccountService(
             booking.CancelledAt = now;
         }
 
-        // BR-BKG-13: khách hủy đơn thì Shop nhận thông báo.
         var owners = await shops.GetOwnerIdsAsync(ownUpcoming.Select(b => b.ShopId).Distinct().ToList(), ct);
         foreach (var booking in ownUpcoming)
         {
@@ -342,11 +446,7 @@ public sealed class AccountService(
             }
         }
 
-        user.Status = UserStatus.Deactivated;
-        user.DeactivatedAt = now;
-        await unitOfWork.SaveChangesAsync(ct);
-
-        return new DeactivateResultDto(ownUpcoming.Count);
+        return ownUpcoming.Count;
     }
 
     /// <summary>
@@ -355,7 +455,7 @@ public sealed class AccountService(
     /// </summary>
     public async Task<ConsentDto> ConsentAsync(ConsentRequest request, CancellationToken ct)
     {
-        var user = await users.GetAsync(RequireUserId(), ct) ?? throw AccountNotFound();
+        var user = await users.GetForUpdateAsync(RequireUserId(), ct) ?? throw AccountNotFound();
         EnsureMemberOrShop(user);
         var current = await settings.GetRequiredAsync<string>(SettingKeys.PolicyVersion, ct);
         if (request.PolicyVersion != current)
@@ -365,9 +465,17 @@ public sealed class AccountService(
                 details: new Dictionary<string, object?> { ["currentVersion"] = current });
         }
 
+        // BR-ACC-17, BR-ACC-08: tài khoản đang ẩn vì đã rút đồng ý (hoặc tự khóa rồi có phiên bản mới) thì đồng ý lại là mở.
+        if (user.Status == UserStatus.Deactivated)
+        {
+            user.Status = UserStatus.Active;
+            user.DeactivatedAt = null;
+        }
+
         var latest = await users.GetLatestConsentAsync(user.Id, ct);
         if (latest is not null && latest.PolicyVersion == current)
         {
+            await unitOfWork.SaveChangesAsync(ct);
             return new ConsentDto(latest.PolicyVersion, latest.CreatedAt);
         }
 

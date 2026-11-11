@@ -122,6 +122,7 @@ public interface IPlaceEditService
     Task<PageResult<AdminPlaceDto>> ListAsync(AdminPlacesQuery query, CancellationToken ct);
     Task<AdminPlaceDto> GetAsync(Guid id, CancellationToken ct);
     Task<AdminPlaceDto> UpdateAsync(Guid id, UpdatePlaceRequest request, CancellationToken ct);
+    Task<AdminPlaceDto> GetMyShopPlaceAsync(CancellationToken ct);
     Task<AdminPlaceDto> UpdateMyShopPlaceAsync(UpdateShopPlaceRequest request, CancellationToken ct);
 }
 
@@ -207,14 +208,14 @@ public sealed class PlaceEditService(
         return await GetAsync(id, ct);
     }
 
+    /// <summary>BR-PLC-15, BR-PLC-16: Shop đã duyệt xem đủ thông tin quán mình, kể cả khi địa điểm đang bị ẩn (kèm lý do).</summary>
+    public async Task<AdminPlaceDto> GetMyShopPlaceAsync(CancellationToken ct) =>
+        await GetAsync((await GetApprovedShopAsync(ct)).PlaceId, ct);
+
     public async Task<AdminPlaceDto> UpdateMyShopPlaceAsync(UpdateShopPlaceRequest request, CancellationToken ct)
     {
         await shopValidator.ValidateAndThrowAsync(request, ct);
-        var shop = await shops.GetByOwnerAsync(currentUser.UserId!.Value, ct);
-        if (shop is not { Status: ShopStatus.Approved })
-        {
-            throw new ForbiddenException("PLC_SHOP_NOT_APPROVED", "Chỉ Shop đã được duyệt mới sửa được thông tin quán.");
-        }
+        var shop = await GetApprovedShopAsync(ct);
 
         var place = await places.GetForUpdateAsync(shop.PlaceId, ct) ?? throw PlaceService.NotFound();
         ApplyContact(place, request.OpenHours, request.Phone);
@@ -248,6 +249,14 @@ public sealed class PlaceEditService(
             await notifier.NotifyAsync(
                 shop.OwnerUserId, null, NotificationType.PlaceHidden, NotificationTargetType.Place, place.Id, ct);
         }
+    }
+
+    private async Task<Shop> GetApprovedShopAsync(CancellationToken ct)
+    {
+        var shop = await shops.GetByOwnerAsync(currentUser.UserId!.Value, ct);
+        return shop is { Status: ShopStatus.Approved }
+            ? shop
+            : throw new ForbiddenException("PLC_SHOP_NOT_APPROVED", "Chỉ Shop đã được duyệt mới xem, sửa được thông tin quán.");
     }
 
     private static void ApplyContact(Place place, JsonElement? openHours, string? phone)

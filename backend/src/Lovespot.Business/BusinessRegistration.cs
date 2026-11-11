@@ -69,6 +69,7 @@ public static class BusinessRegistration
         services.AddScoped<MentionWriter>();
         services.AddScoped<IPostService, PostService>();
         services.AddScoped<IInteractionService, InteractionService>();
+        services.AddScoped<IReactionTypeAdminService, ReactionTypeAdminService>();
 
         services.AddScoped<SubscriptionLifecycle>();
         services.AddScoped<PaymentProcessor>();

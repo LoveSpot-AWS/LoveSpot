@@ -176,3 +176,7 @@ Content-Type: application/json
 # Content-Type: application/json
 #
 # { "content": "Còn ạ" }
+
+### Số tin chưa đọc cho huy hiệu tin nhắn (tổng tin, số cuộc trò chuyện có tin chưa đọc)
+GET {{baseUrl}}/api/conversations/unread-count
+Authorization: Bearer {{binh.response.body.accessToken}}

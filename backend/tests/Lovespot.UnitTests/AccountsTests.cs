@@ -47,3 +47,45 @@ public class VietnamTimeTests
     public void Today_uses_UTC_plus_7(string utc, string expected) =>
         Assert.Equal(DateOnly.Parse(expected), VietnamTime.Today(new FixedClock(DateTimeOffset.Parse(utc))));
 }
+
+public class AccountDeletionTests
+{
+    [Fact]
+    public void BR_ACC_09_personal_data_anonymized_and_soft_deleted()
+    {
+        var user = new Lovespot.DataAccess.Entities.User
+        {
+            CognitoSub = "sub-1", Email = "a@x.vn", FullName = "Nguyễn A", Phone = "+84901234567", Bio = "bio",
+            AvatarUrl = "https://x/a.jpg", GenderId = 1, BirthDate = new DateOnly(2000, 1, 1),
+            EmailVerifiedAt = DateTime.UtcNow, PhoneVerifiedAt = DateTime.UtcNow,
+            Role = Lovespot.DataAccess.Entities.UserRole.Member, Status = Lovespot.DataAccess.Entities.UserStatus.Suspended,
+        };
+        var now = new DateTime(2026, 11, 11, 0, 0, 0, DateTimeKind.Utc);
+        AccountAnonymizer.Anonymize(user, now);
+
+        Assert.Equal(now, user.DeletedAt);
+        Assert.Equal(AccountAnonymizer.DeletedName, user.FullName);
+        Assert.DoesNotContain("a@x.vn", user.Email);
+        Assert.DoesNotContain("sub-1", user.CognitoSub);
+        Assert.Null(user.Phone);
+        Assert.Null(user.Bio);
+        Assert.Null(user.AvatarUrl);
+        // Member: tạm giữ giới tính, ngày sinh vì ck_users_member_profile (chờ duyệt đổi CHECK).
+        Assert.Equal(1, user.GenderId);
+        Assert.Null(user.EmailVerifiedAt);
+        Assert.Null(user.PhoneVerifiedAt);
+        // Vai trò, trạng thái giữ nguyên: lịch sử xử phạt vẫn trỏ tới dòng này.
+        Assert.Equal(Lovespot.DataAccess.Entities.UserStatus.Suspended, user.Status);
+    }
+
+    [Fact]
+    public void BR_ACC_09_anonymized_email_and_subject_are_unique_per_user()
+    {
+        var a = new Lovespot.DataAccess.Entities.User { CognitoSub = "s", Email = "e@x", FullName = "N" };
+        var b = new Lovespot.DataAccess.Entities.User { CognitoSub = "s", Email = "e@x", FullName = "N" };
+        AccountAnonymizer.Anonymize(a, DateTime.UtcNow);
+        AccountAnonymizer.Anonymize(b, DateTime.UtcNow);
+        Assert.NotEqual(a.Email, b.Email);
+        Assert.NotEqual(a.CognitoSub, b.CognitoSub);
+    }
+}

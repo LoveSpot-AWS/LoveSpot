@@ -43,6 +43,9 @@ public interface IUserRepository
 
     /// <summary>Lần đồng ý gần nhất chưa rút.</summary>
     Task<Consent?> GetLatestConsentAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>Các lần đồng ý chưa rút, có theo dõi thay đổi (rút lại đồng ý, BR-ACC-17).</summary>
+    Task<IReadOnlyList<Consent>> GetActiveConsentsForUpdateAsync(Guid userId, CancellationToken ct);
 }
 
 public sealed class UserRepository(AppDbContext db) : IUserRepository
@@ -111,6 +114,9 @@ public sealed class UserRepository(AppDbContext db) : IUserRepository
     }
 
     public void AddConsent(Consent consent) => db.Consents.Add(consent);
+
+    public async Task<IReadOnlyList<Consent>> GetActiveConsentsForUpdateAsync(Guid userId, CancellationToken ct) =>
+        await db.Consents.Where(c => c.UserId == userId && c.RevokedAt == null).ToListAsync(ct);
 
     public Task<Consent?> GetLatestConsentAsync(Guid userId, CancellationToken ct) =>
         db.Consents.AsNoTracking()

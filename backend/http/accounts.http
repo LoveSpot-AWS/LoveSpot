@@ -84,3 +84,36 @@ Authorization: Bearer {{member.response.body.accessToken}}
 ### 10. Đã mở lại
 GET {{baseUrl}}/api/me
 Authorization: Bearer {{member.response.body.accessToken}}
+
+### ---------- Chính sách, rút đồng ý, xóa tài khoản ----------
+
+### Phiên bản và URL văn bản chính sách hiện hành (BR-ACC-02); Guest đọc được
+GET {{baseUrl}}/api/policy
+
+### 11. Rút lại đồng ý (UC-ACC-05, BR-ACC-17): tài khoản bị chặn và ẩn như tự khóa
+POST {{baseUrl}}/api/me/consents/revoke
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### 12. Chỉ còn sign-in, GET /api/me, đồng ý lại, xóa tài khoản: API khác trả 403 ACC_CONSENT_REQUIRED
+GET {{baseUrl}}/api/me/saved-places
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### 13. Đăng nhập không tự mở (consentRequired = true)
+POST {{baseUrl}}/api/me/sign-in
+Authorization: Bearer {{member.response.body.accessToken}}
+
+### 14. Đồng ý lại thì mở
+POST {{baseUrl}}/api/me/consents
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "policyVersion": "dev-1" }
+
+### 15. Xóa tài khoản (UC-ACC-07, BR-ACC-09): chặn như tự khóa; còn đơn sắp tới thì phải gửi cancelUpcomingBookings = true.
+# Couple kết thúc (account_deleted), gói đang dùng mất, thông tin cá nhân ẩn danh hóa, xóa mềm, xóa tài khoản đăng nhập.
+# Chạy bước này thì phải đổi @sub, @email để thử lại từ đầu.
+POST {{baseUrl}}/api/me/delete
+Authorization: Bearer {{member.response.body.accessToken}}
+Content-Type: application/json
+
+{ "cancelUpcomingBookings": true }

@@ -222,3 +222,32 @@ public class PlaceHiddenTests
     public void Place_hidden_notification_type_exists() =>
         Assert.True(Enum.IsDefined(NotificationType.PlaceHidden));
 }
+
+public class PolicyUrlSettingTests
+{
+    [Theory]
+    [InlineData("\"https://lovespot.vn/policy/v2\"", true)]
+    [InlineData("\"ftp://x/policy\"", false)]
+    [InlineData("\"not a url\"", false)]
+    [InlineData("1", false)]
+    public void BR_ACC_02_policy_url_must_be_http_url(string json, bool valid) =>
+        Assert.Equal(valid, SettingRules.Check(SettingKeys.PolicyUrl, JsonDocument.Parse(json).RootElement) is null);
+}
+
+public class ReactionTypeAdminTests
+{
+    [Theory]
+    [InlineData("thich", "Thích", null, true)]
+    [InlineData("muon_thu", "Muốn thử", "https://cdn.x/muon-thu.png", true)]
+    [InlineData("Thich", "Thích", null, false)]      // mã chữ thường
+    [InlineData("1abc", "x", null, false)]
+    [InlineData("haha", " ", null, false)]
+    [InlineData("haha", "Haha", "ftp://x/1.png", false)]
+    public void BR_SOC_14_create_reaction_type(string code, string name, string? icon, bool valid) =>
+        Assert.Equal(valid, new Lovespot.Business.Social.CreateReactionTypeRequestValidator()
+            .Validate(new Lovespot.Business.Social.CreateReactionTypeRequest(code, name, icon)).IsValid);
+
+    [Fact]
+    public void BR_SOC_14_no_delete_endpoint_only_deactivate() =>
+        Assert.DoesNotContain(typeof(Lovespot.Business.Social.IReactionTypeAdminService).GetMethods(), m => m.Name.Contains("Delete"));
+}

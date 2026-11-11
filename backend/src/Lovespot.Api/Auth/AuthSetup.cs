@@ -103,8 +103,10 @@ public static class AuthSetup
             .AddPolicy(Policies.SignedIn, p => p.RequireAuthenticatedUser())
             .AddPolicy(Policies.AccountReadable, p => RequireAccount(
                 p, AccountStatuses.Active, AccountStatuses.Suspended, AccountStatuses.Banned))
-            .AddPolicy(Policies.AccountReadableConsentPending, p => p.RequireAuthenticatedUser().RequireClaim(
-                JwtClaims.Status, AccountStatuses.Active, AccountStatuses.Suspended, AccountStatuses.Banned))
+            // BR-ACC-17: đã rút đồng ý thì tài khoản ở trạng thái deactivated mà vẫn phải gọi được các API này.
+            .AddPolicy(Policies.AccountReadableConsentPending, p => p.RequireAuthenticatedUser().RequireAssertion(c =>
+                c.User.FindFirst(JwtClaims.Status)?.Value is AccountStatuses.Active or AccountStatuses.Suspended or AccountStatuses.Banned
+                || (c.User.HasClaim(JwtClaims.Status, AccountStatuses.Deactivated) && c.User.HasClaim(JwtClaims.ConsentRequired, "true"))))
             .AddPolicy(Policies.StaffOrAdmin, p =>
             {
                 RequireAccount(p, AccountStatuses.Active);

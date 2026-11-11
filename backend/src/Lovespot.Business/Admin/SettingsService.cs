@@ -40,6 +40,10 @@ public static class SettingRules
         [SettingKeys.PolicyVersion] = new(v =>
             v.ValueKind == JsonValueKind.String && v.GetString()!.Trim() is { Length: > 0 and <= 50 } s && s == v.GetString()
                 ? null : "Phải là chuỗi 1–50 ký tự, không có khoảng trắng ở hai đầu."),
+        [SettingKeys.PolicyUrl] = new(v =>
+            v.ValueKind == JsonValueKind.String && v.GetString()!.Length <= 500
+            && Uri.TryCreate(v.GetString(), UriKind.Absolute, out var u) && (u.Scheme == "https" || u.Scheme == "http")
+                ? null : "Phải là URL http hoặc https, tối đa 500 ký tự."),
         [PostService.TrashRetentionDaysKey] = Int(1, 365),
         [SettingKeys.PendingPaymentTimeoutMinutes] = Int(1, 1440),
         [SettingKeys.BookingMinLeadMinutes] = Int(0, 1440),
