@@ -128,6 +128,7 @@ Nhắn tin chỉ có dạng 1-1, giữa hai người dùng hoặc giữa khách 
 | BR-PLC-12 | Admin từ chối đơn đăng ký Shop thì bắt buộc ghi lý do; Shop thấy lý do và nộp lại trên đơn cũ, được đổi địa điểm. | Chốt |
 | BR-PLC-13 | Lọc địa điểm theo nhiều tag thì chỉ hiện quán có tất cả các tag đã chọn. | Chốt |
 | BR-PLC-14 | Shop đang chờ duyệt được cấu hình tiền cọc trước; cọc chỉ áp dụng khi Shop đã được duyệt và nhận đặt chỗ. | Chốt |
+| BR-PLC-15 | Staff và Admin sửa mọi thông tin địa điểm và ẩn địa điểm. Shop đã duyệt tự sửa giờ mở cửa, số điện thoại và ảnh của quán mình; tên, địa chỉ, tọa độ, danh mục phải qua Staff. | Chốt |
 
 ## Mạng xã hội
 
@@ -244,6 +245,10 @@ Mọi thay đổi dữ liệu quan trọng được ghi vào một nhật ký ch
 | BR-ADM-10 | Dữ liệu trong nhật ký không bị xóa hay ẩn danh, kể cả khi người dùng xóa tài khoản (thống nhất với BR-ADM-04). Thời hạn lưu nhật ký là tham số chưa chốt. | Chốt |
 | BR-ADM-11 | Thay đổi trạng thái Couple chỉ được ghi nhật ký, không được khôi phục qua nhật ký. Nếu Couple bị kết thúc do lỗi hệ thống, hai người tự mời lại (BR-MAT-17). | Chốt |
 | BR-ADM-12 | Các tham số vận hành (giá và số lượt AI của gói, thời hạn thùng rác, ngưỡng no\_show, ngưỡng Shop hủy đơn, bậc xử phạt…) được lưu trong hệ thống và do Admin chỉnh trên web quản trị, không cần triển khai lại. Mọi lần chỉnh được ghi nhật ký. | Chốt |
+| BR-ADM-13 | Admin tạo Staff: hệ thống tạo tài khoản đăng nhập và gửi mật khẩu tạm, Staff đổi mật khẩu ở lần đầu. Admin vô hiệu hoặc mở lại Staff; Staff bị vô hiệu không tự mở bằng cách đăng nhập (khác BR-ACC-08). Admin không tạo, sửa, vô hiệu Admin khác và không tự vô hiệu mình; Admin mới do đội vận hành tạo trực tiếp. | Chốt |
+| BR-ADM-14 | Thống kê của Admin gồm: người dùng mới theo vai trò và trạng thái; Couple mới; bài mới; đơn đặt chỗ theo trạng thái; báo cáo; doanh thu gói (thanh toán thành công trừ hoàn tiền); số gói đang hiệu lực theo từng gói; lượt AI thành công. | Chốt |
+| BR-ADM-15 | Mỗi lần chỉnh tham số vận hành bắt buộc nhập lý do. Đổi phiên bản chính sách thì mọi người dùng phải đồng ý lại ở lần đăng nhập kế tiếp; chưa đồng ý thì chỉ vào được màn hình đồng ý (BR-ACC-02). | Chốt |
+| BR-ADM-16 | Khôi phục từ nhật ký chỉ đưa dữ liệu đã sửa hoặc đã xóa về lại, không hoàn tác việc thêm mới. Khôi phục được: hồ sơ người dùng (không gồm trạng thái, vai trò), sở thích, giới tính muốn tìm, danh mục, tag, giới tính, địa điểm cùng ảnh và tag, Shop (không gồm trạng thái duyệt), bài, ảnh bài, bình luận, nhắc tên, bài và địa điểm đã lưu, follow, plan và chặng, gói, loại lỗi, loại reaction, tham số, đơn đặt chỗ (không gồm trạng thái). Không khôi phục: chặn, match, kết nối, báo cáo, xử phạt, kháng nghị, cuộc trò chuyện, cùng các phần ở BR-ADM-07 và BR-ADM-11. | Chốt |
 
 ## Điểm chưa chốt
 
