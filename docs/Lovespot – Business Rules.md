@@ -52,6 +52,8 @@ Người dùng phải đăng ký và đăng nhập mới dùng được AI, ghé
 | BR-ACC-15 | Tài khoản Shop không khai giới tính và ngày sinh; Shop được xác minh qua giấy phép kinh doanh khi đăng ký nhận địa điểm (BR-PLC-03). Giới tính, ngày sinh và điều kiện đủ 18 tuổi (BR-ACC-14) chỉ áp dụng cho tài khoản Member. | Chốt |
 | BR-ACC-16 | Người dùng tự sửa họ tên bất kỳ lúc nào, không giới hạn số lần; mỗi lần sửa được ghi nhật ký (BR-ACC-10). | Chốt |
 | BR-ACC-17 | Người dùng rút lại đồng ý chính sách thì tài khoản bị chặn như chưa đồng ý (BR-ADM-15): chỉ còn đồng ý lại hoặc xóa tài khoản; trong thời gian đó hồ sơ bị ẩn như tự khóa (BR-ACC-07). | Chốt |
+| BR-ACC-18 | Tài khoản Shop tự xóa thì quán ngừng hoạt động, không nhận đặt chỗ; địa điểm vẫn hiện như quán chưa có Shop và mở cho Shop khác đăng ký nhận (BR-PLC-09). Bài của quán ẩn theo tài khoản. | Chốt |
+| BR-ACC-19 | Tài khoản đang bị ban vĩnh viễn vẫn được tự xóa. Hệ thống chỉ giữ bản băm (hash) của email và số điện thoại để chặn đăng ký lại, không giữ dữ liệu gốc. | Chốt |
 
 ## Ghép đôi, Couple, kết nối và chặn
 
@@ -132,6 +134,7 @@ Nhắn tin chỉ có dạng 1-1, giữa hai người dùng hoặc giữa khách 
 | BR-PLC-15 | Staff và Admin sửa mọi thông tin địa điểm và ẩn địa điểm. Shop đã duyệt tự sửa giờ mở cửa, số điện thoại và ảnh của quán mình; tên, địa chỉ, tọa độ, danh mục phải qua Staff. | Chốt |
 | BR-PLC-16 | Staff ẩn địa điểm đang có Shop thì quán không nhận đơn mới, nhưng các đơn đang mở vẫn giữ và xử lý bình thường. Shop nhận thông báo kèm lý do để sửa thông tin (BR-PLC-15); địa điểm hiện lại thì nhận đơn bình thường. | Chốt |
 | BR-PLC-17 | Dữ liệu địa điểm có sẵn được nạp bằng script dòng lệnh do đội vận hành chạy. Chạy lại không tạo trùng (theo mã gốc, BR-PLC-01); mọi thay đổi được ghi nhật ký với người thực hiện là script nạp dữ liệu (BR-ADM-03). | Chốt |
+| BR-PLC-18 | Chỉ nạp địa điểm từ file có đủ địa chỉ, tọa độ và danh mục; không tự điền giá trị giả. Đánh giá lấy từ nguồn ngoài không được nhập thành bài đăng của người dùng. | Chốt |
 
 ## Mạng xã hội
 

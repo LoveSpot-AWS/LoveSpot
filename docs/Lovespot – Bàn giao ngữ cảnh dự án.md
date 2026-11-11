@@ -98,6 +98,7 @@ Những quyết định dưới đây giải thích vì sao ERD có hình dạng
 | Từ chối địa điểm | PLACES.status thêm rejected, thêm cột reject\_reason; NOTIFICATIONS.type thêm place\_review\_result, shop\_review\_result; target\_type thêm place | BR-PLC-10 |
 | Cờ tự động | REPORTS thêm cột source (user, system); reporter\_id cho phép trống; CHECK: source = user thì bắt buộc có reporter\_id. target\_type có sẵn user và booking | BR-MOD-14 |
 | Ràng buộc bổ sung (việc 3) | BOOKINGS: unique plan\_item\_id chỉ tính đơn chưa cancelled và chưa rejected. POSTS.rating CHECK 1–5 (số nguyên). SUBSCRIPTIONS: mỗi user tối đa một dòng active. GENDERS seed Nam, Nữ. SHOPS.owner\_user\_id unique, Shop bị từ chối nộp lại trên dòng cũ. CONVERSATIONS CHECK: type shop thì có shop\_id và user2\_id trống, type direct thì ngược lại. COUPLES: user1\_public và user2\_public thay is\_public, chỉ công khai khi cả hai true (BR-MAT-05) | BR-BKG-10, BR-SOC-02, BR-AI-02/03, BR-ACC-03, ERD USERS–SHOPS 1–0..1 |
+| Xóa tài khoản | SHOPS.status thêm closed (Shop tự xóa); unique place\_id chỉ tính pending và approved. BANNED\_IDENTIFIERS (type: email, phone; value\_hash là băm có khóa bí mật) chặn đăng ký lại của tài khoản bị ban đã xóa; không FK, không lưu dữ liệu gốc. ck\_users\_member\_profile cho phép trống ngày sinh, giới tính khi deleted\_at có giá trị | BR-ACC-09, BR-ACC-18, BR-ACC-19 |
 
 ## Mã nguồn ERD bản 12
 
@@ -211,6 +212,7 @@ erDiagram
   SUBSCRIPTIONS { uuid id PK uuid user_id FK int package_id FK datetime start_at datetime end_at enum status datetime created_at }
   PAYMENTS { uuid id PK uuid user_id FK uuid subscription_id FK int amount string gateway string gateway_txn_id UK enum status datetime paid_at datetime refunded_at datetime created_at datetime updated_at }
   SYSTEM_SETTINGS { string key PK json value text description uuid updated_by FK datetime updated_at }
+  BANNED_IDENTIFIERS { bigint id PK enum type string value_hash UK datetime created_at }
 ```
 
 **Giá trị enum:**
@@ -239,7 +241,7 @@ erDiagram
 | REPORTS.status | open, resolved, rejected |
 | REPORTS.source | user, system |
 | AI\_REQUESTS.type | place, plan |
-| SHOPS.status | pending, approved, rejected |
+| SHOPS.status | pending, approved, rejected, closed |
 | SHOPS.deposit\_type | per\_booking, per\_person |
 | BOOKINGS.status | pending, confirmed, rejected, cancelled, done, no\_show |
 | BOOKINGS.cancelled\_by | user, shop, system |
