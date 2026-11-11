@@ -223,7 +223,8 @@ public sealed class NotificationService(
     public async Task<MarkAllReadResultDto> MarkAllReadAsync(CancellationToken ct) =>
         new(await notifications.MarkAllReadAsync(UserId, clock.GetUtcNow().UtcDateTime, ct));
 
-    private Guid UserId => currentUser.UserId!.Value;
+    /// <summary>Thông báo dành cho Member và Shop; Staff, Admin không có thông báo (web quản trị không dùng).</summary>
+    private Guid UserId => UserFeatureGuard.RequireMemberOrShop(currentUser, "NTF_ROLE_NOT_ALLOWED");
 
     internal static NotificationDto ToDto(Notification n, User? actor) => new(
         n.Id,

@@ -166,3 +166,16 @@ public static class Cursor
         return false;
     }
 }
+
+/// <summary>
+/// Chức năng của web người dùng chỉ dành cho Member và Shop; Staff, Admin dùng web quản trị (tài liệu kiến trúc, mục 5).
+/// </summary>
+public static class UserFeatureGuard
+{
+    /// <returns>Id người gọi.</returns>
+    /// <exception cref="ForbiddenException">Người gọi không phải Member hay Shop, với mã <paramref name="code"/>.</exception>
+    public static Guid RequireMemberOrShop(ICurrentUser currentUser, string code = "ACC_ROLE_NOT_ALLOWED") =>
+        currentUser.Role is Roles.Member or Roles.Shop && currentUser.UserId is { } id
+            ? id
+            : throw new ForbiddenException(code, "Chức năng chỉ dành cho Member và Shop.");
+}

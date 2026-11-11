@@ -151,8 +151,9 @@ public sealed class PlaceProposalService(
     /// <summary>BR-PLC-02: địa điểm pending, rejected chỉ người đề xuất thấy, qua danh sách này.</summary>
     public async Task<PageResult<PlaceProposalDto>> ListMineAsync(PageQuery page, CancellationToken ct)
     {
+        var me = UserFeatureGuard.RequireMemberOrShop(currentUser, "PLC_ROLE_NOT_ALLOWED");
         await pageValidator.ValidateAndThrowAsync(page, ct);
-        var rows = await places.GetProposedByAsync(currentUser.UserId!.Value, page.Skip, page.Take, ct);
+        var rows = await places.GetProposedByAsync(me, page.Skip, page.Take, ct);
         return page.ToResult(rows, ToDto);
     }
 

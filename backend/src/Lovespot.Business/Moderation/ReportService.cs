@@ -86,8 +86,9 @@ public sealed class ReportService(
     /// <summary>BR-MOD-16: người báo cáo thấy trạng thái và ghi chú kết quả, không thấy hình phạt cụ thể.</summary>
     public async Task<PageResult<MyReportDto>> ListMineAsync(PageQuery page, CancellationToken ct)
     {
+        var me = UserFeatureGuard.RequireMemberOrShop(currentUser, "MOD_ROLE_NOT_ALLOWED");
         await pageValidator.ValidateAndThrowAsync(page, ct);
-        var rows = await moderation.ListReportsByReporterAsync(currentUser.UserId!.Value, page.Skip, page.Take, ct);
+        var rows = await moderation.ListReportsByReporterAsync(me, page.Skip, page.Take, ct);
         return page.ToResult(rows, ToMyDto);
     }
 

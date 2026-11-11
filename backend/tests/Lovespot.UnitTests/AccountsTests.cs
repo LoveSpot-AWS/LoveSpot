@@ -140,3 +140,32 @@ public class BannedIdentifierHashTests
         Assert.Equal("SYS_CONFIG_MISSING", Assert.Throws<Lovespot.Business.Common.AppException>(() => Hasher("short").HashPhone("+84901")).Code);
     }
 }
+
+public class UserFeatureGuardTests
+{
+    private sealed class Caller(string? role) : Lovespot.Business.Common.ICurrentUser
+    {
+        public Guid? UserId { get; } = Guid.NewGuid();
+        public string? Role => role;
+        public string? Status => "active";
+    }
+
+    [Theory]
+    [InlineData("member", true)]
+    [InlineData("shop", true)]
+    [InlineData("staff", false)]   // Staff, Admin dùng web quản trị, không gọi API /api/me/* của người dùng
+    [InlineData("admin", false)]
+    public void Web_user_features_only_for_member_and_shop(string role, bool allowed)
+    {
+        var caller = new Caller(role);
+        if (allowed)
+        {
+            Assert.Equal(caller.UserId, UserFeatureGuard.RequireMemberOrShop(caller));
+        }
+        else
+        {
+            Assert.Equal("NTF_ROLE_NOT_ALLOWED",
+                Assert.Throws<Lovespot.Business.Common.ForbiddenException>(() => UserFeatureGuard.RequireMemberOrShop(caller, "NTF_ROLE_NOT_ALLOWED")).Code);
+        }
+    }
+}

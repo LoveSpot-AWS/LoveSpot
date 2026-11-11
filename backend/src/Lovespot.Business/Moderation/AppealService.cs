@@ -39,8 +39,8 @@ public sealed class AppealService(
     /// </summary>
     public async Task<AppealDto> CreateAsync(Guid sanctionId, CreateAppealRequest request, CancellationToken ct)
     {
+        var me = UserFeatureGuard.RequireMemberOrShop(currentUser, "MOD_ROLE_NOT_ALLOWED");
         await createValidator.ValidateAndThrowAsync(request, ct);
-        var me = currentUser.UserId!.Value;
         Appeal appeal = null!;
         await locks.RunAsync(ModerationAccess.UserLock(me), async c =>
         {
@@ -80,7 +80,7 @@ public sealed class AppealService(
     }
 
     public async Task<IReadOnlyList<AppealDto>> ListMineAsync(CancellationToken ct) =>
-        (await moderation.ListAppealsOfUserAsync(currentUser.UserId!.Value, ct)).Select(SanctionManager.ToDto).ToList();
+        (await moderation.ListAppealsOfUserAsync(UserFeatureGuard.RequireMemberOrShop(currentUser, "MOD_ROLE_NOT_ALLOWED"), ct)).Select(SanctionManager.ToDto).ToList();
 
     public async Task<PageResult<AppealDto>> ListAsync(AdminAppealsQuery query, CancellationToken ct)
     {

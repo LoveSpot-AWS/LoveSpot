@@ -1,6 +1,6 @@
 # Ma trận phân quyền (kết quả dò thật)
 
-Sinh ngày 11/11/2026 bằng cách gọi thật mọi endpoint (trừ `/api/dev/*` và IPN của cổng thanh toán) với 10 kiểu tài khoản trên
+Sinh lại ngày 11/11/2026 (sau khi chặn Staff, Admin ở các API người dùng) bằng cách gọi thật mọi endpoint (trừ `/api/dev/*` và IPN của cổng thanh toán) với 10 kiểu tài khoản trên
 backend local. Thân request luôn là `[]` (sai kiểu), nên endpoint có thân dừng ở bước kiểm dữ liệu ngay sau bước phân quyền và
 không ghi gì; vì vậy ✓ chỉ có nghĩa là **qua được lớp phân quyền của API**, quyền theo vai trò trong Business được kiểm riêng
 (xem báo cáo phần B).
@@ -9,6 +9,16 @@ Kiểu tài khoản: **G** Guest · **N** đã đăng nhập, chưa hoàn tất 
 **AD** Admin · **SU** bị khóa có thời hạn · **BA** bị ban · **DE** tự khóa · **CP** chưa đồng ý phiên bản chính sách hiện hành.
 
 Ký hiệu: ✓ qua · **401** chưa đăng nhập · **D** lớp API chặn (403 `AUTH_FORBIDDEN`, `ACC_*`) · **B** Business chặn theo vai trò (403 mã module).
+
+Kết luận rà soát (phần B3):
+- Lớp phân quyền API không có chỗ lọt: Guest, chưa hoàn tất hồ sơ, bị khóa, bị ban, tự khóa, chưa đồng ý chính sách đều bị chặn đúng mã.
+- Staff, Admin bị chặn ở các API của web người dùng: `/api/me/reports`, `/api/me/sanctions`, `/api/me/appeals` (`MOD_ROLE_NOT_ALLOWED`),
+  `/api/me/place-proposals` (`PLC_ROLE_NOT_ALLOWED`), `/api/notifications/*` (`NTF_ROLE_NOT_ALLOWED`); các API `/api/me/*` khác đã chặn
+  từ trước. Giữ `GET /api/me` và sign-in cho luồng đăng nhập.
+- Theo quyết định: Shop không dùng gói (BR-AI-11, `BILL_SHOP_NOT_ALLOWED`); Staff, Admin xem được plan đã chia sẻ (BR-AI-16).
+- Ô ✓ ở endpoint có thân request mà vai trò không được dùng (ví dụ Staff gọi `POST /api/posts`) là do request dừng ở bước kiểm dữ liệu
+  trước bước kiểm vai trò của Business; code đã được đọc lại để xác nhận có kiểm vai trò. Integration test (phần C) gọi với dữ liệu
+  hợp lệ để kiểm trực tiếp.
 
 | Endpoint | Policy | G | N | M | S | ST | AD | SU | BA | DE | CP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -92,10 +102,10 @@ Ký hiệu: ✓ qua · **401** chưa đăng nhập · **D** lớp API chặn (40
 | POST /api/conversations/{id:guid}/read | Default | 401 | D | ✓ | ✓ | B | B | D | D | D | D |
 | DELETE /api/messages/{id:guid} | Default | 401 | D | ✓ | ✓ | B | B | D | D | D | D |
 | POST /api/reports | Default | 401 | D | ✓ | ✓ | ✓ | ✓ | D | D | D | D |
-| GET /api/me/reports | Default | 401 | D | ✓ | ✓ | ✓ | ✓ | D | D | D | D |
-| GET /api/me/sanctions | AccountReadable | 401 | D | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | D | D |
+| GET /api/me/reports | Default | 401 | D | ✓ | ✓ | B | B | D | D | D | D |
+| GET /api/me/sanctions | AccountReadable | 401 | D | ✓ | ✓ | B | B | ✓ | ✓ | D | D |
 | POST /api/me/sanctions/{id:guid}/appeals | AccountReadable | 401 | D | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | D | D |
-| GET /api/me/appeals | AccountReadable | 401 | D | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | D | D |
+| GET /api/me/appeals | AccountReadable | 401 | D | ✓ | ✓ | B | B | ✓ | ✓ | D | D |
 | GET /api/admin/reports | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
 | GET /api/admin/reports/{id:guid} | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
 | POST /api/admin/reports/{id:guid}/resolve | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
@@ -109,10 +119,10 @@ Ký hiệu: ✓ qua · **401** chưa đăng nhập · **D** lớp API chặn (40
 | GET /api/admin/violation-types | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
 | POST /api/admin/violation-types | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
 | PATCH /api/admin/violation-types/{id:int} | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
-| GET /api/notifications | Default | 401 | D | ✓ | ✓ | ✓ | ✓ | D | D | D | D |
-| GET /api/notifications/unread-count | Default | 401 | D | ✓ | ✓ | ✓ | ✓ | D | D | D | D |
-| POST /api/notifications/{id:guid}/read | Default | 401 | D | ✓ | ✓ | ✓ | ✓ | D | D | D | D |
-| POST /api/notifications/read-all | Default | 401 | D | ✓ | ✓ | ✓ | ✓ | D | D | D | D |
+| GET /api/notifications | Default | 401 | D | ✓ | ✓ | B | B | D | D | D | D |
+| GET /api/notifications/unread-count | Default | 401 | D | ✓ | ✓ | B | B | D | D | D | D |
+| POST /api/notifications/{id:guid}/read | Default | 401 | D | ✓ | ✓ | B | B | D | D | D | D |
+| POST /api/notifications/read-all | Default | 401 | D | ✓ | ✓ | B | B | D | D | D | D |
 | GET /api/places | Anonymous | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | GET /api/places/{id:guid} | Anonymous | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | GET /api/categories | Anonymous | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -121,7 +131,7 @@ Ký hiệu: ✓ qua · **401** chưa đăng nhập · **D** lớp API chặn (40
 | PUT /api/me/saved-places/{placeId:guid} | Default | 401 | D | ✓ | B | B | B | D | D | D | D |
 | DELETE /api/me/saved-places/{placeId:guid} | Default | 401 | D | ✓ | B | B | B | D | D | D | D |
 | POST /api/place-proposals | Default | 401 | D | ✓ | ✓ | ✓ | ✓ | D | D | D | D |
-| GET /api/me/place-proposals | Default | 401 | D | ✓ | ✓ | ✓ | ✓ | D | D | D | D |
+| GET /api/me/place-proposals | Default | 401 | D | ✓ | ✓ | B | B | D | D | D | D |
 | GET /api/admin/place-proposals | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
 | POST /api/admin/place-proposals/{id:guid}/approve | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
 | POST /api/admin/place-proposals/{id:guid}/reject | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |

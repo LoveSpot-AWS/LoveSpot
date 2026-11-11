@@ -258,7 +258,7 @@ public sealed class SanctionService(
 {
     /// <summary>BR-MOD-09: màn hình giới hạn thấy lý do, thời hạn và kháng nghị của mình.</summary>
     public async Task<IReadOnlyList<SanctionDto>> ListMineAsync(CancellationToken ct) =>
-        await manager.ToDtosAsync(await moderation.ListSanctionsOfUserAsync(currentUser.UserId!.Value, ct), ct);
+        await manager.ToDtosAsync(await moderation.ListSanctionsOfUserAsync(UserFeatureGuard.RequireMemberOrShop(currentUser, "MOD_ROLE_NOT_ALLOWED"), ct), ct);
 
     /// <summary>BR-MOD-07: lịch sử xử phạt không bị xóa.</summary>
     public async Task<IReadOnlyList<SanctionDto>> ListOfUserAsync(Guid userId, CancellationToken ct) =>
