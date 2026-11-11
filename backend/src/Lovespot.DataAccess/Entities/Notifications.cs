@@ -26,6 +26,9 @@ public enum NotificationType
     ShopReviewResult,
     Repost,
     ReportResult,
+
+    /// <summary>BR-PLC-16: Staff ẩn địa điểm của quán; lý do ở places.reject_reason.</summary>
+    PlaceHidden,
 }
 
 public enum NotificationTargetType

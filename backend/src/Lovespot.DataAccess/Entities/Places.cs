@@ -50,7 +50,10 @@ public class Place : Entity, ISoftDeletable, IHasUpdatedAt
     /// <summary>Địa điểm do người dùng hoặc Shop đề xuất ở trạng thái Pending tới khi Staff duyệt (BR-PLC-02, BR-PLC-08).</summary>
     public PlaceStatus Status { get; set; } = PlaceStatus.Pending;
 
-    /// <summary>Lý do Staff từ chối địa điểm đề xuất (BR-PLC-10); chỉ có khi Status = Rejected.</summary>
+    /// <summary>
+    /// Lý do địa điểm không hiển thị: Staff từ chối địa điểm đề xuất (BR-PLC-10, Status = Rejected) hoặc ẩn địa điểm
+    /// (BR-PLC-16, Status = Hidden). Hiện lại thì xóa.
+    /// </summary>
     public string? RejectReason { get; set; }
 
     public Guid? CreatedBy { get; set; }

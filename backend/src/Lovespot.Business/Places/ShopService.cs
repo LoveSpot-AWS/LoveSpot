@@ -20,12 +20,16 @@ public sealed record RegisterShopRequest(Guid PlaceId, string BusinessName, stri
 public sealed record UpdateDepositRequest(bool DepositRequired, string? DepositType, int? DepositAmount);
 
 /// <param name="Status">"pending", "approved" hoặc "rejected".</param>
+/// <param name="PlaceStatus">Trạng thái địa điểm của quán: active, hidden (Staff ẩn, không nhận đơn mới – BR-PLC-16)…</param>
+/// <param name="PlaceHiddenReason">Lý do Staff ẩn địa điểm, để Shop sửa thông tin (BR-PLC-16).</param>
 /// <param name="RejectReason">Lý do Admin từ chối, chỉ có khi rejected (BR-PLC-12).</param>
 public sealed record ShopDto(
     Guid Id,
     Guid PlaceId,
     string PlaceName,
     string PlaceAddress,
+    string PlaceStatus,
+    string? PlaceHiddenReason,
     string BusinessName,
     string LicenseNo,
     string Status,
@@ -337,7 +341,9 @@ public sealed class ShopService(
     }
 
     private static ShopDto ToDto(Shop s, Place? place) => new(
-        s.Id, s.PlaceId, place?.Name ?? string.Empty, place?.Address ?? string.Empty, s.BusinessName, s.LicenseNo,
+        s.Id, s.PlaceId, place?.Name ?? string.Empty, place?.Address ?? string.Empty,
+        place is null ? string.Empty : Naming.ToSnakeCase(place.Status.ToString()),
+        place is { Status: PlaceStatus.Hidden } ? place.RejectReason : null, s.BusinessName, s.LicenseNo,
         Naming.ToSnakeCase(s.Status.ToString()), s.RejectReason, s.DepositRequired,
         s.DepositType is { } type ? Naming.ToSnakeCase(type.ToString()) : null, s.DepositAmount,
         s.ApprovedAt, s.CreatedAt);

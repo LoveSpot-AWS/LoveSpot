@@ -1,5 +1,6 @@
 using FluentValidation;
 using Lovespot.Business.Common;
+using Lovespot.Business.Places;
 using Lovespot.Business.Notifications;
 using Lovespot.Business.Relationships;
 using Lovespot.DataAccess.Entities;
@@ -254,7 +255,7 @@ public sealed class BookingService(
     }
 
     /// <summary>
-    /// BR-BKG-01, BR-PLC-05: Shop đã duyệt, địa điểm đang hoạt động, chủ quán không tự khóa (BR-ACC-07); BR-MAT-24: không chặn nhau.
+    /// BR-BKG-01, BR-PLC-05, BR-PLC-16: Shop đã duyệt, địa điểm đang hoạt động (bị ẩn thì không nhận đơn mới), chủ quán không tự khóa (BR-ACC-07); BR-MAT-24: không chặn nhau.
     /// Các trường hợp này trả cùng BKG_SHOP_NOT_FOUND. Chủ quán bị khóa có thời hạn hoặc bị ban: BKG_SHOP_UNAVAILABLE.
     /// </summary>
     private async Task<Shop> GetBookableShopAsync(Guid shopId, Guid me, CancellationToken ct)
@@ -264,7 +265,7 @@ public sealed class BookingService(
         var place = shop is null ? null : (await aiPlans.GetPlacesAsync([shop.PlaceId], ct)).GetValueOrDefault(shop.PlaceId);
         if (shop is not { Status: ShopStatus.Approved }
             || cards is null || !cards.TryGetValue(shop.Id, out var card) || card.OwnerStatus == UserStatus.Deactivated
-            || place is null || place.Place.Status != PlaceStatus.Active || place.Place.DeletedAt is not null
+            || place is null || !PlaceVisibility.AcceptsNewBookings(place.Place.Status) || place.Place.DeletedAt is not null
             || await relationships.IsBlockedEitherAsync(me, shop.OwnerUserId, ct))
         {
             throw new NotFoundException("BKG_SHOP_NOT_FOUND", "Không tìm thấy quán nhận đặt chỗ.");

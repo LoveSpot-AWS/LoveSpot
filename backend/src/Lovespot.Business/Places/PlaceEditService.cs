@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentValidation;
 using Lovespot.Business.Common;
+using Lovespot.Business.Notifications;
 using Lovespot.DataAccess.Entities;
 using Lovespot.DataAccess.Persistence;
 using Lovespot.DataAccess.Repositories;
@@ -26,6 +27,7 @@ public sealed record AdminPlaceDto(
     IReadOnlyList<string> Images,
     IReadOnlyList<TagDto> Tags,
     PlaceShopDto? Shop,
+    string? StatusReason,
     DateTime? UpdatedAt);
 
 public sealed record AdminPlacesQuery(string? Status, string? Q, int Page = 1, int PageSize = 20);
@@ -35,6 +37,7 @@ public sealed record AdminPlacesQuery(string? Status, string? Q, int Page = 1, i
 /// JSON null để xóa. TagIds, ImageUrls gửi thì thay toàn bộ danh sách.
 /// </summary>
 /// <param name="Status">"active" (hiện) hoặc "hidden" (ẩn). Địa điểm đang chờ duyệt, bị từ chối đi qua luồng duyệt đề xuất.</param>
+/// <param name="HiddenReason">Bắt buộc khi Status = "hidden": Shop của quán nhận thông báo kèm lý do (BR-PLC-16).</param>
 public sealed record UpdatePlaceRequest(
     string? Name,
     string? Address,
@@ -47,7 +50,8 @@ public sealed record UpdatePlaceRequest(
     string? Phone,
     IReadOnlyList<int>? TagIds,
     IReadOnlyList<string>? ImageUrls,
-    string? Status);
+    string? Status,
+    string? HiddenReason = null);
 
 /// <summary>Shop đã duyệt sửa quán của mình (BR-PLC-15): giờ mở cửa, số điện thoại, ảnh. Quy ước như <see cref="UpdatePlaceRequest"/>.</summary>
 public sealed record UpdateShopPlaceRequest(JsonElement? OpenHours, string? Phone, IReadOnlyList<string>? ImageUrls);
@@ -95,6 +99,9 @@ public sealed class UpdatePlaceRequestValidator : AbstractValidator<UpdatePlaceR
             .WithMessage("Ảnh phải là URL http hoặc https.");
         RuleFor(x => x.Status).Must(s => s is null or "active" or "hidden")
             .WithMessage("Chỉ đổi được giữa active (hiện) và hidden (ẩn).");
+        RuleFor(x => x.HiddenReason).Must(r => !string.IsNullOrWhiteSpace(r)).When(x => x.Status == "hidden")
+            .WithMessage("Ẩn địa điểm cần nhập lý do.");
+        RuleFor(x => x.HiddenReason).MaximumLength(1000);
     }
 }
 
@@ -126,6 +133,8 @@ public sealed class PlaceEditService(
     IPlaceRepository places,
     IShopRepository shops,
     IAdminRepository admin,
+    INotifier notifier,
+    IAuditActorScope auditActor,
     ICurrentUser currentUser,
     IUnitOfWork unitOfWork,
     IValidator<AdminPlacesQuery> queryValidator,
@@ -185,7 +194,11 @@ public sealed class PlaceEditService(
         if (request.CategoryId is { } cat) place.CategoryId = cat;
         place.PriceMin = priceMin;
         place.PriceMax = priceMax;
-        if (request.Status is { } s) place.Status = s == "hidden" ? PlaceStatus.Hidden : PlaceStatus.Active;
+        if (request.Status is { } s)
+        {
+            await ChangeVisibilityAsync(place, s == "hidden" ? PlaceStatus.Hidden : PlaceStatus.Active, request.HiddenReason, ct);
+        }
+
         ApplyContact(place, request.OpenHours, request.Phone);
         if (request.TagIds is not null) await places.ReplaceTagsAsync(id, request.TagIds.ToList(), ct);
         if (request.ImageUrls is not null) await places.ReplaceImagesAsync(id, request.ImageUrls, ct);
@@ -211,6 +224,32 @@ public sealed class PlaceEditService(
         return await GetAsync(place.Id, ct);
     }
 
+    /// <summary>
+    /// BR-PLC-16: ẩn địa điểm thì lưu lý do và Shop đã duyệt của quán nhận thông báo place_hidden; quán không nhận đơn mới
+    /// (BookingService chỉ nhận đơn ở địa điểm active) nhưng các đơn đang mở vẫn xử lý bình thường. Hiện lại thì xóa lý do,
+    /// không báo.
+    /// </summary>
+    private async Task ChangeVisibilityAsync(Place place, PlaceStatus target, string? reason, CancellationToken ct)
+    {
+        var notifyShop = PlaceVisibility.NotifiesShop(place.Status, target);
+        place.Status = target;
+        if (target == PlaceStatus.Hidden)
+        {
+            place.RejectReason = reason!.Trim();
+            auditActor.WithReason(place.RejectReason);
+        }
+        else
+        {
+            place.RejectReason = null;
+        }
+
+        if (notifyShop && await shops.GetByPlaceAsync(place.Id, ShopStatus.Approved, ct) is { } shop)
+        {
+            await notifier.NotifyAsync(
+                shop.OwnerUserId, null, NotificationType.PlaceHidden, NotificationTargetType.Place, place.Id, ct);
+        }
+    }
+
     private static void ApplyContact(Place place, JsonElement? openHours, string? phone)
     {
         if (openHours is { } hours)
@@ -233,7 +272,8 @@ public sealed class PlaceEditService(
             p.Id, p.Name, p.Address, p.Lat, p.Lng, p.CategoryId, p.Category?.Name, p.PriceMin, p.PriceMax, p.Phone,
             Json.Parse(p.OpenHours), Naming.ToSnakeCase(p.Status.ToString()), Naming.ToSnakeCase(p.Source.ToString()),
             images.Select(i => i.Url).ToList(), tags.Select(t => new TagDto(t.Id, t.Name)).ToList(),
-            shop is null ? null : new PlaceShopDto(shop.Id, shop.BusinessName), p.UpdatedAt);
+            shop is null ? null : new PlaceShopDto(shop.Id, shop.BusinessName),
+            p.Status is PlaceStatus.Hidden or PlaceStatus.Rejected ? p.RejectReason : null, p.UpdatedAt);
     }
 }
 
@@ -241,4 +281,11 @@ public sealed class PlaceEditService(
 public static class PlaceVisibility
 {
     public static bool CanToggle(PlaceStatus current) => current is PlaceStatus.Active or PlaceStatus.Hidden;
+
+    /// <summary>BR-PLC-16: chỉ báo Shop khi địa điểm đang hiện bị ẩn; hiện lại thì không báo.</summary>
+    public static bool NotifiesShop(PlaceStatus current, PlaceStatus target) =>
+        current == PlaceStatus.Active && target == PlaceStatus.Hidden;
+
+    /// <summary>BR-PLC-05, BR-PLC-16: chỉ địa điểm active nhận đơn mới; đơn đang mở không phụ thuộc trạng thái địa điểm.</summary>
+    public static bool AcceptsNewBookings(PlaceStatus status) => status == PlaceStatus.Active;
 }

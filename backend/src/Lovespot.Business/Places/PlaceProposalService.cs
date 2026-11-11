@@ -217,5 +217,5 @@ public sealed class PlaceProposalService(
     private static PlaceProposalDto ToDto(Place p) => new(
         p.Id, p.Name, p.Address, p.Lat, p.Lng, p.CategoryId, p.Category?.Name,
         Naming.ToSnakeCase(p.Source.ToString()), Naming.ToSnakeCase(p.Status.ToString()),
-        p.RejectReason, p.CreatedBy, p.CreatedAt);
+        p.Status == PlaceStatus.Rejected ? p.RejectReason : null, p.CreatedBy, p.CreatedAt);
 }

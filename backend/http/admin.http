@@ -176,8 +176,27 @@ Content-Type: application/json
 
 { "phone": "0281234567", "openHours": { "mon": "08:00-22:00" } }
 
+### Ẩn địa điểm (BR-PLC-16): bắt buộc lý do; Shop của quán nhận thông báo place_hidden và thấy lý do ở GET /api/shop
+# (placeStatus, placeHiddenReason). Quán không nhận đơn mới; đơn đang mở xử lý bình thường. Hiện lại thì không báo.
+PATCH {{baseUrl}}/api/admin/places/{{placeId}}
+Authorization: Bearer {{staff.response.body.accessToken}}
+Content-Type: application/json
+
+{ "status": "hidden", "hiddenReason": "Địa chỉ không đúng, quán cần cập nhật" }
+
 ###
 GET {{baseUrl}}/api/admin/places?status=hidden
+Authorization: Bearer {{staff.response.body.accessToken}}
+
+###
+PATCH {{baseUrl}}/api/admin/places/{{placeId}}
+Authorization: Bearer {{staff.response.body.accessToken}}
+Content-Type: application/json
+
+{ "status": "active" }
+
+###
+GET {{baseUrl}}/api/admin/places?status=active
 Authorization: Bearer {{staff.response.body.accessToken}}
 
 # Shop đã duyệt sửa quán của mình (giờ mở cửa, số điện thoại, ảnh) – xem places.http để tạo Shop:

@@ -189,3 +189,36 @@ public class ModifiedLaterTests
         Assert.True(RestorePlanner.Touches(Log("delete", """{"bio":"a"}""", null), "bio"));
     }
 }
+
+public class PlaceHiddenTests
+{
+    [Theory]
+    [InlineData(PlaceStatus.Active, PlaceStatus.Hidden, true)]    // BR-PLC-16: ẩn thì báo Shop
+    [InlineData(PlaceStatus.Hidden, PlaceStatus.Active, false)]   // hiện lại thì không báo
+    [InlineData(PlaceStatus.Hidden, PlaceStatus.Hidden, false)]   // ẩn lại khi đang ẩn: không báo lần nữa
+    public void BR_PLC_16_notify_shop_only_when_hiding(PlaceStatus current, PlaceStatus target, bool notify) =>
+        Assert.Equal(notify, PlaceVisibility.NotifiesShop(current, target));
+
+    [Theory]
+    [InlineData(PlaceStatus.Active, true)]
+    [InlineData(PlaceStatus.Hidden, false)]   // BR-PLC-16: không nhận đơn mới
+    [InlineData(PlaceStatus.Pending, false)]
+    public void BR_PLC_16_hidden_place_takes_no_new_bookings(PlaceStatus status, bool accepts) =>
+        Assert.Equal(accepts, PlaceVisibility.AcceptsNewBookings(status));
+
+    [Fact]
+    public void BR_PLC_16_hiding_requires_reason()
+    {
+        var validator = new UpdatePlaceRequestValidator();
+        UpdatePlaceRequest Req(string? status, string? reason) =>
+            new(null, null, null, null, null, null, null, null, null, null, null, status, reason);
+        Assert.False(validator.Validate(Req("hidden", null)).IsValid);
+        Assert.False(validator.Validate(Req("hidden", "  ")).IsValid);
+        Assert.True(validator.Validate(Req("hidden", "Sai địa chỉ")).IsValid);
+        Assert.True(validator.Validate(Req("active", null)).IsValid);
+    }
+
+    [Fact]
+    public void Place_hidden_notification_type_exists() =>
+        Assert.True(Enum.IsDefined(NotificationType.PlaceHidden));
+}
