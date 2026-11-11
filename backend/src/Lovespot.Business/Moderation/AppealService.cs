@@ -167,7 +167,7 @@ public sealed class ModerationMaintenance(
     private const int BatchSize = 200;
 
     /// <summary>
-    /// BR-MOD-08, UC-MOD-08: khóa có thời hạn hết hạn thì tài khoản tự trở lại active (nếu không còn khóa hoặc ban nào
+    /// BR-MOD-08, UC-MOD-08: khóa có thời hạn hết hạn thì tài khoản tự trở lại active, hoặc deactivated nếu đã tự khóa trước đó (BR-MOD-20) (nếu không còn khóa hoặc ban nào
     /// đang hiệu lực). Không ghi lifted_at vì đây là hết hạn, không phải gỡ sớm (BR-MOD-07).
     /// </summary>
     public async Task<int> ReactivateExpiredAsync(CancellationToken ct)
@@ -176,7 +176,7 @@ public sealed class ModerationMaintenance(
         var users = await moderation.GetUsersWithoutLockAsync(UserStatus.Suspended, SanctionManager.Locking, now, BatchSize, ct);
         foreach (var user in users)
         {
-            user.Status = UserStatus.Active;
+            user.Status = SanctionManager.StatusAfterLocksEnd(user);  // BR-MOD-20
         }
 
         return users.Count;

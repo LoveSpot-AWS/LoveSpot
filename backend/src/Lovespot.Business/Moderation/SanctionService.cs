@@ -140,9 +140,17 @@ public sealed class SanctionManager(
         }
         else if (user.Status is UserStatus.Suspended or UserStatus.Banned)
         {
-            user.Status = UserStatus.Active;
+            user.Status = StatusAfterLocksEnd(user);
         }
     }
+
+    /// <summary>
+    /// BR-MOD-20: hết khóa (hết hạn, gỡ sớm, kháng nghị được chấp nhận) thì trở về trạng thái trước khi bị khóa.
+    /// Không thêm cột: deactivated_at còn giá trị nghĩa là người dùng đã tự khóa trước đó, vì xử phạt không xóa nó và
+    /// chỉ đăng nhập lại từ trạng thái deactivated (BR-ACC-08) mới xóa nó.
+    /// </summary>
+    public static UserStatus StatusAfterLocksEnd(User user) =>
+        user.DeactivatedAt is null ? UserStatus.Active : UserStatus.Deactivated;
 
     /// <summary>
     /// BR-MOD-18, BR-MAT-16: Couple kết thúc (lý do banned), người kia nhận couple_ended không nêu lý do; đơn pending, confirmed

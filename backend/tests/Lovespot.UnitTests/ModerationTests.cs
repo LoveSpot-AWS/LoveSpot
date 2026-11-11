@@ -73,3 +73,30 @@ public class SanctionEffectTests
         Assert.False(SanctionManager.InEffect(s, Now.AddDays(1)));   // BR-MOD-07: gỡ sớm
     }
 }
+
+public class BlockedReportTests
+{
+    private static User U(UserRole role, UserStatus status) =>
+        new() { CognitoSub = "s", Email = "e@x", FullName = "N", Role = role, Status = status };
+
+    [Theory]
+    [InlineData(UserRole.Member, UserStatus.Active, true)]
+    [InlineData(UserRole.Shop, UserStatus.Suspended, true)]
+    [InlineData(UserRole.Member, UserStatus.Deactivated, false)]
+    [InlineData(UserRole.Staff, UserStatus.Active, false)]
+    public void BR_MOD_19_user_reportable_regardless_of_block(UserRole role, UserStatus status, bool ok) =>
+        Assert.Equal(ok, ReportService.IsReportableUser(U(role, status)));  // không nhận tham số chặn: chặn không cản báo cáo
+}
+
+public class StatusAfterLockTests
+{
+    [Fact]
+    public void BR_MOD_20_back_to_active_when_not_self_deactivated() =>
+        Assert.Equal(UserStatus.Active, SanctionManager.StatusAfterLocksEnd(
+            new User { CognitoSub = "s", Email = "e@x", FullName = "N", Status = UserStatus.Suspended }));
+
+    [Fact]
+    public void BR_MOD_20_back_to_deactivated_when_self_deactivated_before() =>
+        Assert.Equal(UserStatus.Deactivated, SanctionManager.StatusAfterLocksEnd(
+            new User { CognitoSub = "s", Email = "e@x", FullName = "N", Status = UserStatus.Suspended, DeactivatedAt = DateTime.UtcNow }));
+}

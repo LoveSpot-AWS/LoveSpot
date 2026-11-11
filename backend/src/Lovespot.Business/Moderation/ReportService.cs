@@ -32,7 +32,6 @@ public sealed class ReportService(
     IMessagingRepository messaging,
     IBookingRepository bookings,
     IShopRepository shops,
-    IRelationshipRepository relationships,
     ISystemSettings settings,
     INotifier notifier,
     IExclusiveLock locks,
@@ -277,9 +276,9 @@ public sealed class ReportService(
             case ReportTargetType.User:
                 var user = await users.GetAsync(targetId, ct);
                 owner = user?.Id;
-                visible = user is { Role: UserRole.Member or UserRole.Shop }
-                    && user.Status != UserStatus.Deactivated
-                    && !await relationships.IsBlockedEitherAsync(me, targetId, ct);
+                // BR-MOD-19: đã chặn nhau (bất kỳ chiều nào) vẫn báo cáo được tài khoản người kia và tin nhắn trong cuộc
+                // trò chuyện giữa hai người; bài và bình luận đã ẩn với nhau thì không (bộ lọc chặn của Social bên dưới).
+                visible = user is not null && IsReportableUser(user);
                 break;
             case ReportTargetType.Post:
                 var post = (await social.GetVisiblePostsAsync(viewer, [targetId], ct)).FirstOrDefault();
@@ -317,6 +316,10 @@ public sealed class ReportService(
             throw new AppException("MOD_CANNOT_REPORT_SELF", "Không tự báo cáo chính mình.");
         }
     }
+
+    /// <summary>BR-MOD-01, BR-MOD-19: tài khoản Member hoặc Shop chưa tự khóa; không xét quan hệ chặn.</summary>
+    public static bool IsReportableUser(User user) =>
+        user.Role is UserRole.Member or UserRole.Shop && user.Status != UserStatus.Deactivated;
 
     private async Task<bool> IsParticipantAsync(Conversation c, Guid me, CancellationToken ct)
     {

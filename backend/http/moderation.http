@@ -85,13 +85,22 @@ Content-Type: application/json
 
 { "targetType": "post", "targetId": "{{post.response.body.id}}", "reason": "Spam" }
 
+### BR-MOD-19: đã chặn nhau (bất kỳ chiều nào) vẫn báo cáo được tài khoản và tin nhắn trong cuộc trò chuyện giữa hai người.
+# Bài và bình luận đã bị ẩn với nhau thì không báo cáo được (404 MOD_TARGET_NOT_FOUND).
+PUT {{baseUrl}}/api/blocks/{{offenderProfile.response.body.id}}
+Authorization: Bearer {{reporter.response.body.accessToken}}
+
 ###
 # @name reportUser
 POST {{baseUrl}}/api/reports
 Authorization: Bearer {{reporter.response.body.accessToken}}
 Content-Type: application/json
 
-{ "targetType": "user", "targetId": "{{offenderProfile.response.body.id}}", "reason": "Nhắn tin quấy rối" }
+{ "targetType": "user", "targetId": "{{offenderProfile.response.body.id}}", "reason": "Nhắn tin quấy rối trước khi tôi chặn" }
+
+### Bỏ chặn để các bước sau xem được bài
+DELETE {{baseUrl}}/api/blocks/{{offenderProfile.response.body.id}}
+Authorization: Bearer {{reporter.response.body.accessToken}}
 
 ### ---------- Staff xử lý (UC-MOD-02) ----------
 
@@ -214,7 +223,9 @@ POST {{baseUrl}}/api/dev/moderation/raise-flags
 GET {{baseUrl}}/api/admin/reports?source=system
 Authorization: Bearer {{staff.response.body.accessToken}}
 
-### Khóa có thời hạn hết hạn thì tự trở lại active (BR-MOD-08); bình thường chạy mỗi phút
+### Khóa có thời hạn hết hạn thì tự trở lại active (BR-MOD-08); bình thường chạy mỗi phút.
+# BR-MOD-20: người đã tự khóa (deactivated_at còn giá trị) rồi bị khóa thì hết hạn, gỡ sớm hay kháng nghị được chấp nhận
+# đều về deactivated; đăng nhập lại mới thành active (BR-ACC-08).
 POST {{baseUrl}}/api/dev/moderation/reactivate-expired
 
 ### ---------- Danh mục loại lỗi: chỉ Admin ----------
