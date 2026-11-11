@@ -128,6 +128,41 @@ namespace Lovespot.DataAccess.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Lovespot.DataAccess.Entities.BannedIdentifier", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("type");
+
+                    b.Property<string>("ValueHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("value_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_banned_identifiers");
+
+                    b.HasIndex("ValueHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_banned_identifiers_value_hash");
+
+                    b.ToTable("banned_identifiers");
+                });
+
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Block", b =>
                 {
                     b.Property<Guid>("BlockerId")
@@ -1640,8 +1675,8 @@ namespace Lovespot.DataAccess.Migrations
 
                     b.HasIndex("PlaceId")
                         .IsUnique()
-                        .HasDatabaseName("ux_shops_place_id_not_rejected")
-                        .HasFilter("status <> 'rejected'");
+                        .HasDatabaseName("ux_shops_place_id_holding")
+                        .HasFilter("status IN ('pending', 'approved')");
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_shops_status");
@@ -1925,7 +1960,7 @@ namespace Lovespot.DataAccess.Migrations
 
                     b.ToTable("users", t =>
                         {
-                            t.HasCheckConstraint("ck_users_member_profile", "role <> 'member' OR (gender_id IS NOT NULL AND birth_date IS NOT NULL)");
+                            t.HasCheckConstraint("ck_users_member_profile", "role <> 'member' OR deleted_at IS NOT NULL OR (gender_id IS NOT NULL AND birth_date IS NOT NULL)");
                         });
                 });
 

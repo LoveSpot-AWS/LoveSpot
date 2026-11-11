@@ -98,8 +98,8 @@ public sealed class ListShopsQueryValidator : AbstractValidator<ListShopsQuery>
 {
     public ListShopsQueryValidator()
     {
-        RuleFor(x => x.Status).Must(s => s is null or "pending" or "approved" or "rejected")
-            .WithMessage("Trạng thái là pending, approved hoặc rejected.");
+        RuleFor(x => x.Status).Must(s => s is null or "pending" or "approved" or "rejected" or "closed")
+            .WithMessage("Trạng thái là pending, approved, rejected hoặc closed.");
         RuleFor(x => x.Page).GreaterThanOrEqualTo(1);
         RuleFor(x => x.PageSize).InclusiveBetween(1, 50);
     }
@@ -245,6 +245,7 @@ public sealed class ShopService(
         {
             "approved" => ShopStatus.Approved,
             "rejected" => ShopStatus.Rejected,
+            "closed" => ShopStatus.Closed,
             _ => ShopStatus.Pending,
         };
         var page = new PageQuery(query.Page, query.PageSize);
@@ -294,7 +295,7 @@ public sealed class ShopService(
             throw new ConflictException("PLC_PLACE_NOT_ACTIVE", "Chỉ nhận quản lý được địa điểm đang hoạt động.");
         }
 
-        if (await shops.IsPlaceTakenAsync(placeId, exceptShopId, ct))
+        if (await shops.IsPlaceTakenAsync(placeId, exceptShopId, ShopRules.HoldingPlace, ct))
         {
             throw PlaceTaken();
         }
@@ -307,7 +308,7 @@ public sealed class ShopService(
             await unitOfWork.SaveChangesAsync(ct);
         }
         // Hai đơn cùng lúc vượt qua bước kiểm tra ở trên: unique index chặn lại.
-        catch (Exception ex) when (DbErrors.UniqueViolation(ex) == "ux_shops_place_id_not_rejected")
+        catch (Exception ex) when (DbErrors.UniqueViolation(ex) == "ux_shops_place_id_holding")
         {
             throw PlaceTaken();
         }
@@ -360,4 +361,16 @@ public sealed class ShopService(
 
     private static ConflictException AlreadyRegistered() =>
         new("PLC_SHOP_ALREADY_REGISTERED", "Tài khoản đã có đơn đăng ký Shop; đơn bị từ chối thì nộp lại.");
+}
+
+/// <summary>Quy tắc trạng thái Shop dùng chung.</summary>
+public static class ShopRules
+{
+    /// <summary>
+    /// BR-PLC-04, BR-PLC-09, BR-ACC-18: đơn đang chờ duyệt hoặc đã duyệt giữ địa điểm; bị từ chối hoặc đã đóng (tài khoản
+    /// Shop tự xóa) thì địa điểm mở cho Shop khác. Khớp với unique index ux_shops_place_id_holding.
+    /// </summary>
+    public static readonly IReadOnlyCollection<ShopStatus> HoldingPlace = [ShopStatus.Pending, ShopStatus.Approved];
+
+    public static bool HoldsPlace(ShopStatus status) => HoldingPlace.Contains(status);
 }

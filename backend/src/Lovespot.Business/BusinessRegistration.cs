@@ -41,6 +41,7 @@ public static class BusinessRegistration
 
         // Service theo module: mỗi module thêm của mình ở đây.
         services.AddScoped<ISystemSettings, SystemSettings>();
+        services.AddSingleton<IIdentifierHasher, HmacIdentifierHasher>();
         services.AddScoped<IAccountRegistrar, AccountRegistrar>();
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IPlaceService, PlaceService>();

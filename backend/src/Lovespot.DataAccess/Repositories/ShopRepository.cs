@@ -26,7 +26,8 @@ public interface IShopRepository
     Task<IReadOnlyDictionary<Guid, Guid>> GetOwnerIdsAsync(IReadOnlyCollection<Guid> shopIds, CancellationToken ct);
 
     /// <summary>Địa điểm đã có Shop chưa bị từ chối (pending hoặc approved), không tính Shop <paramref name="exceptShopId"/>.</summary>
-    Task<bool> IsPlaceTakenAsync(Guid placeId, Guid? exceptShopId, CancellationToken ct);
+    /// <summary>Địa điểm đã có Shop (khác <paramref name="exceptShopId"/>) ở một trong các trạng thái <paramref name="holding"/>.</summary>
+    Task<bool> IsPlaceTakenAsync(Guid placeId, Guid? exceptShopId, IReadOnlyCollection<ShopStatus> holding, CancellationToken ct);
 
     /// <summary>Shop có trạng thái cho trước của một địa điểm.</summary>
     Task<Shop?> GetByPlaceAsync(Guid placeId, ShopStatus status, CancellationToken ct);
@@ -62,8 +63,9 @@ public sealed class ShopRepository(AppDbContext db) : IShopRepository
             .Where(s => shopIds.Contains(s.Id))
             .ToDictionaryAsync(s => s.Id, s => s.OwnerUserId, ct);
 
-    public Task<bool> IsPlaceTakenAsync(Guid placeId, Guid? exceptShopId, CancellationToken ct) =>
-        db.Shops.AnyAsync(s => s.PlaceId == placeId && s.Status != ShopStatus.Rejected && s.Id != exceptShopId, ct);
+    public Task<bool> IsPlaceTakenAsync(
+        Guid placeId, Guid? exceptShopId, IReadOnlyCollection<ShopStatus> holding, CancellationToken ct) =>
+        db.Shops.AnyAsync(s => s.PlaceId == placeId && holding.Contains(s.Status) && s.Id != exceptShopId, ct);
 
     public Task<Shop?> GetByPlaceAsync(Guid placeId, ShopStatus status, CancellationToken ct) =>
         db.Shops.AsNoTracking().FirstOrDefaultAsync(s => s.PlaceId == placeId && s.Status == status, ct);

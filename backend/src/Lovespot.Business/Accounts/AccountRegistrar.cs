@@ -27,6 +27,7 @@ public sealed class AccountRegistrar(
     ISystemSettings settings,
     IUnitOfWork unitOfWork,
     IAuditActorScope auditActor,
+    IIdentifierHasher hasher,
     TimeProvider clock) : IAccountRegistrar
 {
     public async Task<User> PrepareAsync(UserRole role, string fullName, string policyVersion, CancellationToken ct)
@@ -55,6 +56,13 @@ public sealed class AccountRegistrar(
         if (await users.EmailExistsAsync(email, ct))
         {
             throw EmailTaken();
+        }
+
+        // BR-ACC-19: email của tài khoản bị ban vĩnh viễn đã tự xóa không đăng ký lại được (Member và Shop).
+        if (await users.AnyBannedIdentifierAsync([hasher.HashEmail(email)], ct))
+        {
+            throw new ForbiddenException(
+                "ACC_REGISTRATION_BLOCKED", "Email này không thể dùng để đăng ký tài khoản.");
         }
 
         var now = clock.GetUtcNow().UtcDateTime;

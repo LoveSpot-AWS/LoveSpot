@@ -101,12 +101,13 @@ public class SavedPlace
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
-/// <summary>BR-PLC-03: Admin duyệt hoặc từ chối Shop.</summary>
+/// <summary>BR-PLC-03: Admin duyệt hoặc từ chối Shop. BR-ACC-18: closed khi tài khoản Shop tự xóa (quán ngừng hoạt động).</summary>
 public enum ShopStatus
 {
     Pending,
     Approved,
     Rejected,
+    Closed,
 }
 
 /// <summary>BR-BKG-02: cọc cố định mỗi đơn hoặc theo số người.</summary>

@@ -153,6 +153,7 @@ public sealed class AccountService(
     IShopRepository shops,
     IRelationshipRepository relationships,
     IIdentityAdmin identityAdmin,
+    IIdentifierHasher hasher,
     INotifier notifier,
     TimeProvider clock,
     IValidator<CompleteProfileRequest> completeValidator,
@@ -358,6 +359,23 @@ public sealed class AccountService(
         foreach (var subscription in await billing.GetSubscriptionsForUpdateAsync(user.Id, SubscriptionStatus.Active, ct))
         {
             subscription.Status = SubscriptionStatus.Cancelled;
+        }
+
+        // BR-ACC-18: Shop tự xóa thì quán ngừng hoạt động (closed): không nhận đặt chỗ, địa điểm hiện như quán chưa có Shop
+        // và mở cho Shop khác đăng ký nhận. Bài của quán ẩn theo tài khoản đã xóa.
+        if (user.Role == UserRole.Shop && await shops.GetByOwnerForUpdateAsync(user.Id, ct) is { } shop)
+        {
+            shop.Status = ShopStatus.Closed;
+        }
+
+        // BR-ACC-19: tài khoản đang bị ban vĩnh viễn được tự xóa; chỉ giữ bản băm email, số điện thoại để chặn đăng ký lại.
+        if (user.Status == UserStatus.Banned)
+        {
+            await users.AddBannedIdentifierIfMissingAsync(BannedIdentifierType.Email, hasher.HashEmail(user.Email), ct);
+            if (!string.IsNullOrWhiteSpace(user.Phone))
+            {
+                await users.AddBannedIdentifierIfMissingAsync(BannedIdentifierType.Phone, hasher.HashPhone(user.Phone), ct);
+            }
         }
 
         await users.ReplaceInterestsAsync(user.Id, [], ct);

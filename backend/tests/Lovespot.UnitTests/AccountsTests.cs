@@ -70,8 +70,8 @@ public class AccountDeletionTests
         Assert.Null(user.Phone);
         Assert.Null(user.Bio);
         Assert.Null(user.AvatarUrl);
-        // Member: tạm giữ giới tính, ngày sinh vì ck_users_member_profile (chờ duyệt đổi CHECK).
-        Assert.Equal(1, user.GenderId);
+        Assert.Null(user.GenderId);
+        Assert.Null(user.BirthDate);
         Assert.Null(user.EmailVerifiedAt);
         Assert.Null(user.PhoneVerifiedAt);
         // Vai trò, trạng thái giữ nguyên: lịch sử xử phạt vẫn trỏ tới dòng này.
@@ -87,5 +87,56 @@ public class AccountDeletionTests
         AccountAnonymizer.Anonymize(b, DateTime.UtcNow);
         Assert.NotEqual(a.Email, b.Email);
         Assert.NotEqual(a.CognitoSub, b.CognitoSub);
+    }
+}
+
+public class ShopClosingTests
+{
+    [Theory]
+    [InlineData(Lovespot.DataAccess.Entities.ShopStatus.Pending, true)]
+    [InlineData(Lovespot.DataAccess.Entities.ShopStatus.Approved, true)]
+    [InlineData(Lovespot.DataAccess.Entities.ShopStatus.Rejected, false)]
+    [InlineData(Lovespot.DataAccess.Entities.ShopStatus.Closed, false)]   // BR-ACC-18: Shop tự xóa thì địa điểm mở cho Shop khác
+    public void BR_ACC_18_closed_shop_releases_place(Lovespot.DataAccess.Entities.ShopStatus status, bool holds) =>
+        Assert.Equal(holds, Lovespot.Business.Places.ShopRules.HoldsPlace(status));
+}
+
+public class BannedIdentifierHashTests
+{
+    private static HmacIdentifierHasher Hasher(string? key) => new(new OneValueConfiguration(HmacIdentifierHasher.ConfigKey, key));
+
+    private sealed class OneValueConfiguration(string key, string? value) : Microsoft.Extensions.Configuration.IConfiguration
+    {
+        public string? this[string k] { get => k == key ? value : null; set => throw new NotSupportedException(); }
+
+        public IEnumerable<Microsoft.Extensions.Configuration.IConfigurationSection> GetChildren() => [];
+
+        public Microsoft.Extensions.Primitives.IChangeToken GetReloadToken() => throw new NotSupportedException();
+
+        public Microsoft.Extensions.Configuration.IConfigurationSection GetSection(string k) => throw new NotSupportedException();
+    }
+
+    private const string Key = "unit-test-identifier-hash-key-0123456789";
+
+    [Fact]
+    public void BR_ACC_19_email_hash_ignores_case_and_spaces() =>
+        Assert.Equal(Hasher(Key).HashEmail("A@X.vn"), Hasher(Key).HashEmail(" a@x.vn "));
+
+    [Fact]
+    public void BR_ACC_19_hash_does_not_contain_original_and_depends_on_key()
+    {
+        var h = Hasher(Key).HashEmail("a@x.vn");
+        Assert.Equal(64, h.Length);
+        Assert.DoesNotContain("a@x.vn", h);
+        Assert.NotEqual(h, Hasher(Key + "-other").HashEmail("a@x.vn"));
+        // HMAC chứ không phải SHA-256 trơn: không dò ngược bằng cách băm thử danh sách email.
+        Assert.NotEqual(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("a@x.vn"u8)), h);
+    }
+
+    [Fact]
+    public void BR_ACC_19_missing_or_short_key_is_a_configuration_error()
+    {
+        Assert.Equal("SYS_CONFIG_MISSING", Assert.Throws<Lovespot.Business.Common.AppException>(() => Hasher(null).HashEmail("a@x.vn")).Code);
+        Assert.Equal("SYS_CONFIG_MISSING", Assert.Throws<Lovespot.Business.Common.AppException>(() => Hasher("short").HashPhone("+84901")).Code);
     }
 }

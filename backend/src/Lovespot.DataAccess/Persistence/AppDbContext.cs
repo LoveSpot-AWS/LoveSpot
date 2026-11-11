@@ -25,6 +25,7 @@ public sealed class AppDbContext : DbContext, IUnitOfWork
     public DbSet<UserSeekingGender> UserSeekingGenders => Set<UserSeekingGender>();
     public DbSet<UserInterest> UserInterests => Set<UserInterest>();
     public DbSet<Consent> Consents => Set<Consent>();
+    public DbSet<BannedIdentifier> BannedIdentifiers => Set<BannedIdentifier>();
 
     // Places
     public DbSet<Category> Categories => Set<Category>();

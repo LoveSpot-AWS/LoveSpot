@@ -110,8 +110,8 @@ public sealed class ShopConfiguration : IEntityTypeConfiguration<Shop>
         // BR-PLC-04, BR-PLC-09: mỗi địa điểm tối đa một Shop chưa bị từ chối (tính cả pending).
         builder.HasIndex(x => x.PlaceId)
             .IsUnique()
-            .HasFilter("status <> 'rejected'")
-            .HasDatabaseName("ux_shops_place_id_not_rejected");
+            .HasFilter("status IN ('pending', 'approved')")
+            .HasDatabaseName("ux_shops_place_id_holding");
 
         builder.HasIndex(x => x.Status);
 

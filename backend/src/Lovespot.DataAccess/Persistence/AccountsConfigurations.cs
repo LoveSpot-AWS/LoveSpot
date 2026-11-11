@@ -34,7 +34,8 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         // BR-ACC-15: Member bắt buộc có giới tính và ngày sinh; Shop, Staff, Admin để trống được.
         builder.ToTable(t => t.HasCheckConstraint(
             "ck_users_member_profile",
-            "role <> 'member' OR (gender_id IS NOT NULL AND birth_date IS NOT NULL)"));
+            // BR-ACC-09: tài khoản đã xóa thì ngày sinh, giới tính được xóa cùng thông tin cá nhân.
+            "role <> 'member' OR deleted_at IS NOT NULL OR (gender_id IS NOT NULL AND birth_date IS NOT NULL)"));
     }
 }
 
@@ -80,5 +81,15 @@ public sealed class ConsentConfiguration : IEntityTypeConfiguration<Consent>
         builder.Property(x => x.PolicyVersion).HasMaxLength(50).IsRequired();
         builder.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
         builder.HasIndex(x => x.UserId);
+    }
+}
+
+public sealed class BannedIdentifierConfiguration : IEntityTypeConfiguration<BannedIdentifier>
+{
+    public void Configure(EntityTypeBuilder<BannedIdentifier> builder)
+    {
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.ValueHash).HasMaxLength(64).IsRequired();
+        builder.HasIndex(x => x.ValueHash).IsUnique();
     }
 }

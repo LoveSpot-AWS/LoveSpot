@@ -8,6 +8,8 @@ SELECT lovespot_enable_audit('genders');
 SELECT lovespot_enable_audit('user_seeking_genders');
 SELECT lovespot_enable_audit('user_interests');
 SELECT lovespot_enable_audit('consents');
+-- BR-ACC-19: chỉ chứa bản băm, không dữ liệu gốc.
+SELECT lovespot_enable_audit('banned_identifiers');
 
 -- Places
 SELECT lovespot_enable_audit('categories');

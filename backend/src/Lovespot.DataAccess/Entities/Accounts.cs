@@ -88,3 +88,25 @@ public class Consent : Entity
     public required string PolicyVersion { get; set; }
     public DateTime? RevokedAt { get; set; }
 }
+
+/// <summary>BR-ACC-19: loại định danh bị chặn đăng ký lại.</summary>
+public enum BannedIdentifierType
+{
+    Email,
+    Phone,
+}
+
+/// <summary>
+/// Bảng banned_identifiers (BR-ACC-19): bản băm có khóa bí mật (HMAC-SHA256) của email, số điện thoại của tài khoản đang bị
+/// ban vĩnh viễn đã tự xóa, để chặn đăng ký lại. Không lưu dữ liệu gốc, không khóa ngoại.
+/// </summary>
+public class BannedIdentifier
+{
+    public long Id { get; set; }
+    public BannedIdentifierType Type { get; set; }
+
+    /// <summary>HMAC-SHA256 dạng hex chữ thường (64 ký tự).</summary>
+    public required string ValueHash { get; set; }
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}

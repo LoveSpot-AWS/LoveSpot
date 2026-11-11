@@ -95,13 +95,8 @@ public static class AccountAnonymizer
         user.FullName = DeletedName;
         user.AvatarUrl = null;
         user.Bio = null;
-        // ck_users_member_profile bắt Member có giới tính và ngày sinh: tạm giữ hai cột này với Member cho tới khi
-        // duyệt đổi CHECK (cho phép trống khi deleted_at có giá trị).
-        if (user.Role != UserRole.Member)
-        {
-            user.GenderId = null;
-            user.BirthDate = null;
-        }
+        user.GenderId = null;
+        user.BirthDate = null;
         user.DeletedAt = now;
     }
 }

@@ -20,6 +20,8 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
   `action = restore`, `restored_from_log_id` khi khôi phục từ nhật ký (BR-ADM-06). Local của máy dev đã chạy cả hai lần.
 - [ ] Admin đầu tiên của môi trường thật do đội vận hành tạo trực tiếp (BR-ADM-13): tạo user ở Cognito, rồi thêm dòng `users`
   (`role = admin`, `cognito_sub` lấy từ Cognito) bằng SQL.
+- [ ] Đặt `Security__IdentifierHashKey` (tối thiểu 32 ký tự, giữ trong Secrets Manager, không đổi sau khi dùng) trên mọi môi trường thật:
+  thiếu khóa thì hoàn tất hồ sơ, tạo tài khoản Shop trả lỗi cấu hình (BR-ACC-19). Đổi khóa làm mất tác dụng các bản băm đã lưu.
 - [ ] Đặt `accounts.policy_version` trên môi trường thật bằng `PUT /api/admin/settings/accounts.policy_version` (chưa có dòng thì tạo mới);
   trước khi đặt, hoàn tất hồ sơ trả `SYS_SETTING_MISSING`.
 

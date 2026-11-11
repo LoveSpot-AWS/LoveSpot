@@ -44,6 +44,12 @@ public interface IUserRepository
     /// <summary>Lần đồng ý gần nhất chưa rút.</summary>
     Task<Consent?> GetLatestConsentAsync(Guid userId, CancellationToken ct);
 
+    /// <summary>BR-ACC-19: một trong các bản băm đã bị chặn đăng ký lại.</summary>
+    Task<bool> AnyBannedIdentifierAsync(IReadOnlyCollection<string> valueHashes, CancellationToken ct);
+
+    /// <summary>Thêm bản băm bị chặn nếu chưa có (vào unit of work).</summary>
+    Task AddBannedIdentifierIfMissingAsync(BannedIdentifierType type, string valueHash, CancellationToken ct);
+
     /// <summary>Các lần đồng ý chưa rút, có theo dõi thay đổi (rút lại đồng ý, BR-ACC-17).</summary>
     Task<IReadOnlyList<Consent>> GetActiveConsentsForUpdateAsync(Guid userId, CancellationToken ct);
 }
@@ -114,6 +120,17 @@ public sealed class UserRepository(AppDbContext db) : IUserRepository
     }
 
     public void AddConsent(Consent consent) => db.Consents.Add(consent);
+
+    public Task<bool> AnyBannedIdentifierAsync(IReadOnlyCollection<string> valueHashes, CancellationToken ct) =>
+        db.BannedIdentifiers.AnyAsync(b => valueHashes.Contains(b.ValueHash), ct);
+
+    public async Task AddBannedIdentifierIfMissingAsync(BannedIdentifierType type, string valueHash, CancellationToken ct)
+    {
+        if (!await db.BannedIdentifiers.AnyAsync(b => b.ValueHash == valueHash, ct))
+        {
+            db.BannedIdentifiers.Add(new BannedIdentifier { Type = type, ValueHash = valueHash });
+        }
+    }
 
     public async Task<IReadOnlyList<Consent>> GetActiveConsentsForUpdateAsync(Guid userId, CancellationToken ct) =>
         await db.Consents.Where(c => c.UserId == userId && c.RevokedAt == null).ToListAsync(ct);
