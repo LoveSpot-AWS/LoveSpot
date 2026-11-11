@@ -95,6 +95,7 @@ public static class BusinessRegistration
         services.AddScoped<IDevModerationTools, DevModerationTools>();
 
         services.AddScoped<IPlaceEditService, PlaceEditService>();
+        services.AddScoped<IPlaceImportService, PlaceImportService>();
         services.AddScoped<SettingValidator>();
         services.AddScoped<ISettingsService, SettingsService>();
         services.AddScoped<IAdminUserService, AdminUserService>();

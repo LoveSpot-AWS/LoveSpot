@@ -1,0 +1,394 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using Lovespot.Business.Common;
+using Lovespot.DataAccess.Entities;
+using Lovespot.DataAccess.Locking;
+using Lovespot.DataAccess.Persistence;
+using Lovespot.DataAccess.Repositories;
+
+namespace Lovespot.Business.Places;
+
+// Nạp địa điểm có sẵn từ CSV (BR-PLC-01, BR-PLC-17, BR-PLC-18). Định dạng: docs/places-import-format.md.
+
+/// <summary>Một dòng CSV đã tách cột, kèm số dòng bắt đầu trong file (dòng tiêu đề là 1).</summary>
+public sealed record CsvRecord(int Line, IReadOnlyList<string> Fields);
+
+/// <summary>Đọc CSV theo RFC 4180: nháy kép bao giá trị, "" là một dấu nháy, giá trị trong nháy được xuống dòng.</summary>
+public static class Csv
+{
+    public static IReadOnlyList<CsvRecord> Parse(string text)
+    {
+        var records = new List<CsvRecord>();
+        var fields = new List<string>();
+        var field = new StringBuilder();
+        var quoted = false;
+        var line = 1;
+        var recordLine = 1;
+        var i = text.Length > 0 && text[0] == '﻿' ? 1 : 0;
+
+        void EndField()
+        {
+            fields.Add(field.ToString());
+            field.Clear();
+        }
+
+        void EndRecord()
+        {
+            EndField();
+            if (fields.Count > 1 || fields[0].Length > 0)
+            {
+                records.Add(new CsvRecord(recordLine, fields.ToList()));
+            }
+
+            fields.Clear();
+        }
+
+        for (; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (quoted)
+            {
+                if (c == '"')
+                {
+                    if (i + 1 < text.Length && text[i + 1] == '"')
+                    {
+                        field.Append('"');
+                        i++;
+                    }
+                    else
+                    {
+                        quoted = false;
+                    }
+                }
+                else
+                {
+                    if (c == '\n') line++;
+                    field.Append(c);
+                }
+            }
+            else if (c == '"' && field.Length == 0)
+            {
+                quoted = true;
+            }
+            else if (c == ',')
+            {
+                EndField();
+            }
+            else if (c == '\n' || c == '\r')
+            {
+                if (c == '\r' && i + 1 < text.Length && text[i + 1] == '\n') i++;
+                EndRecord();
+                line++;
+                recordLine = line;
+            }
+            else
+            {
+                field.Append(c);
+            }
+        }
+
+        if (quoted)
+        {
+            throw new FormatException($"Dòng {recordLine}: thiếu dấu nháy kép đóng.");
+        }
+
+        if (field.Length > 0 || fields.Count > 0)
+        {
+            EndRecord();
+        }
+
+        return records;
+    }
+}
+
+/// <summary>Một địa điểm hợp lệ đọc từ file.</summary>
+public sealed record PlaceImportRow(
+    int Line,
+    string ExternalId,
+    string Name,
+    string Address,
+    decimal Lat,
+    decimal Lng,
+    string Category,
+    IReadOnlyList<string> Tags,
+    int? PriceMin,
+    int? PriceMax,
+    string? OpenHours,
+    string? Phone,
+    IReadOnlyList<string> Images);
+
+public sealed record PlaceImportError(int Line, string? ExternalId, IReadOnlyList<string> Errors);
+
+/// <summary>Kiểm tra từng dòng theo docs/places-import-format.md. BR-PLC-18: thiếu địa chỉ, tọa độ, danh mục thì bỏ dòng, không điền giá trị giả.</summary>
+public static class PlaceImportParser
+{
+    public static readonly string[] Columns =
+        ["external_id", "name", "address", "lat", "lng", "category", "tags", "price_min", "price_max", "open_hours", "phone", "images"];
+
+    public static readonly string[] RequiredColumns = ["external_id", "name", "address", "lat", "lng", "category"];
+
+    /// <summary>Đọc cả file: tách dòng hợp lệ và dòng lỗi. Ném <see cref="FormatException"/> khi thiếu cột hay sai cấu trúc CSV.</summary>
+    public static (IReadOnlyList<PlaceImportRow> Rows, IReadOnlyList<PlaceImportError> Errors) Parse(string text)
+    {
+        var records = Csv.Parse(text);
+        if (records.Count == 0)
+        {
+            throw new FormatException("File trống.");
+        }
+
+        var header = records[0].Fields.Select(h => h.Trim().ToLowerInvariant()).ToList();
+        var missing = RequiredColumns.Where(c => !header.Contains(c)).ToList();
+        if (missing.Count > 0)
+        {
+            throw new FormatException("Thiếu cột bắt buộc: " + string.Join(", ", missing) + ".");
+        }
+
+        var unknown = header.Where(h => !Columns.Contains(h)).ToList();
+        if (unknown.Count > 0)
+        {
+            throw new FormatException("Cột không có trong định dạng: " + string.Join(", ", unknown) + ".");
+        }
+
+        var rows = new List<PlaceImportRow>();
+        var errors = new List<PlaceImportError>();
+        var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var record in records.Skip(1))
+        {
+            if (record.Fields.Count != header.Count)
+            {
+                errors.Add(new(record.Line, null, [$"Có {record.Fields.Count} cột, tiêu đề có {header.Count} cột."]));
+                continue;
+            }
+
+            var get = (string column) => header.IndexOf(column) is var i and >= 0 ? record.Fields[i].Trim() : string.Empty;
+            var (row, rowErrors) = ParseRow(record.Line, get);
+            if (row is not null && seen.TryGetValue(row.ExternalId, out var firstLine))
+            {
+                rowErrors = [.. rowErrors, $"external_id trùng với dòng {firstLine}."];
+                row = null;
+            }
+
+            if (row is null)
+            {
+                errors.Add(new(record.Line, NullIfEmpty(get("external_id")), rowErrors));
+            }
+            else
+            {
+                seen[row.ExternalId] = row.Line;
+                rows.Add(row);
+            }
+        }
+
+        return (rows, errors);
+    }
+
+    public static (PlaceImportRow? Row, IReadOnlyList<string> Errors) ParseRow(int line, Func<string, string> get)
+    {
+        var errors = new List<string>();
+
+        string Required(string column, int max)
+        {
+            var v = get(column);
+            if (v.Length == 0) errors.Add($"Thiếu {column}.");
+            else if (v.Length > max) errors.Add($"{column} dài quá {max} ký tự.");
+            return v;
+        }
+
+        decimal Coordinate(string column, decimal limit)
+        {
+            var v = get(column);
+            if (v.Length == 0)
+            {
+                errors.Add($"Thiếu {column}.");
+                return 0;
+            }
+
+            if (!decimal.TryParse(v, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var d)
+                || d < -limit || d > limit || decimal.Round(d, 6) != d)
+            {
+                errors.Add($"{column} phải là số từ {-limit} đến {limit}, tối đa 6 chữ số thập phân.");
+            }
+
+            return d;
+        }
+
+        int? Price(string column)
+        {
+            var v = get(column);
+            if (v.Length == 0) return null;
+            if (int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return n;
+            errors.Add($"{column} phải là số nguyên không âm.");
+            return null;
+        }
+
+        IReadOnlyList<string> List(string column) =>
+            get(column).Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+        var externalId = Required("external_id", 100);
+        var name = Required("name", 200);
+        var address = Required("address", 500);
+        var lat = Coordinate("lat", 90);
+        var lng = Coordinate("lng", 180);
+        var category = Required("category", 100);
+        var priceMin = Price("price_min");
+        var priceMax = Price("price_max");
+        if (priceMin is { } min && priceMax is { } max && max < min)
+        {
+            errors.Add("price_max phải lớn hơn hoặc bằng price_min.");
+        }
+
+        var tags = List("tags").Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (tags.Count > 20) errors.Add("Quá 20 tag.");
+        if (tags.Any(t => t.Length > 100)) errors.Add("Tên tag dài quá 100 ký tự.");
+
+        var images = List("images");
+        if (images.Count > 10) errors.Add("Quá 10 ảnh.");
+        if (images.Any(u => u.Length > 500 || !Uri.TryCreate(u, UriKind.Absolute, out var uri) || (uri.Scheme != "http" && uri.Scheme != "https")))
+        {
+            errors.Add("Ảnh phải là URL http hoặc https, tối đa 500 ký tự.");
+        }
+
+        string? openHours = NullIfEmpty(get("open_hours"));
+        if (openHours is not null)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(openHours);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object) errors.Add("open_hours phải là JSON object.");
+                else openHours = doc.RootElement.GetRawText();
+            }
+            catch (JsonException)
+            {
+                errors.Add("open_hours không phải JSON hợp lệ.");
+            }
+        }
+
+        var phone = NullIfEmpty(get("phone"));
+        if (phone is { Length: > 20 }) errors.Add("phone dài quá 20 ký tự.");
+
+        return errors.Count > 0
+            ? (null, errors)
+            : (new PlaceImportRow(line, externalId, name, address, lat, lng, category, tags, priceMin, priceMax, openHours, phone, images), errors);
+    }
+
+    private static string? NullIfEmpty(string s) => s.Length == 0 ? null : s;
+}
+
+/// <param name="SkippedExisting">external_id đã có trong hệ thống (kể cả đã xóa mềm): bỏ qua, không sửa.</param>
+public sealed record PlaceImportReport(
+    bool DryRun,
+    int TotalRows,
+    int ValidRows,
+    int PlacesCreated,
+    int SkippedExisting,
+    IReadOnlyList<string> CategoriesCreated,
+    IReadOnlyList<string> TagsCreated,
+    int ImagesCreated,
+    IReadOnlyList<PlaceImportError> Errors);
+
+public interface IPlaceImportService
+{
+    Task<PlaceImportReport> ImportAsync(string csvText, bool dryRun, CancellationToken ct);
+}
+
+/// <summary>
+/// BR-PLC-17: nạp địa điểm do đội vận hành chạy bằng script; chạy lại không tạo trùng theo external_id (BR-PLC-01); người thực
+/// hiện trong nhật ký là import (BR-ADM-03). BR-PLC-18: chỉ nạp dòng đủ địa chỉ, tọa độ, danh mục. Địa điểm đã có thì bỏ qua để
+/// không ghi đè thông tin Staff, Shop đã sửa (BR-PLC-15) hay trạng thái ẩn (BR-PLC-16). Cả lần nạp trong một transaction;
+/// chạy thử thì làm y như thật rồi hủy transaction, nên thống kê đúng như lần chạy thật.
+/// </summary>
+public sealed class PlaceImportService(
+    IPlaceRepository places,
+    IExclusiveLock locks,
+    IUnitOfWork unitOfWork,
+    IAuditActorScope auditActor,
+    TimeProvider clock) : IPlaceImportService
+{
+    /// <summary>Hai lần nạp không chạy cùng lúc.</summary>
+    public const long ImportLockKey = 7103;
+
+    public async Task<PlaceImportReport> ImportAsync(string csvText, bool dryRun, CancellationToken ct)
+    {
+        var (rows, errors) = PlaceImportParser.Parse(csvText);
+        auditActor.ActAsImport();
+        PlaceImportReport? report = null;
+
+        async Task Work(CancellationToken c)
+        {
+            var now = clock.GetUtcNow().UtcDateTime;
+            var existing = await places.GetExistingExternalIdsAsync(rows.Select(r => r.ExternalId).ToList(), c);
+            var toCreate = rows.Where(r => !existing.Contains(r.ExternalId)).ToList();
+
+            // Danh mục, tag chưa có thì tạo trước để có id.
+            var categories = (await places.GetCategoriesAsync(c)).ToDictionary(x => x.Name, StringComparer.OrdinalIgnoreCase);
+            var tags = (await places.GetPlaceTagCatalogAsync(c)).ToDictionary(x => x.Name, StringComparer.OrdinalIgnoreCase);
+            var newCategories = new List<string>();
+            var newTags = new List<string>();
+            foreach (var name in toCreate.Select(r => r.Category).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (!categories.ContainsKey(name))
+                {
+                    var category = new Category { Name = name, CreatedAt = now };
+                    places.AddCategory(category);
+                    categories[name] = category;
+                    newCategories.Add(name);
+                }
+            }
+
+            foreach (var name in toCreate.SelectMany(r => r.Tags).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (!tags.ContainsKey(name))
+                {
+                    var tag = new Tag { Name = name, Type = TagType.Place, CreatedAt = now };
+                    places.AddTagToCatalog(tag);
+                    tags[name] = tag;
+                    newTags.Add(name);
+                }
+            }
+
+            await unitOfWork.SaveChangesAsync(c);
+
+            var images = 0;
+            foreach (var row in toCreate)
+            {
+                var place = new Place
+                {
+                    ExternalId = row.ExternalId,
+                    Name = row.Name,
+                    Address = row.Address,
+                    Lat = row.Lat,
+                    Lng = row.Lng,
+                    CategoryId = categories[row.Category].Id,
+                    PriceMin = row.PriceMin,
+                    PriceMax = row.PriceMax,
+                    OpenHours = row.OpenHours,
+                    Phone = row.Phone,
+                    Source = PlaceSource.Imported,
+                    Status = PlaceStatus.Active,
+                    SourceUpdatedAt = now,
+                    CreatedAt = now,
+                };
+                places.Add(place);
+                places.AddTags(row.Tags.Select(t => new PlaceTag { PlaceId = place.Id, TagId = tags[t].Id, CreatedAt = now }));
+                places.AddImages(row.Images.Select((url, i) => new PlaceImage { PlaceId = place.Id, Url = url, SortOrder = i, CreatedAt = now }));
+                images += row.Images.Count;
+            }
+
+            report = new PlaceImportReport(
+                dryRun, rows.Count + errors.Count, rows.Count, toCreate.Count, rows.Count - toCreate.Count,
+                newCategories, newTags, images, errors);
+        }
+
+        if (dryRun)
+        {
+            await locks.RunAndRollbackAsync(ImportLockKey, Work, ct);
+        }
+        else
+        {
+            await locks.RunAsync(ImportLockKey, Work, ct);
+        }
+
+        return report!;
+    }
+}

@@ -55,6 +55,14 @@ public interface IPlaceRepository
 
     void AddTags(IEnumerable<PlaceTag> tags);
 
+    /// <summary>external_id đã có trong bảng places (kể cả địa điểm đã xóa mềm), trong danh sách cho trước.</summary>
+    Task<HashSet<string>> GetExistingExternalIdsAsync(IReadOnlyCollection<string> externalIds, CancellationToken ct);
+
+    void AddCategory(Category category);
+
+    /// <summary>Thêm tag vào danh mục tags (không gắn vào địa điểm).</summary>
+    void AddTagToCatalog(Tag tag);
+
     /// <summary>Thay toàn bộ ảnh của địa điểm theo thứ tự cho trước (xóa dòng cũ, thêm dòng mới).</summary>
     Task ReplaceImagesAsync(Guid placeId, IReadOnlyList<string> urls, CancellationToken ct);
 
@@ -177,6 +185,23 @@ public sealed class PlaceRepository(AppDbContext db) : IPlaceRepository
     public void AddImages(IEnumerable<PlaceImage> images) => db.PlaceImages.AddRange(images);
 
     public void AddTags(IEnumerable<PlaceTag> tags) => db.PlaceTags.AddRange(tags);
+
+    public async Task<HashSet<string>> GetExistingExternalIdsAsync(IReadOnlyCollection<string> externalIds, CancellationToken ct)
+    {
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var chunk in externalIds.Chunk(1000))
+        {
+            found.UnionWith(await db.Places.IgnoreQueryFilters().AsNoTracking()
+                .Where(p => p.ExternalId != null && chunk.Contains(p.ExternalId))
+                .Select(p => p.ExternalId!).ToListAsync(ct));
+        }
+
+        return found;
+    }
+
+    public void AddCategory(Category category) => db.Categories.Add(category);
+
+    public void AddTagToCatalog(Tag tag) => db.Tags.Add(tag);
 
     public async Task ReplaceImagesAsync(Guid placeId, IReadOnlyList<string> urls, CancellationToken ct)
     {

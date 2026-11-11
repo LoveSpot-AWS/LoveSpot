@@ -5,6 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Lovespot.Api\Lovespot.Api.csproj" />
+    <!-- Alias riêng: Tools cũng có lớp Program như Api. -->
+    <ProjectReference Include="..\..\src\Lovespot.Tools\Lovespot.Tools.csproj" Aliases="tools" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
@@ -13,5 +15,8 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="Data/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

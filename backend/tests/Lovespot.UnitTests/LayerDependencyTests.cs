@@ -31,6 +31,11 @@ public class LayerDependencyTests
         Assert.Equal(new[] { "Lovespot.DataAccess" }, LovespotReferences(Business));
     }
 
+    /// <summary>Script dòng lệnh đứng cùng vị trí lớp API: chỉ gọi lớp Business.</summary>
+    [Fact]
+    public void Tools_only_uses_Business() =>
+        Assert.Equal(new[] { "Lovespot.Business" }, LovespotReferences(Assembly.Load("Lovespot.Tools")));
+
     [Fact]
     public void DataAccess_uses_no_other_layer()
     {

@@ -22,6 +22,12 @@ public interface IExclusiveLock
     /// Giữ thêm một khóa trong transaction đang chạy (bên trong RunAsync hoặc TryRunAsync); nhả khi transaction kết thúc.
     /// Nhiều khóa thì luôn lấy theo cùng một thứ tự để không deadlock.
     /// </summary>
+    /// <summary>
+    /// Như <see cref="RunAsync"/> nhưng cuối cùng hủy transaction thay vì commit: dùng cho chạy thử (dry-run) để mọi bước, kể cả
+    /// ràng buộc của cơ sở dữ liệu, chạy y như thật mà không ghi gì.
+    /// </summary>
+    Task RunAndRollbackAsync(long lockKey, Func<CancellationToken, Task> work, CancellationToken ct);
+
     Task LockAsync(long lockKey, CancellationToken ct);
 }
 
@@ -55,6 +61,17 @@ public sealed class PostgresExclusiveLock(AppDbContext db) : IExclusiveLock
         }
 
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({lockKey})", ct);
+    }
+
+    public async Task RunAndRollbackAsync(long lockKey, Func<CancellationToken, Task> work, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({lockKey})", ct);
+
+        await work(ct);
+        await db.SaveChangesAsync(ct);
+        await tx.RollbackAsync(ct);
+        db.ChangeTracker.Clear();
     }
 
     public async Task RunAsync(long lockKey, Func<CancellationToken, Task> work, CancellationToken ct)

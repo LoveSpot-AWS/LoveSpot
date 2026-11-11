@@ -1,0 +1,90 @@
+using System.Text;
+using Lovespot.Business;
+using Lovespot.Business.Common;
+using Lovespot.Business.Notifications;
+using Lovespot.Business.Places;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+// Script dòng lệnh cho đội vận hành. Lệnh:
+//   import-places <file.csv> [--dry-run]   Nạp địa điểm theo docs/places-import-format.md (BR-PLC-17, BR-PLC-18).
+// Chuỗi kết nối: ConnectionStrings__Default, hoặc appsettings.{DOTNET_ENVIRONMENT}.json.
+// Mã thoát: 0 chạy xong, 1 sai tham số hoặc file, 2 lỗi cơ sở dữ liệu.
+
+Console.OutputEncoding = Encoding.UTF8;
+if (args.Length < 2 || args[0] != "import-places" || args.Skip(2).Any(a => a != "--dry-run"))
+{
+    Console.Error.WriteLine("Cách dùng: Lovespot.Tools import-places <file.csv> [--dry-run]");
+    return 1;
+}
+
+var path = args[1];
+var dryRun = args.Contains("--dry-run");
+if (!File.Exists(path))
+{
+    Console.Error.WriteLine($"Không tìm thấy file: {path}");
+    return 1;
+}
+
+var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+{
+    ContentRootPath = AppContext.BaseDirectory,
+    Args = [],
+});
+builder.Services.AddBusiness(builder.Configuration);
+builder.Services.AddSingleton<ICurrentUser, NoCurrentUser>();
+builder.Services.AddSingleton<IRealtimePusher, NoRealtimePusher>();
+builder.Services.AddSingleton<IExternalIdentityProvider, NoExternalIdentity>();
+using var host = builder.Build();
+
+using var scope = host.Services.CreateScope();
+var importer = scope.ServiceProvider.GetRequiredService<IPlaceImportService>();
+PlaceImportReport report;
+try
+{
+    report = await importer.ImportAsync(await File.ReadAllTextAsync(path, Encoding.UTF8), dryRun, CancellationToken.None);
+}
+catch (FormatException ex)
+{
+    Console.Error.WriteLine("File không hợp lệ: " + ex.Message);
+    return 1;
+}
+catch (Exception ex) when (ex is not OutOfMemoryException)
+{
+    Console.Error.WriteLine("Lỗi khi ghi cơ sở dữ liệu, không có thay đổi nào được ghi: " + ex.GetBaseException().Message);
+    return 2;
+}
+
+Console.WriteLine(dryRun ? "== CHẠY THỬ (không ghi gì) ==" : "== ĐÃ NẠP ==");
+Console.WriteLine($"Dòng dữ liệu: {report.TotalRows} (hợp lệ {report.ValidRows}, lỗi {report.Errors.Count})");
+Console.WriteLine($"Địa điểm tạo mới: {report.PlacesCreated}; đã có, bỏ qua: {report.SkippedExisting}; ảnh: {report.ImagesCreated}");
+Console.WriteLine($"Danh mục tạo mới: {report.CategoriesCreated.Count}{List(report.CategoriesCreated)}");
+Console.WriteLine($"Tag tạo mới: {report.TagsCreated.Count}{List(report.TagsCreated)}");
+foreach (var error in report.Errors)
+{
+    Console.WriteLine($"  Dòng {error.Line}{(error.ExternalId is null ? "" : $" ({error.ExternalId})")}: {string.Join(" ", error.Errors)}");
+}
+
+return 0;
+
+static string List(IReadOnlyList<string> names) => names.Count == 0 ? "" : " – " + string.Join(", ", names);
+
+/// <summary>Script không có người dùng đăng nhập; người thực hiện trong nhật ký do service đặt (import).</summary>
+internal sealed class NoCurrentUser : ICurrentUser
+{
+    public Guid? UserId => null;
+    public string? Role => null;
+    public string? Status => null;
+}
+
+/// <summary>Không có danh tính đăng nhập.</summary>
+internal sealed class NoExternalIdentity : IExternalIdentityProvider
+{
+    public Task<ExternalIdentity?> GetAsync(CancellationToken ct) => Task.FromResult<ExternalIdentity?>(null);
+}
+
+/// <summary>Nạp dữ liệu không gửi thông báo thời gian thực.</summary>
+internal sealed class NoRealtimePusher : IRealtimePusher
+{
+    public Task PushAsync(Guid userId, string eventName, object payload, CancellationToken ct) => Task.CompletedTask;
+}

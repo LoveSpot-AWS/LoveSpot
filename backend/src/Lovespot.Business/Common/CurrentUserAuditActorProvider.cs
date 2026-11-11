@@ -15,6 +15,9 @@ public interface IAuditActorScope
     /// <summary>Thay đổi đến từ thông báo của cổng thanh toán (BR-ADM-03).</summary>
     void ActAsPaymentGateway();
 
+    /// <summary>Thay đổi do script nạp dữ liệu (BR-ADM-03, BR-PLC-17).</summary>
+    void ActAsImport();
+
     /// <summary>Lý do của thao tác, ghi vào audit_logs.reason (ví dụ Admin xác nhận hoàn tiền, BR-AI-13).</summary>
     void WithReason(string reason);
 }
@@ -27,11 +30,14 @@ public sealed class CurrentUserAuditActorProvider(ICurrentUser currentUser) : IA
 {
     private Guid? _actingUserId;
     private bool _paymentGateway;
+    private bool _import;
     private string? _reason;
 
     public void ActAsUser(Guid userId) => _actingUserId = userId;
 
     public void ActAsPaymentGateway() => _paymentGateway = true;
+
+    public void ActAsImport() => _import = true;
 
     public void WithReason(string reason) => _reason = reason;
 
@@ -40,6 +46,11 @@ public sealed class CurrentUserAuditActorProvider(ICurrentUser currentUser) : IA
         if (_paymentGateway)
         {
             return (AuditActorType.PaymentGateway, null);
+        }
+
+        if (_import)
+        {
+            return (AuditActorType.Import, null);
         }
 
         return (_actingUserId ?? currentUser.UserId) is { } id ? (AuditActorType.User, id) : (AuditActorType.System, null);
