@@ -91,7 +91,8 @@ public interface IExternalIdentityProvider
 }
 
 /// <summary>Tài khoản ứng với một danh tính đăng nhập: id, vai trò, trạng thái đọc từ bảng users.</summary>
-public sealed record AccountContext(Guid UserId, string Role, string Status);
+/// <param name="ConsentRequired">Member, Shop chưa đồng ý phiên bản chính sách hiện hành (BR-ADM-15, BR-ACC-02).</param>
+public sealed record AccountContext(Guid UserId, string Role, string Status, bool ConsentRequired);
 
 /// <summary>Lớp API gọi ở mỗi request đã xác thực để biết người gọi là ai trong Lovespot.</summary>
 public interface IAccountContextResolver

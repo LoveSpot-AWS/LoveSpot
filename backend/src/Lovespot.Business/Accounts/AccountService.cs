@@ -20,8 +20,15 @@ public sealed record RestrictionDto(string Type, string Reason, DateTime StartAt
 /// <param name="ProfileCompleted">false: chưa có dòng users, web chuyển sang màn hình hoàn tất hồ sơ.</param>
 /// <param name="Reactivated">true khi lần đăng nhập này mở lại tài khoản tự khóa (BR-ACC-08).</param>
 /// <param name="Restriction">Có khi tài khoản đang bị khóa: lý do và thời hạn cho màn hình giới hạn (BR-MOD-09).</param>
+/// <param name="ConsentRequired">true: phải đồng ý phiên bản chính sách mới (BR-ADM-15) qua POST /api/me/consents.</param>
+/// <param name="PolicyVersion">Phiên bản chính sách hiện hành, để web hiện đúng bản cần đồng ý.</param>
 public sealed record SignInResultDto(
-    bool ProfileCompleted, string? Status, bool Reactivated, RestrictionDto? Restriction);
+    bool ProfileCompleted, string? Status, bool Reactivated, RestrictionDto? Restriction,
+    bool ConsentRequired = false, string? PolicyVersion = null);
+
+public sealed record ConsentRequest(string PolicyVersion);
+
+public sealed record ConsentDto(string PolicyVersion, DateTime ConsentedAt);
 
 public sealed record AccountDto(
     Guid Id,
@@ -115,6 +122,7 @@ public interface IAccountService
     Task<AccountDto> GetMeAsync(CancellationToken ct);
     Task<AccountDto> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken ct);
     Task<DeactivateResultDto> DeactivateAsync(DeactivateRequest request, CancellationToken ct);
+    Task<ConsentDto> ConsentAsync(ConsentRequest request, CancellationToken ct);
 }
 
 /// <summary>Module Accounts: UC-ACC-01 (phần backend), UC-ACC-02 (mở lại khi đăng nhập), UC-ACC-04, UC-ACC-06.</summary>
@@ -159,7 +167,8 @@ public sealed class AccountService(
         var user = await users.GetForUpdateAsync(userId, ct) ?? throw AccountNotFound();
         var reactivated = false;
 
-        if (user.Status == UserStatus.Deactivated)
+        // BR-ADM-13: Staff bị Admin vô hiệu không tự mở khi đăng nhập.
+        if (ReactivationPolicy.ReactivatesOnSignIn(user.Role, user.Status))
         {
             user.Status = UserStatus.Active;
             user.DeactivatedAt = null;
@@ -178,7 +187,11 @@ public sealed class AccountService(
             }
         }
 
-        return new SignInResultDto(true, AccountContextResolver.ToStatus(user.Status), reactivated, restriction);
+        var policyVersion = await settings.GetOptionalAsync<string>(SettingKeys.PolicyVersion, ct);
+        var consent = await users.GetLatestConsentAsync(user.Id, ct);
+        return new SignInResultDto(
+            true, AccountContextResolver.ToStatus(user.Status), reactivated, restriction,
+            policyVersion is not null && ConsentPolicy.IsRequired(user.Role, consent?.PolicyVersion, policyVersion), policyVersion);
     }
 
     /// <summary>
@@ -334,6 +347,34 @@ public sealed class AccountService(
         await unitOfWork.SaveChangesAsync(ct);
 
         return new DeactivateResultDto(ownUpcoming.Count);
+    }
+
+    /// <summary>
+    /// BR-ACC-02, BR-ADM-15: đồng ý phiên bản chính sách hiện hành; lưu phiên bản và thời điểm. Gọi lại khi đã đồng ý
+    /// đúng phiên bản thì không thêm dòng mới. Tài khoản bị khóa cũng gọi được (để vào màn hình giới hạn).
+    /// </summary>
+    public async Task<ConsentDto> ConsentAsync(ConsentRequest request, CancellationToken ct)
+    {
+        var user = await users.GetAsync(RequireUserId(), ct) ?? throw AccountNotFound();
+        EnsureMemberOrShop(user);
+        var current = await settings.GetRequiredAsync<string>(SettingKeys.PolicyVersion, ct);
+        if (request.PolicyVersion != current)
+        {
+            throw new AppException(
+                "ACC_POLICY_VERSION_MISMATCH", "Chính sách đã có phiên bản mới; hãy xem và đồng ý lại.",
+                details: new Dictionary<string, object?> { ["currentVersion"] = current });
+        }
+
+        var latest = await users.GetLatestConsentAsync(user.Id, ct);
+        if (latest is not null && latest.PolicyVersion == current)
+        {
+            return new ConsentDto(latest.PolicyVersion, latest.CreatedAt);
+        }
+
+        var consent = new Consent { UserId = user.Id, PolicyVersion = current, CreatedAt = clock.GetUtcNow().UtcDateTime };
+        users.AddConsent(consent);
+        await unitOfWork.SaveChangesAsync(ct);
+        return new ConsentDto(consent.PolicyVersion, consent.CreatedAt);
     }
 
     private async Task<AccountDto> GetAccountAsync(Guid userId, CancellationToken ct)

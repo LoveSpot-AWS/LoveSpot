@@ -1,4 +1,6 @@
 using FluentValidation;
+using Lovespot.Business.Admin;
+using Lovespot.Business.Admin.Restore;
 using Lovespot.Business.Accounts;
 using Lovespot.Business.AiPlans;
 using Lovespot.Business.Billing;
@@ -89,6 +91,15 @@ public static class BusinessRegistration
         services.AddScoped<IAppealService, AppealService>();
         services.AddScoped<ModerationMaintenance>();
         services.AddScoped<IDevModerationTools, DevModerationTools>();
+
+        services.AddScoped<IPlaceEditService, PlaceEditService>();
+        services.AddScoped<SettingValidator>();
+        services.AddScoped<ISettingsService, SettingsService>();
+        services.AddScoped<IAdminUserService, AdminUserService>();
+        services.AddScoped<IStatsService, StatsService>();
+        services.AddScoped<RestoreRules>();
+        services.AddScoped<RestorePlanner>();
+        services.AddScoped<IAuditLogService, AuditLogService>();
 
         // Việc định kỳ.
         services.AddSingleton<IScheduledJobRunner, ScheduledJobRunner>();

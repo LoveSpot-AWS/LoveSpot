@@ -55,6 +55,12 @@ public interface IPlaceRepository
 
     void AddTags(IEnumerable<PlaceTag> tags);
 
+    /// <summary>Thay toàn bộ ảnh của địa điểm theo thứ tự cho trước (xóa dòng cũ, thêm dòng mới).</summary>
+    Task ReplaceImagesAsync(Guid placeId, IReadOnlyList<string> urls, CancellationToken ct);
+
+    /// <summary>Thay toàn bộ tag: thêm tag mới, bỏ tag không còn chọn.</summary>
+    Task ReplaceTagsAsync(Guid placeId, IReadOnlyCollection<int> tagIds, CancellationToken ct);
+
     Task<IReadOnlyList<Category>> GetCategoriesAsync(CancellationToken ct);
 
     Task<bool> CategoryExistsAsync(int id, CancellationToken ct);
@@ -171,6 +177,20 @@ public sealed class PlaceRepository(AppDbContext db) : IPlaceRepository
     public void AddImages(IEnumerable<PlaceImage> images) => db.PlaceImages.AddRange(images);
 
     public void AddTags(IEnumerable<PlaceTag> tags) => db.PlaceTags.AddRange(tags);
+
+    public async Task ReplaceImagesAsync(Guid placeId, IReadOnlyList<string> urls, CancellationToken ct)
+    {
+        db.PlaceImages.RemoveRange(await db.PlaceImages.Where(i => i.PlaceId == placeId).ToListAsync(ct));
+        db.PlaceImages.AddRange(urls.Select((url, i) => new PlaceImage { PlaceId = placeId, Url = url, SortOrder = i }));
+    }
+
+    public async Task ReplaceTagsAsync(Guid placeId, IReadOnlyCollection<int> tagIds, CancellationToken ct)
+    {
+        var current = await db.PlaceTags.Where(t => t.PlaceId == placeId).ToListAsync(ct);
+        db.PlaceTags.RemoveRange(current.Where(t => !tagIds.Contains(t.TagId)));
+        db.PlaceTags.AddRange(tagIds.Where(id => current.All(t => t.TagId != id))
+            .Select(id => new PlaceTag { PlaceId = placeId, TagId = id }));
+    }
 
     public async Task<IReadOnlyList<Category>> GetCategoriesAsync(CancellationToken ct) =>
         await db.Categories.AsNoTracking().OrderBy(c => c.Name).ToListAsync(ct);

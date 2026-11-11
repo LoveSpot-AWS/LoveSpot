@@ -1,0 +1,348 @@
+# Admin – tài khoản và Staff, tham số vận hành, sửa địa điểm, thống kê, nhật ký và khôi phục từ nhật ký.
+# Cần: API ở Development (Identity:Admin = Fake), đã chạy dev_seed.sql (dev-admin, dev-staff),
+# đã chạy lại db/sql/001_audit_logs.sql (trigger ghi action = restore, restored_from_log_id).
+# Cần một địa điểm active: điền @placeId (GET /api/places).
+# Chạy lần lượt từ trên xuống. Thử lại từ đầu thì đổi @run sang giá trị mới.
+
+@baseUrl = http://localhost:5080
+@run = adm-demo-1
+@placeId = 00000000-0000-0000-0000-000000000000
+
+### ---------- Chuẩn bị ----------
+
+# @name admin
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "dev-admin", "email": "admin@lovespot.local" }
+
+###
+# @name staff
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "dev-staff", "email": "staff@lovespot.local" }
+
+###
+# @name genders
+GET {{baseUrl}}/api/genders
+
+###
+# @name memberA
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-a", "email": "{{run}}-a@lovespot.local" }
+
+###
+# @name profileA
+POST {{baseUrl}}/api/me/profile
+Authorization: Bearer {{memberA.response.body.accessToken}}
+Content-Type: application/json
+
+{ "fullName": "Thanh Viên A", "birthDate": "1998-05-20", "genderId": {{genders.response.body.$[0].id}}, "seekingGenderIds": [{{genders.response.body.$[1].id}}], "policyVersion": "dev-1" }
+
+###
+# @name memberB
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{run}}-b", "email": "{{run}}-b@lovespot.local" }
+
+###
+POST {{baseUrl}}/api/me/profile
+Authorization: Bearer {{memberB.response.body.accessToken}}
+Content-Type: application/json
+
+{ "fullName": "Thành Viên B", "birthDate": "1999-08-10", "genderId": {{genders.response.body.$[1].id}}, "seekingGenderIds": [{{genders.response.body.$[0].id}}], "policyVersion": "dev-1" }
+
+### ---------- Tài khoản và Staff (UC-ADM-01, BR-ADM-13) ----------
+
+### Tìm theo email, họ tên, số điện thoại hoặc id; lọc vai trò, trạng thái
+GET {{baseUrl}}/api/admin/users?q={{run}}&role=member
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Chi tiết: gói đang dùng, phiên bản chính sách đã đồng ý, số vi phạm, Couple, Shop
+GET {{baseUrl}}/api/admin/users/{{profileA.response.body.id}}
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Tạo Staff: Cognito (bản giả ở Development) tạo tài khoản đăng nhập, gửi mật khẩu tạm; dòng users vai trò staff
+# @name newStaff
+POST {{baseUrl}}/api/admin/staff
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "email": "{{run}}-staff@lovespot.local", "fullName": "Nhân Viên Mới" }
+
+### Đăng nhập thử bằng sub do Cognito giả cấp
+# @name newStaffToken
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "{{newStaff.response.body.cognitoSub}}", "email": "{{run}}-staff@lovespot.local" }
+
+###
+GET {{baseUrl}}/api/admin/me
+Authorization: Bearer {{newStaffToken.response.body.accessToken}}
+
+###
+PATCH {{baseUrl}}/api/admin/staff/{{newStaff.response.body.id}}
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "fullName": "Nhân Viên Kiểm Duyệt" }
+
+### Vô hiệu: trạng thái deactivated, khóa đăng nhập ở Cognito
+POST {{baseUrl}}/api/admin/staff/{{newStaff.response.body.id}}/disable
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Staff bị vô hiệu đăng nhập lại không tự mở (khác BR-ACC-08): reactivated = false
+POST {{baseUrl}}/api/me/sign-in
+Authorization: Bearer {{newStaffToken.response.body.accessToken}}
+
+### → 403 ACC_DISABLED
+GET {{baseUrl}}/api/admin/me
+Authorization: Bearer {{newStaffToken.response.body.accessToken}}
+
+### Chỉ Admin mở lại
+POST {{baseUrl}}/api/admin/staff/{{newStaff.response.body.id}}/enable
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Lỗi: Staff không gọi được API của Admin → 403
+GET {{baseUrl}}/api/admin/users
+Authorization: Bearer {{staff.response.body.accessToken}}
+
+### ---------- Tham số vận hành (BR-ADM-12, BR-ADM-15) ----------
+
+GET {{baseUrl}}/api/admin/settings
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Lỗi: thiếu lý do → 400 VALIDATION_FAILED
+PUT {{baseUrl}}/api/admin/settings/social.trash_retention_days
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "value": 45 }
+
+### Lỗi: gói Free phải là gói người dùng, đang bán, giá 0 → 400 ADM_SETTING_INVALID
+PUT {{baseUrl}}/api/admin/settings/billing.free_package_id
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "value": 999999, "reason": "Thử" }
+
+### Đổi phiên bản chính sách: mọi người dùng phải đồng ý lại ở lần đăng nhập kế tiếp
+PUT {{baseUrl}}/api/admin/settings/accounts.policy_version
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "value": "{{run}}-policy", "reason": "Cập nhật điều khoản dữ liệu" }
+
+### sign-in trả consentRequired = true và phiên bản cần đồng ý
+POST {{baseUrl}}/api/me/sign-in
+Authorization: Bearer {{memberA.response.body.accessToken}}
+
+### Chưa đồng ý: API cần đăng nhập trả 403 ACC_CONSENT_REQUIRED (sign-in, GET /api/me, đồng ý chính sách vẫn gọi được)
+GET {{baseUrl}}/api/me/saved-places
+Authorization: Bearer {{memberA.response.body.accessToken}}
+
+###
+POST {{baseUrl}}/api/me/consents
+Authorization: Bearer {{memberA.response.body.accessToken}}
+Content-Type: application/json
+
+{ "policyVersion": "{{run}}-policy" }
+
+### Trả phiên bản về dev-1 cho các thử nghiệm khác (người dùng đã đồng ý bản mới sẽ phải đồng ý lại dev-1)
+PUT {{baseUrl}}/api/admin/settings/accounts.policy_version
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "value": "dev-1", "reason": "Trả lại sau khi thử" }
+
+###
+POST {{baseUrl}}/api/me/consents
+Authorization: Bearer {{memberA.response.body.accessToken}}
+Content-Type: application/json
+
+{ "policyVersion": "dev-1" }
+
+### ---------- Địa điểm (BR-PLC-15) ----------
+
+### Staff, Admin sửa mọi trường và ẩn, hiện (status: active | hidden)
+PATCH {{baseUrl}}/api/admin/places/{{placeId}}
+Authorization: Bearer {{staff.response.body.accessToken}}
+Content-Type: application/json
+
+{ "phone": "0281234567", "openHours": { "mon": "08:00-22:00" } }
+
+###
+GET {{baseUrl}}/api/admin/places?status=hidden
+Authorization: Bearer {{staff.response.body.accessToken}}
+
+# Shop đã duyệt sửa quán của mình (giờ mở cửa, số điện thoại, ảnh) – xem places.http để tạo Shop:
+# PATCH /api/shop/place  { "openHours": {...}, "phone": "...", "imageUrls": ["https://..."] }
+
+### ---------- Thống kê (UC-ADM-02, BR-ADM-14) ----------
+
+### Mặc định 30 ngày gần nhất (giờ Việt Nam)
+GET {{baseUrl}}/api/admin/stats/overview
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### metric: new_users, new_couples, new_posts, bookings, reports, revenue, ai_requests
+GET {{baseUrl}}/api/admin/stats/series?metric=new_users
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### ---------- Nhật ký (UC-ADM-03) ----------
+
+GET {{baseUrl}}/api/admin/audit-logs/tables
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### ---------- Khôi phục: xung đột "đã bị sửa tiếp" (BR-ADM-06) ----------
+# A sửa hồ sơ 3 lần. Khôi phục lần sửa thứ 2 (về tên, bio của lần 1): tên không bị sửa tiếp nên áp luôn;
+# bio bị lần 3 sửa tiếp → xung đột modified_later, Admin chọn restore (lấy bio cũ) hoặc keep (giữ bio hiện tại).
+
+PATCH {{baseUrl}}/api/me/profile
+Authorization: Bearer {{memberA.response.body.accessToken}}
+Content-Type: application/json
+
+{ "fullName": "Tên Một", "bio": "Bio một" }
+
+###
+PATCH {{baseUrl}}/api/me/profile
+Authorization: Bearer {{memberA.response.body.accessToken}}
+Content-Type: application/json
+
+{ "fullName": "Tên Hai Gõ Nhầm", "bio": "Bio hai" }
+
+###
+PATCH {{baseUrl}}/api/me/profile
+Authorization: Bearer {{memberA.response.body.accessToken}}
+Content-Type: application/json
+
+{ "bio": "Bio ba" }
+
+### Nhật ký của A, mới nhất trước: [0] lần 3, [1] lần 2
+# @name logsA
+GET {{baseUrl}}/api/admin/audit-logs?table=users&recordId={{profileA.response.body.id}}&action=update
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Dữ liệu trước, sau và các cột đổi
+GET {{baseUrl}}/api/admin/audit-logs/{{logsA.response.body.$.items[1].id}}
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Xem trước: thay đổi full_name, bio; xung đột modified_later trên bio (laterLogIds), canExecute = false
+# @name preview1
+POST {{baseUrl}}/api/admin/audit-logs/{{logsA.response.body.$.items[1].id}}/restore/preview
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{}
+
+### Lỗi: chưa xử lý xung đột → 400 ADM_CONFLICT_UNRESOLVED
+POST {{baseUrl}}/api/admin/audit-logs/{{logsA.response.body.$.items[1].id}}/restore
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "reason": "Khôi phục tên gõ nhầm", "planVersion": "{{preview1.response.body.planVersion}}" }
+
+### Xem trước với lựa chọn keep: chỉ còn full_name, canExecute = true
+# @name preview2
+POST {{baseUrl}}/api/admin/audit-logs/{{logsA.response.body.$.items[1].id}}/restore/preview
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "resolutions": [ { "conflictId": "{{preview1.response.body.$.conflicts[0].id}}", "choice": "keep" } ] }
+
+### Khôi phục trọn vẹn trong một transaction; nhật ký ghi action = restore, restored_from_log_id, lý do.
+# Có ai sửa A sau lần xem trước thì 409 ADM_RESTORE_STALE, phải xem trước lại.
+POST {{baseUrl}}/api/admin/audit-logs/{{logsA.response.body.$.items[1].id}}/restore
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "reason": "Khôi phục tên gõ nhầm",
+  "planVersion": "{{preview2.response.body.planVersion}}",
+  "resolutions": [ { "conflictId": "{{preview1.response.body.$.conflicts[0].id}}", "choice": "keep" } ]
+}
+
+### Nhật ký mới nhất của A: action = restore, restoredFromLogId, reason
+GET {{baseUrl}}/api/admin/audit-logs?table=users&recordId={{profileA.response.body.id}}&pageSize=2
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### ---------- Khôi phục: xung đột "thiếu dữ liệu cha" (BR-ADM-06) ----------
+# B bình luận bài của A, B xóa bình luận, rồi A xóa bài (xóa mềm). Khôi phục bình luận thì bài cha đang bị xóa
+# → xung đột parent_missing; chọn restore_parent để khôi phục bài trước rồi tới bình luận, cùng một transaction.
+
+# @name post
+POST {{baseUrl}}/api/posts
+Authorization: Bearer {{memberA.response.body.accessToken}}
+Content-Type: application/json
+
+{ "postType": "recommend", "placeId": "{{placeId}}", "content": "Quán ngon, nhân viên dễ thương" }
+
+###
+# @name comment
+POST {{baseUrl}}/api/posts/{{post.response.body.id}}/comments
+Authorization: Bearer {{memberB.response.body.accessToken}}
+Content-Type: application/json
+
+{ "content": "Đồng ý" }
+
+###
+DELETE {{baseUrl}}/api/comments/{{comment.response.body.id}}
+Authorization: Bearer {{memberB.response.body.accessToken}}
+
+###
+DELETE {{baseUrl}}/api/posts/{{post.response.body.id}}
+Authorization: Bearer {{memberA.response.body.accessToken}}
+
+### Dòng nhật ký xóa bình luận (mới nhất)
+# @name commentLogs
+GET {{baseUrl}}/api/admin/audit-logs?table=comments&recordId={{comment.response.body.id}}
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Xem trước: parent_missing (bài đã bị xóa mềm), lựa chọn restore_parent; canExecute = false
+# @name preview3
+POST {{baseUrl}}/api/admin/audit-logs/{{commentLogs.response.body.$.items[0].id}}/restore/preview
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{}
+
+### Chọn khôi phục cả bài: steps = posts (update deleted_at) → comments (update deleted_at)
+# @name preview4
+POST {{baseUrl}}/api/admin/audit-logs/{{commentLogs.response.body.$.items[0].id}}/restore/preview
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "resolutions": [ { "conflictId": "{{preview3.response.body.$.conflicts[0].id}}", "choice": "restore_parent" } ] }
+
+###
+POST {{baseUrl}}/api/admin/audit-logs/{{commentLogs.response.body.$.items[0].id}}/restore
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "reason": "Xóa nhầm bài và bình luận",
+  "planVersion": "{{preview4.response.body.planVersion}}",
+  "resolutions": [ { "conflictId": "{{preview3.response.body.$.conflicts[0].id}}", "choice": "restore_parent" } ]
+}
+
+### Bài và bình luận hiện lại
+GET {{baseUrl}}/api/posts/{{post.response.body.id}}/comments
+Authorization: Bearer {{memberB.response.body.accessToken}}
+
+### ---------- Không khôi phục được ----------
+
+### Lỗi: hoàn tác việc thêm mới (dòng insert) → 400 ADM_NOT_RESTORABLE (BR-ADM-16)
+# @name insertLog
+GET {{baseUrl}}/api/admin/audit-logs?table=users&recordId={{profileA.response.body.id}}&action=insert
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+###
+POST {{baseUrl}}/api/admin/audit-logs/{{insertLog.response.body.$.items[0].id}}/restore/preview
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{}

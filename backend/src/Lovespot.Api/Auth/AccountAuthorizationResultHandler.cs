@@ -22,10 +22,16 @@ public sealed class AccountAuthorizationResultHandler(IProblemDetailsService pro
             return;
         }
 
-        var (code, title) = context.User.FindFirst(JwtClaims.Status)?.Value switch
+        var status = context.User.FindFirst(JwtClaims.Status)?.Value;
+        var role = context.User.FindFirst(JwtClaims.Role)?.Value;
+        var consentRequired = context.User.HasClaim(JwtClaims.ConsentRequired, "true");
+        var (code, title) = status switch
         {
             null => ("ACC_PROFILE_REQUIRED", "Cần hoàn tất hồ sơ trước."),
+            AccountStatuses.Deactivated when role is Roles.Staff or Roles.Admin =>
+                ("ACC_DISABLED", "Tài khoản đã bị vô hiệu; liên hệ Admin để mở lại."),
             AccountStatuses.Deactivated => ("ACC_DEACTIVATED", "Tài khoản đang tự khóa; đăng nhập lại để mở."),
+            _ when consentRequired => ("ACC_CONSENT_REQUIRED", "Cần đồng ý phiên bản chính sách mới trước."),
             AccountStatuses.Suspended or AccountStatuses.Banned => ("ACC_RESTRICTED", "Tài khoản đang bị khóa."),
             _ => ("AUTH_FORBIDDEN", "Không có quyền thực hiện thao tác này."),
         };

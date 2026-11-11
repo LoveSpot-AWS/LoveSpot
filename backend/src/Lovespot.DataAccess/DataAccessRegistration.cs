@@ -79,6 +79,20 @@ public static class DataAccessRegistration
             services.AddScoped<IPaymentGateway, NotConfiguredPaymentGateway>();
         }
 
+        // Quản trị tài khoản đăng nhập (Cognito, BR-ADM-13): Identity:Admin = Fake (chỉ Development; lớp API kiểm tra
+        // môi trường). Chưa gắn Cognito thì dùng bản báo lỗi.
+        if (string.Equals(configuration["Identity:Admin"], "Fake", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IIdentityAdmin, FakeIdentityAdmin>();
+        }
+        else
+        {
+            services.AddSingleton<IIdentityAdmin, NotConfiguredIdentityAdmin>();
+        }
+
+        services.AddScoped<IAdminRepository, AdminRepository>();
+        services.AddScoped<IAuditLogRepository, AuditLogRepository>();
+
         return services;
     }
 }

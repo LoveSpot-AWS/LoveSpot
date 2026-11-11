@@ -17,7 +17,10 @@ public static class JwtClaims
     public const string Role = "lovespot:role";
     public const string Status = "lovespot:status";
 
-    public static readonly string[] Internal = [UserId, Role, Status];
+    /// <summary>"true" khi phải đồng ý phiên bản chính sách mới (BR-ADM-15).</summary>
+    public const string ConsentRequired = "lovespot:consent_required";
+
+    public static readonly string[] Internal = [UserId, Role, Status, ConsentRequired];
 }
 
 /// <summary>
@@ -30,6 +33,12 @@ public static class Policies
 
     /// <summary>Có tài khoản, kể cả đang bị khóa (BR-MOD-09): xem hồ sơ của mình, kháng nghị. Tự khóa thì không.</summary>
     public const string AccountReadable = "AccountReadable";
+
+    /// <summary>
+    /// Như <see cref="AccountReadable"/> nhưng không đòi đã đồng ý chính sách mới (BR-ADM-15): GET /api/me và
+    /// API đồng ý chính sách. Mọi policy khác đều đòi đã đồng ý.
+    /// </summary>
+    public const string AccountReadableConsentPending = "AccountReadableConsentPending";
 
     public const string StaffOrAdmin = "StaffOrAdmin";
     public const string AdminOnly = "AdminOnly";

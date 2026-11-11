@@ -87,18 +87,24 @@ public static class AuthSetup
                 };
             });
 
+        // BR-ADM-15: chưa đồng ý phiên bản chính sách mới thì chỉ gọi được sign-in, GET /api/me và API đồng ý.
+        static bool ConsentOk(AuthorizationHandlerContext c) => !c.User.HasClaim(JwtClaims.ConsentRequired, "true");
+
         static void RequireAccount(AuthorizationPolicyBuilder p, params string[] statuses) =>
-            p.RequireAuthenticatedUser().RequireClaim(JwtClaims.Status, statuses);
+            p.RequireAuthenticatedUser().RequireClaim(JwtClaims.Status, statuses).RequireAssertion(ConsentOk);
 
         services.AddAuthorizationBuilder()
             // [Authorize] không ghi policy: phải có tài khoản đang active.
             .SetDefaultPolicy(new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .RequireClaim(JwtClaims.Status, AccountStatuses.Active)
+                .RequireAssertion(ConsentOk)
                 .Build())
             .AddPolicy(Policies.SignedIn, p => p.RequireAuthenticatedUser())
             .AddPolicy(Policies.AccountReadable, p => RequireAccount(
                 p, AccountStatuses.Active, AccountStatuses.Suspended, AccountStatuses.Banned))
+            .AddPolicy(Policies.AccountReadableConsentPending, p => p.RequireAuthenticatedUser().RequireClaim(
+                JwtClaims.Status, AccountStatuses.Active, AccountStatuses.Suspended, AccountStatuses.Banned))
             .AddPolicy(Policies.StaffOrAdmin, p =>
             {
                 RequireAccount(p, AccountStatuses.Active);

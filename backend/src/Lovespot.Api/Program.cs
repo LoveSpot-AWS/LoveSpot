@@ -56,6 +56,13 @@ if (string.Equals(builder.Configuration["Payments:Gateway"], "Fake", StringCompa
     throw new InvalidOperationException("Payments:Gateway = Fake chỉ dùng ở môi trường Development.");
 }
 
+// Quản trị tài khoản đăng nhập giả lập chỉ dùng ở Development.
+if (string.Equals(builder.Configuration["Identity:Admin"], "Fake", StringComparison.OrdinalIgnoreCase)
+    && !builder.Environment.IsDevelopment())
+{
+    throw new InvalidOperationException("Identity:Admin = Fake chỉ dùng ở môi trường Development.");
+}
+
 var app = builder.Build();
 
 app.UseExceptionHandler();

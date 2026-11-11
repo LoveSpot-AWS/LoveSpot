@@ -82,6 +82,9 @@ DECLARE
     actor_t text := NULLIF(current_setting('lovespot.actor_type', true), '');
     actor_i text := NULLIF(current_setting('lovespot.actor_id', true), '');
     reason_t text := NULLIF(current_setting('lovespot.reason', true), '');
+    -- Khôi phục từ nhật ký (UC-ADM-04, BR-ADM-06): RestoreService đặt lovespot.restored_from_log_id trong transaction,
+    -- thay đổi được ghi là action = restore kèm dòng nhật ký gốc.
+    restored_from bigint := NULLIF(current_setting('lovespot.restored_from_log_id', true), '')::bigint;
 BEGIN
     -- BR-ADM-04: mật khẩu không bao giờ vào nhật ký. Mật khẩu do Cognito giữ, users không có cột này;
     -- vẫn loại password_hash để phòng bảng nào sau này lỡ thêm.
@@ -97,15 +100,16 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    INSERT INTO audit_logs (table_name, record_id, action, old_data, new_data, actor_type, actor_id, reason)
+    INSERT INTO audit_logs (table_name, record_id, action, old_data, new_data, actor_type, actor_id, restored_from_log_id, reason)
     VALUES (
         TG_TABLE_NAME,
         lovespot_audit_record_id(TG_RELID, COALESCE(new_j, old_j)),
-        lower(TG_OP),
+        CASE WHEN restored_from IS NULL THEN lower(TG_OP) ELSE 'restore' END,
         old_j,
         new_j,
         COALESCE(actor_t, 'system'),
         actor_i::uuid,
+        restored_from,
         reason_t
     );
 

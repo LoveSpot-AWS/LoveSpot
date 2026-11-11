@@ -109,6 +109,13 @@ public sealed class ShopController(IShopService shops) : ControllerBase
     [Authorize(Policy = Policies.ShopOnly)]
     public Task<ShopDto> Deposit(UpdateDepositRequest request, CancellationToken ct) =>
         shops.UpdateDepositAsync(request, ct);
+
+    /// <summary>BR-PLC-15: Shop đã duyệt sửa giờ mở cửa, số điện thoại, ảnh của quán mình.</summary>
+    [HttpPatch("place")]
+    [Authorize(Policy = Policies.ShopOnly)]
+    public Task<AdminPlaceDto> UpdatePlace(
+        UpdateShopPlaceRequest request, [FromServices] IPlaceEditService placeEdits, CancellationToken ct) =>
+        placeEdits.UpdateMyShopPlaceAsync(request, ct);
 }
 
 /// <summary>UC-PLC-07 Duyệt Shop: chỉ Admin (BR-PLC-03, BR-ADM-01).</summary>

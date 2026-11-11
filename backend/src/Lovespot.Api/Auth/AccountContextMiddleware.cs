@@ -25,6 +25,10 @@ public sealed class AccountContextMiddleware(RequestDelegate next)
                 identity.AddClaim(new Claim(JwtClaims.UserId, account.UserId.ToString()));
                 identity.AddClaim(new Claim(JwtClaims.Role, account.Role));
                 identity.AddClaim(new Claim(JwtClaims.Status, account.Status));
+                if (account.ConsentRequired)
+                {
+                    identity.AddClaim(new Claim(JwtClaims.ConsentRequired, "true"));
+                }
             }
         }
 

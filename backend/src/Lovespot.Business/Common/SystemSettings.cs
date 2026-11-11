@@ -37,10 +37,16 @@ public interface ISystemSettings
 {
     /// <summary>Ném AppException SYS_SETTING_MISSING khi tham số chưa được đặt.</summary>
     Task<T> GetRequiredAsync<T>(string key, CancellationToken ct);
+
+    /// <summary>default khi tham số chưa được đặt.</summary>
+    Task<T?> GetOptionalAsync<T>(string key, CancellationToken ct);
 }
 
 public sealed class SystemSettings(ISystemSettingRepository settings) : ISystemSettings
 {
+    public async Task<T?> GetOptionalAsync<T>(string key, CancellationToken ct) =>
+        await settings.GetValueAsync(key, ct) is { } json ? JsonSerializer.Deserialize<T>(json) : default;
+
     public async Task<T> GetRequiredAsync<T>(string key, CancellationToken ct)
     {
         var json = await settings.GetValueAsync(key, ct);

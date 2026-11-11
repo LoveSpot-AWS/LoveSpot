@@ -27,8 +27,13 @@ public sealed class MeController(IAccountService accounts, ICurrentUser currentU
         accounts.CompleteProfileAsync(request, ct);
 
     [HttpGet("api/me")]
-    [Authorize(Policy = Policies.AccountReadable)]
+    [Authorize(Policy = Policies.AccountReadableConsentPending)]
     public Task<AccountDto> Me(CancellationToken ct) => accounts.GetMeAsync(ct);
+
+    /// <summary>Đồng ý phiên bản chính sách hiện hành (BR-ACC-02, BR-ADM-15).</summary>
+    [HttpPost("api/me/consents")]
+    [Authorize(Policy = Policies.AccountReadableConsentPending)]
+    public Task<ConsentDto> Consent(ConsentRequest request, CancellationToken ct) => accounts.ConsentAsync(request, ct);
 
     [HttpPatch("api/me/profile")]
     [Authorize]
