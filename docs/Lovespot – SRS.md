@@ -139,8 +139,8 @@ Mọi tài khoản luôn thuộc một gói; gói quyết định số lượt A
 | UC-AI-01 | AI gợi ý địa điểm | Member | Nhập nhu cầu (khu vực, ngân sách, kiểu buổi hẹn) → hệ thống kiểm tra lượt còn lại → AI trả danh sách địa điểm | Guest bấm dùng thử thì được yêu cầu đăng nhập; hết lượt thì báo và đề nghị nâng cấp; mỗi lần gọi được lưu lại | BR-AI-01, BR-AI-02, BR-AI-04, BR-AI-05 |
 | UC-AI-02 | AI tạo plan hẹn hò | Member | Chọn ngày, khu vực → AI tạo plan nhiều chặng → người dùng xem và lưu | Plan cho Couple dùng sở thích của cả hai; tính lượt như UC-AI-01 | BR-AI-02, BR-AI-06 |
 | UC-AI-03 | Quản lý plan | Member | Sửa chặng, giờ, ghi chú; lưu; chia sẻ lên tường; đặt chỗ từ một chặng (UC-BKG-01) | Couple kết thúc thì plan chung chỉ còn xem | BR-AI-06, BR-MAT-15 |
-| UC-AI-04 | Mua, nâng cấp gói | Member, Shop | Chọn gói → chuyển sang Payment Gateway → cổng báo kết quả → thành công thì kích hoạt gói | Mỗi giao dịch từ cổng chỉ ghi nhận một lần; không hoàn tiền một phần | BR-AI-07, BR-AI-08, BR-AI-09 |
-| UC-AI-05 | Thanh toán lại | Member, Shop | Giao dịch thất bại → chọn thanh toán lại |  | BR-AI-08 |
+| UC-AI-04 | Mua, nâng cấp gói | Member (Shop chưa dùng gói, BR-AI-11) | Chọn gói → chuyển sang Payment Gateway → cổng báo kết quả → thành công thì kích hoạt gói | Mỗi giao dịch từ cổng chỉ ghi nhận một lần; không hoàn tiền một phần | BR-AI-07, BR-AI-08, BR-AI-09, BR-AI-11, BR-AI-12 |
+| UC-AI-05 | Thanh toán lại | Member | Giao dịch thất bại → chọn thanh toán lại |  | BR-AI-08 |
 | UC-AI-06 | Cấu hình gói | Admin | Tạo gói, sửa giá, số lượt AI mỗi ngày, thời hạn; ngừng bán gói | Gói không bị xóa, chỉ ngừng bán; sửa số lượt áp dụng ngay cho người đang dùng; luồng chi tiết chưa chốt | BR-AI-07, BR-AI-10 |
 | UC-AI-07 | Gói hết hạn | Hệ thống định kỳ | Đến hạn → đăng ký chuyển `expired` → tài khoản về gói Free |  | BR-AI-03 |
 

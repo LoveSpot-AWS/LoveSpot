@@ -43,6 +43,7 @@ hcm_0001,Cà phê Mây,"12 Lê Lợi, Quận 1, TP.HCM",10.775000,106.700100,Cà
   `source_updated_at` là thời điểm nạp, kèm tag và ảnh.
 - `external_id` **đã có** (kể cả địa điểm đã xóa mềm) thì bỏ qua, không sửa: thông tin Staff hay Shop đã sửa (BR-PLC-15) và
   trạng thái ẩn (BR-PLC-16) được giữ nguyên. Vì vậy chạy lại cùng file nhiều lần không tạo trùng.
+  Muốn cập nhật địa điểm đã có từ nguồn thì sau này thêm cờ `--update` (chưa làm).
 - Dòng không hợp lệ bị bỏ qua, các dòng hợp lệ khác vẫn được nạp; báo cáo liệt kê số dòng và lỗi của từng dòng.
 - Cả lần nạp chạy trong một transaction: lỗi cơ sở dữ liệu ở bất kỳ dòng nào thì không có gì được ghi.
 - Người thực hiện trong nhật ký là `import` (BR-ADM-03, BR-PLC-17).
