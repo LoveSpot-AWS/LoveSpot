@@ -129,6 +129,7 @@ Nhắn tin chỉ có dạng 1-1, giữa hai người dùng hoặc giữa khách 
 | BR-PLC-13 | Lọc địa điểm theo nhiều tag thì chỉ hiện quán có tất cả các tag đã chọn. | Chốt |
 | BR-PLC-14 | Shop đang chờ duyệt được cấu hình tiền cọc trước; cọc chỉ áp dụng khi Shop đã được duyệt và nhận đặt chỗ. | Chốt |
 | BR-PLC-15 | Staff và Admin sửa mọi thông tin địa điểm và ẩn địa điểm. Shop đã duyệt tự sửa giờ mở cửa, số điện thoại và ảnh của quán mình; tên, địa chỉ, tọa độ, danh mục phải qua Staff. | Chốt |
+| BR-PLC-16 | Staff ẩn địa điểm đang có Shop thì quán không nhận đơn mới, nhưng các đơn đang mở vẫn giữ và xử lý bình thường. Shop nhận thông báo kèm lý do để sửa thông tin (BR-PLC-15); địa điểm hiện lại thì nhận đơn bình thường. | Chốt |
 
 ## Mạng xã hội
 
