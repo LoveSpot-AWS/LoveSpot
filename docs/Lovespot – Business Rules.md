@@ -51,6 +51,7 @@ Người dùng phải đăng ký và đăng nhập mới dùng được AI, ghé
 | BR-ACC-14 | Người dùng phải đủ 18 tuổi, tính theo ngày sinh tự khai; chưa đủ thì không tạo được tài khoản. Đăng ký không cần số điện thoại. | Chốt |
 | BR-ACC-15 | Tài khoản Shop không khai giới tính và ngày sinh; Shop được xác minh qua giấy phép kinh doanh khi đăng ký nhận địa điểm (BR-PLC-03). Giới tính, ngày sinh và điều kiện đủ 18 tuổi (BR-ACC-14) chỉ áp dụng cho tài khoản Member. | Chốt |
 | BR-ACC-16 | Người dùng tự sửa họ tên bất kỳ lúc nào, không giới hạn số lần; mỗi lần sửa được ghi nhật ký (BR-ACC-10). | Chốt |
+| BR-ACC-17 | Người dùng rút lại đồng ý chính sách thì tài khoản bị chặn như chưa đồng ý (BR-ADM-15): chỉ còn đồng ý lại hoặc xóa tài khoản; trong thời gian đó hồ sơ bị ẩn như tự khóa (BR-ACC-07). | Chốt |
 
 ## Ghép đôi, Couple, kết nối và chặn
 
@@ -130,6 +131,7 @@ Nhắn tin chỉ có dạng 1-1, giữa hai người dùng hoặc giữa khách 
 | BR-PLC-14 | Shop đang chờ duyệt được cấu hình tiền cọc trước; cọc chỉ áp dụng khi Shop đã được duyệt và nhận đặt chỗ. | Chốt |
 | BR-PLC-15 | Staff và Admin sửa mọi thông tin địa điểm và ẩn địa điểm. Shop đã duyệt tự sửa giờ mở cửa, số điện thoại và ảnh của quán mình; tên, địa chỉ, tọa độ, danh mục phải qua Staff. | Chốt |
 | BR-PLC-16 | Staff ẩn địa điểm đang có Shop thì quán không nhận đơn mới, nhưng các đơn đang mở vẫn giữ và xử lý bình thường. Shop nhận thông báo kèm lý do để sửa thông tin (BR-PLC-15); địa điểm hiện lại thì nhận đơn bình thường. | Chốt |
+| BR-PLC-17 | Dữ liệu địa điểm có sẵn được nạp bằng script dòng lệnh do đội vận hành chạy. Chạy lại không tạo trùng (theo mã gốc, BR-PLC-01); mọi thay đổi được ghi nhật ký với người thực hiện là script nạp dữ liệu (BR-ADM-03). | Chốt |
 
 ## Mạng xã hội
 
