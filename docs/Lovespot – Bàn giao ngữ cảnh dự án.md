@@ -230,7 +230,7 @@ erDiagram
 | CONNECTIONS.status | pending, accepted, declined, cancelled, removed |
 | CONVERSATIONS.type | direct, shop |
 | NOTIFICATIONS.type | reaction, comment, reply, mention, follow, connection\_request, connection\_accepted, message, match, couple\_invite, couple\_ended, booking\_update, sanction, appeal\_result, place\_review\_result, shop\_review\_result, repost, report\_result |
-| NOTIFICATIONS.target\_type | post, comment, user, shop, connection, conversation, match, couple, booking, sanction, appeal, place |
+| NOTIFICATIONS.target\_type | post, comment, user, shop, connection, conversation, match, couple, booking, sanction, appeal, place, report |
 | PLACES.source | imported, user, shop |
 | PLACES.status | pending, active, hidden, rejected |
 | POSTS.post\_type | review, recommend, shop\_intro, repost |

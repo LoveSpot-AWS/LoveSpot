@@ -223,6 +223,8 @@ Mọi xử phạt đều do con người xác nhận: Staff cảnh cáo và khó
 | BR-MOD-16 | Staff ghi chú kết quả khi xử lý hoặc bác báo cáo, và ghi lý do khi từ chối kháng nghị. Người kháng nghị thấy lý do bị từ chối; người báo cáo thấy ghi chú kết quả, không thấy hình phạt cụ thể của người bị báo cáo. | Chốt |
 | BR-MOD-17 | Ngưỡng tự gắn cờ (BR-MOD-04, BR-MOD-14): khách không đến 3 lần trong 90 ngày; Shop hủy đơn đã xác nhận 3 lần trong 30 ngày. Hệ thống chỉ gắn cờ, Staff quyết định xử phạt. Admin chỉnh được các ngưỡng (BR-ADM-12). | Chốt |
 | BR-MOD-18 | Bị ban vĩnh viễn: Couple kết thúc (BR-MAT-16) và người còn lại nhận thông báo Couple đã kết thúc, không nêu lý do; đơn đặt chỗ chưa tới giờ của người bị ban (là khách hoặc là Shop) tự hủy bởi hệ thống, bên kia nhận thông báo, tiền cọc do hai bên tự thỏa thuận (BR-BKG-04). | Chốt |
+| BR-MOD-19 | Hai người đã chặn nhau vẫn báo cáo được tài khoản của nhau và tin nhắn trong lịch sử trò chuyện (BR-MAT-11); bài và bình luận đã bị ẩn với nhau thì không báo cáo được. | Chốt |
+| BR-MOD-20 | Người đang tự khóa tài khoản mà bị khóa có thời hạn: khi hết hạn hoặc được gỡ, tài khoản trở về tự khóa, không tự mở; đăng nhập lại thì mở theo BR-ACC-08. | Chốt |
 
 ## Quản trị, lịch sử và khôi phục dữ liệu
 
