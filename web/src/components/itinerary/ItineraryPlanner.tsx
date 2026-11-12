@@ -32,10 +32,13 @@ import { RestaurantCard } from '../recommendation/RestaurantCard';
 import {
   getRecommendations,
   generateItinerary,
+  getAiQuota,
+  aiErrorMessage,
+  AiQuota,
   ItineraryRequest,
-  ItineraryData,
-  ApiError
+  ItineraryData
 } from '../../services/recommendationApi';
+import { getInterests, Interest } from '../../services/authApi';
 import { LocationCombobox } from './LocationCombobox';
 import { ItineraryMap } from './ItineraryMap';
 import { HCM_LOCATIONS, LocationItem } from '../../data/hcmLocations';
@@ -146,6 +149,26 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
   // STATE BƯỚC 3: AI ITINERARY (1 CỐ ĐỊNH + 2 VỆ TINH)
   // =========================================================================
   const { isAuthenticated } = useAuth();
+
+  // AI cho Guest (BR-AI-01, BR-AI-19): chưa đăng nhập vẫn gợi ý được, tối đa vài lượt mỗi ngày theo IP, sở thích tự chọn,
+  // kết quả chỉ để xem. Member dùng sở thích trong hồ sơ.
+  const [interestOptions, setInterestOptions] = useState<Interest[]>([]);
+  const [guestInterests, setGuestInterests] = useState<string[]>([]);
+  const [aiQuota, setAiQuota] = useState<AiQuota | null>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setForCouple(false);
+      getInterests().then(setInterestOptions).catch(() => setInterestOptions([]));
+    }
+    getAiQuota().then(setAiQuota).catch(() => setAiQuota(null));
+  }, [isAuthenticated]);
+
+  const toggleGuestInterest = (name: string) =>
+    setGuestInterests((prev) =>
+      prev.includes(name) ? prev.filter((n) => n !== name) : prev.length >= 20 ? prev : [...prev, name]
+    );
+
   const [userFavorites, setUserFavorites] = useState<Map<string, string>>(new Map());
   const [isSavingItinerary, setIsSavingItinerary] = useState(false);
   const [isItinerarySaved, setIsItinerarySaved] = useState(false);
@@ -222,10 +245,8 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
   const handleSaveItinerary = async () => {
     if (!itinerary) return;
     if (!isAuthenticated) {
-      showPlannerToast('Vui lòng đăng nhập để lưu lịch trình vào tài khoản.');
-      if (onNavigateAuth) {
-        setTimeout(() => onNavigateAuth(), 1200);
-      }
+      // Guest chỉ xem kết quả AI (BR-AI-19); lưu plan phải đăng nhập.
+      onNavigateAuth?.();
       return;
     }
 
@@ -274,11 +295,6 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
       setErrorMessage('Tổng ngân sách dự kiến cho cả hai tối đa là 100.000.000 VNĐ.');
       return;
     }
-    if (!isAuthenticated) {
-      setErrorMessage('Gợi ý bằng AI dành cho Member: vui lòng đăng nhập.');
-      return;
-    }
-
     setErrorMessage(null);
     setIsLoading(true);
     try {
@@ -287,10 +303,12 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
         longitude: areaLocation.longitude,
         radiusKm,
         coupleBudget,
-        forCouple,
+        forCouple: isAuthenticated && forCouple,
         note: searchQuery,
-        limit: 10
+        limit: 10,
+        interests: isAuthenticated ? undefined : guestInterests
       });
+      setAiQuota(response.quota);
       setRecommendations(response.restaurants);
       setFairnessScore(null);
       setHasSearched(true);
@@ -301,11 +319,8 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
       }, 150);
     } catch (err: unknown) {
       setIsLoading(false);
-      const errMsg =
-        err instanceof ApiError || err instanceof Error
-          ? err.message
-          : 'Không thể kết nối đến máy chủ. Vui lòng thử lại.';
-      setErrorMessage(errMsg);
+      setErrorMessage(aiErrorMessage(err, 'Không thể kết nối đến máy chủ. Vui lòng thử lại.'));
+      getAiQuota().then(setAiQuota).catch(() => {});
     }
   };
 
@@ -364,13 +379,16 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
       start_time: '18:00',
       total_budget_couple: coupleBudget,
       exclude_ids: currentExcludes,
-      for_couple: forCouple,
-      query: searchQuery.trim() || undefined
+      for_couple: isAuthenticated && forCouple,
+      query: searchQuery.trim() || undefined,
+      interests: isAuthenticated ? undefined : guestInterests
     };
 
     try {
       const res = await generateItinerary(payload);
       setItinerary(res);
+      setIsItinerarySaved(false);
+      getAiQuota().then(setAiQuota).catch(() => {});
       setSelectedMapStopOrder(1);
       setIsGeneratingItinerary(false);
       setTimeout(() => {
@@ -378,8 +396,7 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
       }, 150);
     } catch (err: unknown) {
       setIsGeneratingItinerary(false);
-      const msg = err instanceof ApiError || err instanceof Error ? err.message : 'Không thể sinh lịch trình hẹn hò.';
-      setItineraryError(msg);
+      setItineraryError(aiErrorMessage(err, 'Không thể sinh lịch trình hẹn hò.'));
     }
   };
 
@@ -654,7 +671,13 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
                     ) : (
                       <Bookmark className="w-3.5 h-3.5" />
                     )}
-                    <span>{isItinerarySaved ? '✓ Đã lưu lịch trình' : 'Lưu lịch trình'}</span>
+                    <span>
+                      {!isAuthenticated
+                        ? 'Đăng nhập để lưu plan'
+                        : isItinerarySaved
+                          ? '✓ Đã lưu lịch trình'
+                          : 'Lưu lịch trình'}
+                    </span>
                   </button>
                 </div>
 
@@ -938,7 +961,10 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
                   <option value={10}>Trong 10 km</option>
                 </select>
               </label>
-              <label className="flex items-start gap-2 cursor-pointer select-none text-xs text-[#4D1F22]">
+              <label
+                hidden={!isAuthenticated}
+                className="flex items-start gap-2 cursor-pointer select-none text-xs text-[#4D1F22]"
+              >
                 <input
                   type="checkbox"
                   checked={forCouple}
@@ -1031,6 +1057,33 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
                 Hãy mô tả sở thích của bạn:
               </label>
             </div>
+            {!isAuthenticated && interestOptions.length > 0 && (
+              <div className="mb-3">
+                <p className="text-[11px] text-[#7A5E61] mb-2">
+                  Chọn vài sở thích để AI gợi ý sát hơn (đăng nhập thì AI dùng sở thích trong hồ sơ của bạn):
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {interestOptions.map((it) => {
+                    const on = guestInterests.includes(it.name);
+                    return (
+                      <button
+                        key={it.id}
+                        type="button"
+                        onClick={() => toggleGuestInterest(it.name)}
+                        aria-pressed={on}
+                        className={`text-[11px] px-2.5 py-1 rounded-full border transition-colors cursor-pointer ${
+                          on
+                            ? 'bg-[#B83E4D] border-[#B83E4D] text-white'
+                            : 'bg-white border-[#D9C2BD] text-[#4D1F22] hover:border-[#B83E4D]'
+                        }`}
+                      >
+                        {it.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <textarea
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -1039,6 +1092,26 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
               className="w-full bg-white border border-[#D9C2BD] rounded-xl py-3 px-3.5 text-xs sm:text-sm text-[#30282A] placeholder-[#7A5E61]/60 focus:outline-none focus:border-[#B83E4D] focus:ring-2 focus:ring-[#B83E4D]/15 transition-all resize-y min-h-[120px] sm:min-h-[140px] leading-relaxed shadow-[0_2px_8px_rgba(77,31,34,0.04)] font-sans"
             />
           </div>
+
+          {/* Lượt AI còn lại hôm nay (BR-AI-02, BR-AI-19) */}
+          {aiQuota && (
+            <div className="bg-white border border-[#EBDAD7] rounded-xl px-4 py-3 mb-4 text-xs text-[#4D1F22] relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span>
+                {isAuthenticated ? 'Lượt AI hôm nay' : 'Dùng thử AI không cần đăng nhập'}: còn{' '}
+                <strong>{aiQuota.remaining}</strong>/{aiQuota.dailyQuota} lượt.
+                {!isAuthenticated && ' Kết quả chỉ để xem; đăng nhập để lưu plan.'}
+              </span>
+              {!isAuthenticated && onNavigateAuth && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateAuth()}
+                  className="text-[#B83E4D] font-semibold underline underline-offset-2 cursor-pointer self-start sm:self-auto"
+                >
+                  Đăng nhập
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Lỗi nếu có */}
           {errorMessage && (

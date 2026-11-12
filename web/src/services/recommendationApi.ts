@@ -51,18 +51,48 @@ export interface RecommendationRequest {
   /** Mô tả mong muốn, gửi kèm cho AI. */
   note?: string;
   limit?: number;
+  /** Sở thích Guest tự chọn (BR-AI-19); Member dùng sở thích trong hồ sơ nên không gửi. */
+  interests?: string[];
 }
 
-export async function getRecommendations(request: RecommendationRequest): Promise<{ restaurants: Restaurant[]; requestId: string }> {
+/** Lượt AI hôm nay: Member theo gói Free, Guest theo IP (BR-AI-02, BR-AI-19). */
+export interface AiQuota {
+  packageName: string;
+  dailyQuota: number;
+  used: number;
+  remaining: number;
+  resetsAt: string;
+}
+
+export const getAiQuota = () => api<AiQuota>('GET', '/api/ai/quota');
+
+/** Hết lượt (429): thêm giờ có lượt mới theo giờ máy người dùng. */
+export function aiErrorMessage(err: unknown, fallback: string): string {
+  if (!(err instanceof ApiError || err instanceof Error)) return fallback;
+  if (err instanceof ApiError && (err.errorCode === 'AI_GUEST_QUOTA_EXCEEDED' || err.errorCode === 'AI_QUOTA_EXCEEDED')) {
+    const resetsAt = (err.details as Record<string, unknown> | undefined)?.resetsAt;
+    if (typeof resetsAt === 'string') {
+      const at = new Date(resetsAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+      return `${err.message} (Lượt mới từ ${at}.)`;
+    }
+  }
+  return err.message;
+}
+
+export async function getRecommendations(
+  request: RecommendationRequest
+): Promise<{ restaurants: Restaurant[]; requestId: string; quota: AiQuota }> {
   const res = await api<Suggestions>('POST', '/api/ai/place-suggestions', {
     area: areaAround(request.latitude, request.longitude, request.radiusKm),
     budgetMax: request.coupleBudget > 0 ? Math.round(request.coupleBudget / 2) : null,
     forCouple: request.forCouple,
     note: request.note?.trim() || null,
-    limit: Math.min(request.limit ?? 10, 10)
+    limit: Math.min(request.limit ?? 10, 10),
+    interests: request.interests?.length ? request.interests : null
   });
   return {
     requestId: res.requestId,
+    quota: res.quota as AiQuota,
     restaurants: res.places.map((s) =>
       aiPlaceToRestaurant(s.place, { rank: Number(s.rank), explanation: s.reason, category: s.place.category })
     )
@@ -82,6 +112,8 @@ export interface ItineraryRequest {
   exclude_ids?: string[];
   for_couple?: boolean;
   query?: string;
+  /** Sở thích Guest tự chọn (BR-AI-19). */
+  interests?: string[];
 }
 
 export interface ItineraryStopItem {
@@ -284,7 +316,8 @@ export async function generateItinerary(request: ItineraryRequest): Promise<Itin
     stops: stopsWanted,
     startTime,
     forCouple: request.for_couple ?? false,
-    note: request.query?.trim() || null
+    note: request.query?.trim() || null,
+    interests: request.interests?.length ? request.interests : null
   });
 
   const excluded = new Set([request.anchor.id, ...(request.exclude_ids ?? [])]);

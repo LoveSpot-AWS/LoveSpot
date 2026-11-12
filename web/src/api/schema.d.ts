@@ -8214,6 +8214,7 @@ export interface components {
              * @default 5
              */
             limit: number | string;
+            interests?: null | string[];
         };
         PlaceSuggestionsDto: {
             /** Format: uuid */
@@ -8285,6 +8286,7 @@ export interface components {
             startTime: null | string;
             forCouple: boolean;
             note: null | string;
+            interests?: null | string[];
         };
         PlanItemBookingDto: {
             /** Format: uuid */
