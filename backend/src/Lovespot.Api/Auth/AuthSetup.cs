@@ -15,7 +15,7 @@ public static class AuthSetup
     {
         var services = builder.Services;
         var auth = builder.Configuration.GetSection(AuthOptions.Section).Get<AuthOptions>() ?? new AuthOptions();
-        Validate(auth, builder.Environment);
+        Validate(auth, builder.Environment, builder.Configuration);
 
         services.AddOptions<AuthOptions>().Bind(builder.Configuration.GetSection(AuthOptions.Section));
         services.AddHttpContextAccessor();
@@ -127,12 +127,12 @@ public static class AuthSetup
     /// <summary>Đặt sau UseAuthentication, trước UseAuthorization.</summary>
     public static void UseAccountContext(this WebApplication app) => app.UseMiddleware<AccountContextMiddleware>();
 
-    private static void Validate(AuthOptions auth, IHostEnvironment env)
+    private static void Validate(AuthOptions auth, IHostEnvironment env, IConfiguration configuration)
     {
         switch (auth.Mode)
         {
-            case AuthMode.Dev when !env.IsDevelopment():
-                throw new InvalidOperationException("Auth:Mode = Dev chỉ dùng ở môi trường Development.");
+            case AuthMode.Dev when !DemoMode.FakesAllowed(env, configuration):
+                throw new InvalidOperationException("Auth:Mode = Dev chỉ dùng ở Development hoặc Staging bật chế độ Demo.");
             case AuthMode.Dev when auth.Dev.SigningKey.Length < 32:
                 throw new InvalidOperationException("Auth:Dev:SigningKey phải dài ít nhất 32 ký tự.");
             case AuthMode.Cognito when string.IsNullOrWhiteSpace(auth.Authority) || string.IsNullOrWhiteSpace(auth.Audience):

@@ -19,6 +19,11 @@ public sealed class PlacesController(IPlaceService places) : ControllerBase
     public Task<PageResult<PlaceSummaryDto>> List([FromQuery] ListPlacesQuery query, CancellationToken ct) =>
         places.ListAsync(query, ct);
 
+    /// <summary>Quán nổi bật ở trang chủ (BR-PLC-20): hoạt động 30 ngày (lượt lưu, review tốt), thiếu thì quán mới cập nhật.</summary>
+    [HttpGet("api/places/featured")]
+    public Task<IReadOnlyList<PlaceSummaryDto>> Featured([FromQuery] int limit = 8, CancellationToken ct = default) =>
+        places.FeaturedAsync(limit, ct);
+
     [HttpGet("api/places/{id:guid}")]
     public Task<PlaceDetailDto> Get(Guid id, CancellationToken ct) => places.GetAsync(id, ct);
 

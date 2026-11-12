@@ -16,12 +16,13 @@ public sealed record DevTokenRequest(string Sub, string Email);
 [ApiController]
 [Route("api/dev")]
 [AllowAnonymous]
-public sealed class DevTokenController : ControllerBase
+public sealed class DevTokenController(IWebHostEnvironment env) : ControllerBase
 {
     [HttpPost("token")]
     public IActionResult Token(DevTokenRequest request)
     {
-        if (HttpContext.RequestServices.GetService<IDevTokenIssuer>() is not { } issuer)
+        // Staging bật Demo đăng nhập qua POST /api/demo/token (cần mã truy cập), không dùng endpoint này.
+        if (!env.IsDevelopment() || HttpContext.RequestServices.GetService<IDevTokenIssuer>() is not { } issuer)
         {
             return NotFound();
         }

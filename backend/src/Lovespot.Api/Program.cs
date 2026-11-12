@@ -42,25 +42,19 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .AllowAnyMethod()
     .AllowCredentials()));
 
-// Dịch vụ AI giả lập chỉ dùng ở Development.
-if (string.Equals(builder.Configuration["Ai:Client"], "Fake", StringComparison.OrdinalIgnoreCase)
-    && !builder.Environment.IsDevelopment())
+// Chế độ Demo (chỉ Staging) và các bản giả: chỉ Development, hoặc Staging đang bật Demo. Sai thì từ chối khởi động.
+if (DemoMode.Validate(builder.Environment.EnvironmentName, DemoMode.Enabled(builder.Configuration), DemoMode.AccessCode(builder.Configuration)) is { } demoError)
 {
-    throw new InvalidOperationException("Ai:Client = Fake chỉ dùng ở môi trường Development.");
+    throw new InvalidOperationException(demoError);
 }
 
-// Cổng thanh toán giả lập chỉ dùng ở Development.
-if (string.Equals(builder.Configuration["Payments:Gateway"], "Fake", StringComparison.OrdinalIgnoreCase)
-    && !builder.Environment.IsDevelopment())
+var fakesAllowed = DemoMode.FakesAllowed(builder.Environment, builder.Configuration);
+foreach (var (key, fake) in new[] { ("Ai:Client", "Fake"), ("Payments:Gateway", "Fake"), ("Identity:Admin", "Fake") })
 {
-    throw new InvalidOperationException("Payments:Gateway = Fake chỉ dùng ở môi trường Development.");
-}
-
-// Quản trị tài khoản đăng nhập giả lập chỉ dùng ở Development.
-if (string.Equals(builder.Configuration["Identity:Admin"], "Fake", StringComparison.OrdinalIgnoreCase)
-    && !builder.Environment.IsDevelopment())
-{
-    throw new InvalidOperationException("Identity:Admin = Fake chỉ dùng ở môi trường Development.");
+    if (string.Equals(builder.Configuration[key], fake, StringComparison.OrdinalIgnoreCase) && !fakesAllowed)
+    {
+        throw new InvalidOperationException($"{key} = {fake} chỉ dùng ở Development hoặc Staging bật chế độ Demo.");
+    }
 }
 
 var app = builder.Build();

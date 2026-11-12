@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentValidation;
 using Lovespot.Business.Common;
+using Lovespot.Business.Social;
 using Lovespot.DataAccess.Entities;
 using Lovespot.DataAccess.Persistence;
 using Lovespot.DataAccess.Repositories;
@@ -9,6 +10,9 @@ namespace Lovespot.Business.Places;
 
 // DTO là thứ duy nhất lớp Business trả lên lớp API; entity của Data Access không đi ra ngoài lớp này.
 
+/// <param name="AverageRating">Số sao trung bình (1 chữ số thập phân) từ review đang hiển thị (BR-PLC-19); null khi chưa có review.</param>
+/// <param name="ReviewCount">Số review đang hiển thị (BR-PLC-19).</param>
+/// <param name="ImageUrl">Ảnh đầu tiên của địa điểm, nếu có.</param>
 public sealed record PlaceSummaryDto(
     Guid Id,
     string Name,
@@ -17,7 +21,10 @@ public sealed record PlaceSummaryDto(
     decimal Lng,
     string? CategoryName,
     int? PriceMin,
-    int? PriceMax);
+    int? PriceMax,
+    decimal? AverageRating = null,
+    int ReviewCount = 0,
+    string? ImageUrl = null);
 
 public sealed record TagDto(int Id, string Name);
 
@@ -41,7 +48,9 @@ public sealed record PlaceDetailDto(
     IReadOnlyList<string> Images,
     IReadOnlyList<TagDto> Tags,
     PlaceShopDto? Shop,
-    bool Bookable);
+    bool Bookable,
+    decimal? AverageRating = null,
+    int ReviewCount = 0);
 
 /// <param name="TagIds">Quán phải có tất cả các tag đã chọn (BR-PLC-13).</param>
 /// <param name="MinPrice">Quán có giá cao nhất từ mức này trở lên.</param>
@@ -86,6 +95,7 @@ public interface IPlaceService
     Task<PageResult<PlaceSummaryDto>> ListSavedAsync(PageQuery page, CancellationToken ct);
     Task SaveAsync(Guid placeId, CancellationToken ct);
     Task UnsaveAsync(Guid placeId, CancellationToken ct);
+    Task<IReadOnlyList<PlaceSummaryDto>> FeaturedAsync(int limit, CancellationToken ct);
 }
 
 /// <summary>
@@ -99,7 +109,8 @@ public sealed class PlaceService(
     ICurrentUser currentUser,
     IUnitOfWork unitOfWork,
     IValidator<ListPlacesQuery> validator,
-    IValidator<PageQuery> pageValidator) : IPlaceService
+    IValidator<PageQuery> pageValidator,
+    TimeProvider clock) : IPlaceService
 {
     public async Task<PageResult<PlaceSummaryDto>> ListAsync(ListPlacesQuery query, CancellationToken ct)
     {
@@ -110,8 +121,8 @@ public sealed class PlaceService(
             query.MinPrice, query.MaxPrice, query.MinLat, query.MaxLat, query.MinLng, query.MaxLng);
         var page = new PageQuery(query.Page, query.PageSize);
         var rows = await places.SearchAsync(search, page.Skip, page.Take, ct);
-
-        return page.ToResult(rows, ToSummary);
+        return new PageResult<PlaceSummaryDto>(
+            await SummariesAsync(rows.Take(page.PageSize).ToList(), ct), page.Page, page.PageSize, rows.Count > page.PageSize);
     }
 
     public async Task<PlaceDetailDto> GetAsync(Guid id, CancellationToken ct)
@@ -127,6 +138,8 @@ public sealed class PlaceService(
         var images = await places.GetImagesAsync(id, ct);
         var tags = await places.GetTagsAsync(id, ct);
         var shop = await shops.GetByPlaceAsync(id, ShopStatus.Approved, ct);
+        var stats = await places.GetReviewStatsAsync([id], SocialAccess.VisibleAuthorStatuses, ct);
+        var (average, count) = stats.TryGetValue(id, out var s) ? s : (default(decimal?), 0);
 
         return new PlaceDetailDto(
             place.Id, place.Name, place.Address, place.Lat, place.Lng, place.CategoryId,
@@ -134,7 +147,9 @@ public sealed class PlaceService(
             images.Select(i => i.Url).ToList(),
             tags.Select(t => new TagDto(t.Id, t.Name)).ToList(),
             shop is null ? null : new PlaceShopDto(shop.Id, shop.BusinessName),
-            Bookable: shop is not null);
+            Bookable: shop is not null,
+            AverageRating: average,
+            ReviewCount: count);
     }
 
     public async Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(CancellationToken ct) =>
@@ -150,7 +165,8 @@ public sealed class PlaceService(
 
         // Địa điểm đã lưu mà sau đó bị ẩn thì không hiện (BR-PLC-02).
         var rows = await places.GetSavedAsync(userId, PlaceStatus.Active, page.Skip, page.Take, ct);
-        return page.ToResult(rows, ToSummary);
+        return new PageResult<PlaceSummaryDto>(
+            await SummariesAsync(rows.Take(page.PageSize).ToList(), ct), page.Page, page.PageSize, rows.Count > page.PageSize);
     }
 
     /// <summary>Gọi lại khi đã lưu thì không lỗi.</summary>
@@ -196,6 +212,40 @@ public sealed class PlaceService(
         }
 
         return userId;
+    }
+
+    /// <summary>
+    /// BR-PLC-20: quán nổi bật ở trang chủ theo hoạt động 30 ngày gần nhất: điểm = số lượt lưu + số review tốt (từ 4 sao, đang
+    /// hiển thị); điểm cao trước. Chưa đủ số lượng thì thêm quán mới cập nhật. Chỉ địa điểm active.
+    /// </summary>
+    public async Task<IReadOnlyList<PlaceSummaryDto>> FeaturedAsync(int limit, CancellationToken ct)
+    {
+        limit = Math.Clamp(limit, 1, FeaturedMax);
+        var since = clock.GetUtcNow().UtcDateTime.AddDays(-FeaturedWindowDays);
+        var active = await places.GetMostActiveAsync(since, GoodReviewRating, SocialAccess.VisibleAuthorStatuses, limit, ct);
+        var chosen = active.Select(a => a.Place).ToList();
+        if (chosen.Count < limit)
+        {
+            chosen.AddRange(await places.GetRecentlyUpdatedAsync(chosen.Select(p => p.Id).ToList(), limit - chosen.Count, ct));
+        }
+
+        return await SummariesAsync(chosen, ct);
+    }
+
+    public const int FeaturedWindowDays = 30;
+    public const int GoodReviewRating = 4;
+    public const int FeaturedMax = 20;
+
+    /// <summary>Thẻ địa điểm kèm sao, số review (BR-PLC-19) và ảnh đầu tiên.</summary>
+    internal async Task<IReadOnlyList<PlaceSummaryDto>> SummariesAsync(IReadOnlyList<Place> rows, CancellationToken ct)
+    {
+        var ids = rows.Select(p => p.Id).ToList();
+        var stats = await places.GetReviewStatsAsync(ids, SocialAccess.VisibleAuthorStatuses, ct);
+        var images = await places.GetFirstImagesAsync(ids, ct);
+        return rows.Select(p => new PlaceSummaryDto(
+            p.Id, p.Name, p.Address, p.Lat, p.Lng, p.Category?.Name, p.PriceMin, p.PriceMax,
+            stats.TryGetValue(p.Id, out var s) ? s.Average : null, stats.TryGetValue(p.Id, out var c) ? c.Count : 0,
+            images.GetValueOrDefault(p.Id))).ToList();
     }
 
     internal static PlaceSummaryDto ToSummary(Place p) =>

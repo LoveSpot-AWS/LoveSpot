@@ -86,6 +86,26 @@ public interface IPlaceRepository
 
     /// <summary>Địa điểm đã lưu có trạng thái cho trước, mới lưu nhất trước, kèm Category.</summary>
     Task<IReadOnlyList<Place>> GetSavedAsync(Guid userId, PlaceStatus status, int skip, int take, CancellationToken ct);
+
+    /// <summary>
+    /// Số sao trung bình và số bài review đang hiển thị của từng địa điểm: bài loại review có rating, trạng thái visible, chưa xóa,
+    /// tác giả có trạng thái trong <paramref name="authorStatuses"/>. Địa điểm chưa có review thì không có trong kết quả.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, (decimal Average, int Count)>> GetReviewStatsAsync(
+        IReadOnlyCollection<Guid> placeIds, IReadOnlyCollection<UserStatus> authorStatuses, CancellationToken ct);
+
+    /// <summary>
+    /// Địa điểm active có hoạt động từ <paramref name="since"/>: điểm = số lượt lưu + số review tốt (rating ≥ <paramref name="goodRating"/>,
+    /// đang hiển thị, tác giả hợp lệ). Chỉ địa điểm có điểm > 0, điểm cao trước, kèm Category.
+    /// </summary>
+    Task<IReadOnlyList<(Place Place, int Score)>> GetMostActiveAsync(
+        DateTime since, int goodRating, IReadOnlyCollection<UserStatus> authorStatuses, int take, CancellationToken ct);
+
+    /// <summary>Địa điểm active mới cập nhật nhất (updated_at, không có thì created_at), trừ các id cho trước, kèm Category.</summary>
+    Task<IReadOnlyList<Place>> GetRecentlyUpdatedAsync(IReadOnlyCollection<Guid> excludeIds, int take, CancellationToken ct);
+
+    /// <summary>Ảnh đầu tiên (sort_order nhỏ nhất) của từng địa điểm có ảnh.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> GetFirstImagesAsync(IReadOnlyCollection<Guid> placeIds, CancellationToken ct);
 }
 
 public sealed class PlaceRepository(AppDbContext db) : IPlaceRepository
@@ -255,4 +275,57 @@ public sealed class PlaceRepository(AppDbContext db) : IPlaceRepository
             .Skip(skip)
             .Take(take)
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyDictionary<Guid, (decimal Average, int Count)>> GetReviewStatsAsync(
+        IReadOnlyCollection<Guid> placeIds, IReadOnlyCollection<UserStatus> authorStatuses, CancellationToken ct)
+    {
+        if (placeIds.Count == 0)
+        {
+            return new Dictionary<Guid, (decimal, int)>();
+        }
+
+        var rows = await VisibleReviews(authorStatuses)
+            .Where(p => placeIds.Contains(p.PlaceId!.Value))
+            .GroupBy(p => p.PlaceId!.Value)
+            .Select(g => new { g.Key, Average = g.Average(p => (decimal)p.Rating!.Value), Count = g.Count() })
+            .ToListAsync(ct);
+        return rows.ToDictionary(r => r.Key, r => (decimal.Round(r.Average, 1), r.Count));
+    }
+
+    public async Task<IReadOnlyList<(Place Place, int Score)>> GetMostActiveAsync(
+        DateTime since, int goodRating, IReadOnlyCollection<UserStatus> authorStatuses, int take, CancellationToken ct)
+    {
+        var saves = db.SavedPlaces.Where(s => s.CreatedAt >= since).Select(s => s.PlaceId);
+        var goodReviews = VisibleReviews(authorStatuses)
+            .Where(p => p.CreatedAt >= since && p.Rating >= goodRating).Select(p => p.PlaceId!.Value);
+        var scored = await saves.Concat(goodReviews)
+            .GroupBy(id => id)
+            .Select(g => new { PlaceId = g.Key, Score = g.Count() })
+            .Join(db.Places.AsNoTracking().Include(p => p.Category).Where(p => p.Status == PlaceStatus.Active),
+                s => s.PlaceId, p => p.Id, (s, p) => new { Place = p, s.Score })
+            .OrderByDescending(x => x.Score).ThenBy(x => x.Place.Name)
+            .Take(take)
+            .ToListAsync(ct);
+        return scored.Select(x => (x.Place, x.Score)).ToList();
+    }
+
+    public async Task<IReadOnlyList<Place>> GetRecentlyUpdatedAsync(IReadOnlyCollection<Guid> excludeIds, int take, CancellationToken ct) =>
+        await db.Places.AsNoTracking().Include(p => p.Category)
+            .Where(p => p.Status == PlaceStatus.Active && !excludeIds.Contains(p.Id))
+            .OrderByDescending(p => p.UpdatedAt ?? p.CreatedAt).ThenBy(p => p.Id)
+            .Take(take)
+            .ToListAsync(ct);
+
+    /// <summary>Bài review đang hiển thị: loại review, có rating và địa điểm, visible, chưa xóa, tác giả có trạng thái cho trước.</summary>
+    private IQueryable<Post> VisibleReviews(IReadOnlyCollection<UserStatus> authorStatuses) =>
+        db.Posts.AsNoTracking()
+            .Where(p => p.PostType == PostType.Review && p.Rating != null && p.PlaceId != null && p.Status == PostStatus.Visible
+                && db.Users.Any(u => u.Id == p.UserId && authorStatuses.Contains(u.Status)));
+
+    public async Task<IReadOnlyDictionary<Guid, string>> GetFirstImagesAsync(IReadOnlyCollection<Guid> placeIds, CancellationToken ct) =>
+        placeIds.Count == 0 ? new Dictionary<Guid, string>()
+        : (await db.PlaceImages.AsNoTracking().Where(i => placeIds.Contains(i.PlaceId))
+            .GroupBy(i => i.PlaceId)
+            .Select(g => g.OrderBy(i => i.SortOrder).ThenBy(i => i.Id).First())
+            .ToListAsync(ct)).ToDictionary(i => i.PlaceId, i => i.Url);
 }
