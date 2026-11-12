@@ -135,6 +135,8 @@ Nhắn tin chỉ có dạng 1-1, giữa hai người dùng hoặc giữa khách 
 | BR-PLC-16 | Staff ẩn địa điểm đang có Shop thì quán không nhận đơn mới, nhưng các đơn đang mở vẫn giữ và xử lý bình thường. Shop nhận thông báo kèm lý do để sửa thông tin (BR-PLC-15); địa điểm hiện lại thì nhận đơn bình thường. | Chốt |
 | BR-PLC-17 | Dữ liệu địa điểm có sẵn được nạp bằng script dòng lệnh do đội vận hành chạy. Chạy lại không tạo trùng (theo mã gốc, BR-PLC-01); mọi thay đổi được ghi nhật ký với người thực hiện là script nạp dữ liệu (BR-ADM-03). | Chốt |
 | BR-PLC-18 | Chỉ nạp địa điểm từ file có đủ địa chỉ, tọa độ và danh mục; không tự điền giá trị giả. Đánh giá lấy từ nguồn ngoài không được nhập thành bài đăng của người dùng. | Chốt |
+| BR-PLC-19 | Số sao trung bình và số đánh giá của địa điểm chỉ tính từ bài review của người dùng Lovespot đang hiển thị (BR-SOC-02); không hiện điểm hay phân tích cảm xúc từ nguồn ngoài. Quán chưa có review thì chưa có sao. | Chốt |
+| BR-PLC-20 | Quán nổi bật ở trang chủ được chọn tự động theo hoạt động 30 ngày gần nhất (lượt lưu và review tốt); khi chưa đủ dữ liệu thì hiện quán mới cập nhật. Chỉ gồm địa điểm đang active. | Chốt |
 
 ## Mạng xã hội
 

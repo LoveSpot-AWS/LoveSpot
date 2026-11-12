@@ -188,6 +188,8 @@ Những điểm dưới đây là đề xuất của tài liệu này; duyệt x
 - [x] Backend xong 10 module (11/11/2026): 177 endpoint, 209 ca unit test. Tiếp theo làm `web/` và `admin/` với backend local; Cognito, S3, SES, cổng thanh toán, `couple-ai-api` vẫn giả lập, chốt AWS sau.
 - [x] FE người dùng lấy từ FE mẫu của nhóm (repo couple-assistant), đưa vào repo LoveSpot thay `web/` và sửa theo API hiện có. `admin/` làm sau nếu FE mẫu không có phần quản trị (12/11/2026).
 - [x] Deploy cơ bản cho nhóm xem: một máy EC2 (ap-southeast-1) chạy Docker Compose gồm API, PostgreSQL, web; đây là môi trường thử (staging), chưa phải kiến trúc AWS đầy đủ. Bước sau tách dần sang RDS, S3, Cognito, CloudFront theo mục 6.
+- [x] Staging đăng nhập bằng chế độ Demo: chỉ bật được khi môi trường là Staging, cần mã truy cập chung, cho phép các bản giả (thanh toán, AI, Cognito); API từ chối khởi động nếu bật ở Production. Chỉ dùng dữ liệu thử. Gắn Cognito thật ngay sau lần staging đầu. Proxy dùng Caddy (tự lấy chứng chỉ HTTPS).
+- [x] FE mẫu được sửa theo API hiện có: AI gợi ý dùng một khu vực và ngân sách chung, không có vị trí và trọng số riêng từng người.
 - [ ] Hai web tách riêng: web người dùng chung cho Guest, Member, Shop (menu đổi theo vai trò) và web quản trị cho Staff, Admin.
 - [ ] Dịch vụ AWS ở mục 6: ECS Fargate, RDS for PostgreSQL, S3 + CloudFront, SES.
 - [ ] AWS region (đề xuất Singapore) sau khi kiểm tra yêu cầu lưu dữ liệu trong nước.
