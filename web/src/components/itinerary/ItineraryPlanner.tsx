@@ -29,11 +29,9 @@ import { getFavorites, addFavorite, removeFavorite } from '../../services/favori
 import { createSavedItinerary } from '../../services/itineraryApi';
 import { Restaurant, Itinerary } from '../../types';
 import { RestaurantCard } from '../recommendation/RestaurantCard';
-import { MOCK_RESTAURANTS } from '../../data/mockRestaurants';
 import {
   getRecommendations,
   generateItinerary,
-  RecommendationRequest,
   ItineraryRequest,
   ItineraryData,
   ApiError
@@ -62,22 +60,12 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
   // =========================================================================
   // STATE BƯỚC 1: HỒ SƠ HAI NGƯỜI & NGÂN SÁCH CHUNG
   // =========================================================================
-  const defaultLocA = HCM_LOCATIONS.find((l) => l.id === 'district-q1') || HCM_LOCATIONS[0];
-  const defaultLocB = HCM_LOCATIONS.find((l) => l.id === 'district-binh-thanh') || HCM_LOCATIONS[1];
-
-  const [personA, setPersonA] = useState({
-    name: '',
-    location: defaultLocA as LocationItem,
-    foodPriority: 50 // 50% Đồ ăn, 50% Không gian
-  });
-
-  const [personB, setPersonB] = useState({
-    name: '',
-    location: defaultLocB as LocationItem,
-    foodPriority: 50 // 50% Đồ ăn, 50% Không gian
-  });
-
-  const [isAdvancedOpen, setIsAdvancedOpen] = useState<boolean>(false);
+  // Một khu vực hẹn hò (tâm + bán kính) và một ngân sách chung; không còn vị trí, trọng số riêng từng người.
+  const defaultArea = HCM_LOCATIONS.find((l) => l.id === 'district-q1') || HCM_LOCATIONS[0];
+  const [areaLocation, setAreaLocation] = useState<LocationItem>(defaultArea as LocationItem);
+  const [radiusKm, setRadiusKm] = useState<number>(5);
+  // Gợi ý theo sở thích của cả hai người trong Couple (BR-AI-06); cần đang ở Couple.
+  const [forCouple, setForCouple] = useState<boolean>(false);
   const [coupleBudget, setCoupleBudget] = useState<number>(800000);
   const [budgetInputStr, setBudgetInputStr] = useState<string>('800.000');
   const [budgetValidationError, setBudgetValidationError] = useState<string | null>(null);
@@ -158,7 +146,7 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
   // STATE BƯỚC 3: AI ITINERARY (1 CỐ ĐỊNH + 2 VỆ TINH)
   // =========================================================================
   const { isAuthenticated } = useAuth();
-  const [userFavorites, setUserFavorites] = useState<Map<string, number>>(new Map());
+  const [userFavorites, setUserFavorites] = useState<Map<string, string>>(new Map());
   const [isSavingItinerary, setIsSavingItinerary] = useState(false);
   const [isItinerarySaved, setIsItinerarySaved] = useState(false);
   const [plannerToast, setPlannerToast] = useState<string | null>(null);
@@ -173,7 +161,7 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
     if (isAuthenticated) {
       getFavorites()
         .then((favs) => {
-          const map = new Map<string, number>();
+          const map = new Map<string, string>();
           favs.forEach((f) => map.set(f.restaurant_id, f.id));
           setUserFavorites(map);
         })
@@ -273,122 +261,38 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
   // =========================================================================
   // XỬ LÝ TÌM KIẾM QUÁN (BƯỚC 1 -> BƯỚC 2)
   // =========================================================================
-  const handleStartRecommendation = async (useFallbackMock = false) => {
+  const handleStartRecommendation = async () => {
     if (!coupleBudget || isNaN(coupleBudget) || coupleBudget <= 0) {
       setErrorMessage('Vui lòng nhập ngân sách dự kiến hợp lệ cho cả hai bạn.');
       return;
     }
-
     if (coupleBudget < 20000) {
       setErrorMessage('Tổng ngân sách dự kiến cho cả hai tối thiểu là 20.000 VNĐ.');
       return;
     }
-
     if (coupleBudget > 100000000) {
       setErrorMessage('Tổng ngân sách dự kiến cho cả hai tối đa là 100.000.000 VNĐ.');
+      return;
+    }
+    if (!isAuthenticated) {
+      setErrorMessage('Gợi ý bằng AI dành cho Member: vui lòng đăng nhập.');
       return;
     }
 
     setErrorMessage(null);
     setIsLoading(true);
-
-    const displayNameA = personA.name.trim() || 'Bạn A';
-    const displayNameB = personB.name.trim() || 'Bạn B';
-
-    const coordsA = {
-      lat: personA.location.latitude,
-      lng: personA.location.longitude
-    };
-    const coordsB = {
-      lat: personB.location.latitude,
-      lng: personB.location.longitude
-    };
-
-    const foodWeightA = personA.foodPriority / 100;
-    const foodWeightB = personB.foodPriority / 100;
-    const perPersonBudget = Math.round(coupleBudget / 2);
-
-    // Development tự động kích hoạt Sandbox V1 (3.072 địa điểm)
-    const isDev = Boolean(import.meta.env.DEV);
-
-    // Xử lý query: Nếu người dùng nhập sở thích, gửi nguyên văn.
-    // Nếu để trống, dùng query trung tính theo địa bàn xuất phát (không áp đặt gu lãng mạn chủ quan).
-    const districtA = personA.location.district?.trim();
-    const districtB = personB.location.district?.trim();
-    let neutralDistrict = 'TP.HCM';
-    if (districtA && districtB && districtA === districtB) {
-      neutralDistrict = districtA;
-    } else if (districtA && districtB) {
-      neutralDistrict = `${districtA} và ${districtB}`;
-    } else if (districtA || districtB) {
-      neutralDistrict = districtA || districtB;
-    }
-    const effectiveQuery = searchQuery.trim() || `Quán ăn khu vực ${neutralDistrict}`;
-
-    const requestPayload: RecommendationRequest = {
-      query: effectiveQuery,
-      person_a: {
-        name: displayNameA,
-        district: personA.location.district,
-        latitude: coordsA.lat,
-        longitude: coordsA.lng,
-        budget_max: perPersonBudget,
-        weights: {
-          couple_score: 0.5,
-          price_fit: 0.2,
-          distance_km: 0.15,
-          semantic_match: 0.15,
-          personality_fit: foodWeightA
-        }
-      },
-      person_b: {
-        name: displayNameB,
-        district: personB.location.district,
-        latitude: coordsB.lat,
-        longitude: coordsB.lng,
-        budget_max: perPersonBudget,
-        weights: {
-          couple_score: 0.5,
-          price_fit: 0.2,
-          distance_km: 0.15,
-          semantic_match: 0.15,
-          personality_fit: foodWeightB
-        }
-      },
-      limit: 10,
-      use_llm: false,
-      sandbox_v1: isDev
-    };
-
-    if (useFallbackMock) {
-      setTimeout(() => {
-        const enrichedMock = MOCK_RESTAURANTS.map((r, idx) => ({
-          ...r,
-          rank: idx + 1,
-          person_a_name: displayNameA,
-          person_b_name: displayNameB,
-          person_a_score: r.food_score,
-          person_b_score: r.date_score
-        }));
-        setRecommendations(enrichedMock);
-        setFairnessScore(92);
-        setHasSearched(true);
-        setIsLoading(false);
-        setTimeout(() => {
-          resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 150);
-      }, 600);
-      return;
-    }
-
     try {
-      const response = await getRecommendations(requestPayload);
+      const response = await getRecommendations({
+        latitude: areaLocation.latitude,
+        longitude: areaLocation.longitude,
+        radiusKm,
+        coupleBudget,
+        forCouple,
+        note: searchQuery,
+        limit: 10
+      });
       setRecommendations(response.restaurants);
-      setFairnessScore(
-        response.querySummary?.fairness_score
-          ? Math.round(response.querySummary.fairness_score * 100)
-          : 90
-      );
+      setFairnessScore(null);
       setHasSearched(true);
       setIsLoading(false);
 
@@ -400,13 +304,13 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
       const errMsg =
         err instanceof ApiError || err instanceof Error
           ? err.message
-          : 'Không thể kết nối đến máy chủ AI. Vui lòng thử lại hoặc dùng dữ liệu mẫu.';
+          : 'Không thể kết nối đến máy chủ. Vui lòng thử lại.';
       setErrorMessage(errMsg);
     }
   };
 
   // =========================================================================
-  // XỬ LÝ GIỎ LỰA CHỌN QUÁN (RESTAURANT SELECTION CART)
+  // XỬ LÝ CHỌN / BỎ CHỌN ĐỊA ĐIỂM VÀO GIỎ
   // =========================================================================
   const handleToggleCart = (restaurant: Restaurant) => {
     setCartAlert(null);
@@ -454,36 +358,14 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
       setExcludedSatelliteIds(currentExcludes);
     }
 
-    const perPersonBudget = Math.round(coupleBudget / 2);
-    const isDev = Boolean(import.meta.env.DEV);
-
-    const districtA = personA.location.district?.trim();
-    const neutralDistrict = districtA || 'TP.HCM';
-    const effectiveItineraryQuery = searchQuery.trim() || `Lịch trình quán ăn khu vực ${neutralDistrict}`;
-
     const payload: ItineraryRequest = {
-      fixed_restaurant_id: anchor.id,
+      anchor,
       num_stops: 3,
       start_time: '18:00',
       total_budget_couple: coupleBudget,
       exclude_ids: currentExcludes,
-      target_vibes: searchQuery.trim() ? [searchQuery.trim()] : [],
-      query: effectiveItineraryQuery,
-      person_a: {
-        name: personA.name.trim() || 'Bạn A',
-        district: personA.location.district,
-        latitude: personA.location.latitude,
-        longitude: personA.location.longitude,
-        budget_max: perPersonBudget
-      },
-      person_b: {
-        name: personB.name.trim() || 'Bạn B',
-        district: personB.location.district,
-        latitude: personB.location.latitude,
-        longitude: personB.location.longitude,
-        budget_max: perPersonBudget
-      },
-      sandbox_v1: isDev
+      for_couple: forCouple,
+      query: searchQuery.trim() || undefined
     };
 
     try {
@@ -1022,76 +904,52 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
             </div>
           </div>
 
-          {/* Hai cột Bạn A và Bạn B (Đảm bảo z-index cao hơn phần ngân sách bên dưới để dropdown không bị đè) */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 mb-8 relative z-20">
-            {/* Cột Bạn A */}
+          {/* Khu vực hẹn hò: một điểm trên bản đồ TP.HCM và bán kính tìm quán */}
+          <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-6 sm:gap-8 mb-8 relative z-20">
             <div className="bg-[#FAF4F2] border border-[#E5D0CB] rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(77,31,34,0.03)] hover:border-[#D9C2BD] transition-all relative z-30 focus-within:z-40">
-              <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#E5D0CB]">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-full bg-[#B83E4D] text-white text-xs font-mono font-bold flex items-center justify-center shadow-xs">
-                    <MapPin className="w-3.5 h-3.5" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-sans font-bold text-sm sm:text-base text-[#4D1F22]">
-                        Bạn A ở
-                      </span>
-                      <input
-                        type="text"
-                        value={personA.name}
-                        onChange={(e) => setPersonA({ ...personA, name: e.target.value })}
-                        className="text-[16px] sm:text-xs font-sans font-medium text-[#4D1F22] bg-white border border-[#E5D0CB] focus:border-[#B83E4D] focus:ring-1 focus:ring-[#B83E4D]/20 focus:outline-none px-2.5 py-1 rounded-lg shadow-2xs w-28 sm:w-36"
-                        placeholder="Tên của bạn"
-                        title="Tên của bạn"
-                      />
-                    </div>
-                    <span className="text-[11px] text-[#7A5E61] block">Khu vực sinh sống</span>
-                  </div>
+              <div className="flex items-center gap-2.5 pb-3 mb-4 border-b border-[#E5D0CB]">
+                <div className="w-7 h-7 rounded-full bg-[#B83E4D] text-white text-xs font-mono font-bold flex items-center justify-center shadow-xs">
+                  <MapPin className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <span className="font-sans font-bold text-sm sm:text-base text-[#4D1F22] block">Khu vực hẹn hò</span>
+                  <span className="text-[11px] text-[#7A5E61] block">Hai bạn muốn hẹn ở quanh đâu?</span>
                 </div>
               </div>
-
               <LocationCombobox
-                value={personA.location}
-                onChange={(loc) => setPersonA({ ...personA, location: loc })}
+                value={areaLocation}
+                onChange={(loc) => setAreaLocation(loc)}
                 partnerLabel="A"
-                label="Địa điểm xuất phát"
+                label="Trung tâm khu vực"
                 placeholder="Chọn quận / địa danh..."
               />
             </div>
 
-            {/* Cột Bạn B */}
-            <div className="bg-[#FAF4F2] border border-[#E5D0CB] rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(77,31,34,0.03)] hover:border-[#D9C2BD] transition-all relative z-20 focus-within:z-40">
-              <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#E5D0CB]">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-full bg-[#4D1F22] text-white text-xs font-mono font-bold flex items-center justify-center shadow-xs">
-                    <MapPin className="w-3.5 h-3.5" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-sans font-bold text-sm sm:text-base text-[#4D1F22]">
-                        Bạn B ở
-                      </span>
-                      <input
-                        type="text"
-                        value={personB.name}
-                        onChange={(e) => setPersonB({ ...personB, name: e.target.value })}
-                        className="text-[16px] sm:text-xs font-sans font-medium text-[#4D1F22] bg-white border border-[#E5D0CB] focus:border-[#B83E4D] focus:ring-1 focus:ring-[#B83E4D]/20 focus:outline-none px-2.5 py-1 rounded-lg shadow-2xs w-28 sm:w-36"
-                        placeholder="Tên người ấy"
-                        title="Tên người ấy"
-                      />
-                    </div>
-                    <span className="text-[11px] text-[#7A5E61] block">Khu vực sinh sống</span>
-                  </div>
-                </div>
-              </div>
-
-              <LocationCombobox
-                value={personB.location}
-                onChange={(loc) => setPersonB({ ...personB, location: loc })}
-                partnerLabel="B"
-                label="Địa điểm xuất phát"
-                placeholder="Chọn quận / địa danh..."
-              />
+            <div className="bg-[#FAF4F2] border border-[#E5D0CB] rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(77,31,34,0.03)] relative z-20 flex flex-col gap-4">
+              <label className="block">
+                <span className="text-xs font-bold text-[#4D1F22] block mb-1.5 font-sans">Bán kính tìm quán</span>
+                <select
+                  value={radiusKm}
+                  onChange={(e) => setRadiusKm(Number(e.target.value))}
+                  className="w-full bg-white border border-[#D9C2BD] rounded-xl py-2.5 px-3 text-sm text-[#4D1F22] focus:outline-none focus:border-[#B83E4D]"
+                >
+                  <option value={2}>Trong 2 km</option>
+                  <option value={5}>Trong 5 km</option>
+                  <option value={10}>Trong 10 km</option>
+                </select>
+              </label>
+              <label className="flex items-start gap-2 cursor-pointer select-none text-xs text-[#4D1F22]">
+                <input
+                  type="checkbox"
+                  checked={forCouple}
+                  onChange={(e) => setForCouple(e.target.checked)}
+                  className="mt-0.5 w-3.5 h-3.5 accent-[#B83E4D]"
+                />
+                <span>
+                  <span className="font-semibold block">Gợi ý cho cả hai</span>
+                  <span className="text-[11px] text-[#7A5E61]">Dùng sở thích của cả hai bạn (cần đang là Couple)</span>
+                </span>
+              </label>
             </div>
           </div>
 
@@ -1182,67 +1040,6 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
             />
           </div>
 
-          {/* Accordion Tùy chỉnh nâng cao (Ẩn mặc định) */}
-          <div className="border border-[#E5D0CB] rounded-xl mb-8 overflow-hidden bg-white relative z-10 shadow-[0_2px_10px_rgba(77,31,34,0.03)]">
-            <button
-              type="button"
-              onClick={() => setIsAdvancedOpen(!isAdvancedOpen)}
-              className="w-full px-4 sm:px-5 py-3 bg-[#FAF4F2] hover:bg-[#F3E7E3] flex items-center justify-between text-left transition-colors cursor-pointer"
-            >
-              <div className="flex items-center gap-2">
-                <Sliders className="w-3.5 h-3.5 text-[#B83E4D]" />
-                <span className="font-semibold text-xs text-[#4D1F22] uppercase tracking-wider font-sans">
-                  Tùy chỉnh tỷ trọng (Đồ ăn vs Không gian)
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono text-[#7A5E61]">
-                  {isAdvancedOpen ? 'Thu gọn' : '50/50 Cân bằng (Mặc định)'}
-                </span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 text-[#7A5E61] transition-transform duration-200 ${isAdvancedOpen ? 'rotate-180 text-[#B83E4D]' : ''
-                    }`}
-                />
-              </div>
-            </button>
-
-            {isAdvancedOpen && (
-              <div className="p-4 sm:p-5 bg-white border-t border-[#E5D0CB] grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="bg-[#FAF4F2] border border-[#E5D0CB] rounded-xl p-3 text-xs shadow-2xs">
-                  <div className="flex justify-between mb-1.5">
-                    <span className="text-[#B83E4D] font-semibold">{personA.name.trim() || 'Bạn A'}:</span>
-                    <span className="font-mono text-[#7A5E61]">{personA.foodPriority}% Đồ ăn</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="10"
-                    max="90"
-                    step="5"
-                    value={personA.foodPriority}
-                    onChange={(e) => setPersonA({ ...personA, foodPriority: Number(e.target.value) })}
-                    className="w-full accent-[#B83E4D] cursor-pointer"
-                  />
-                </div>
-
-                <div className="bg-[#FAF4F2] border border-[#E5D0CB] rounded-xl p-3 text-xs shadow-2xs">
-                  <div className="flex justify-between mb-1.5">
-                    <span className="text-[#4D1F22] font-semibold">{personB.name.trim() || 'Bạn B'}:</span>
-                    <span className="font-mono text-[#7A5E61]">{personB.foodPriority}% Đồ ăn</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="10"
-                    max="90"
-                    step="5"
-                    value={personB.foodPriority}
-                    onChange={(e) => setPersonB({ ...personB, foodPriority: Number(e.target.value) })}
-                    className="w-full accent-[#4D1F22] cursor-pointer"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
           {/* Lỗi nếu có */}
           {errorMessage && (
             <div className="bg-[#FDEEED] border border-[#F4CBC6] rounded-xl p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#B83E4D] relative z-10">
@@ -1250,13 +1047,6 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
                 <AlertCircle className="w-4 h-4 text-[#B83E4D] shrink-0" />
                 <span>{errorMessage}</span>
               </div>
-              <button
-                type="button"
-                onClick={() => handleStartRecommendation(true)}
-                className="bg-[#B83E4D] hover:bg-[#982E3D] text-white font-medium px-3 py-1.5 rounded-lg text-[11px] self-start sm:self-auto cursor-pointer"
-              >
-                Dùng Dữ Liệu Mẫu
-              </button>
             </div>
           )}
 
@@ -1265,7 +1055,7 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
             <button
               type="button"
               id="find-restaurants-submit-button"
-              onClick={() => handleStartRecommendation(false)}
+              onClick={() => handleStartRecommendation()}
               disabled={isLoading}
               className="w-full sm:w-auto min-w-[240px] bg-[#B83E4D] hover:bg-[#982E3D] active:scale-[0.98] text-white text-xs font-semibold uppercase tracking-[0.16em] py-4 px-10 rounded-xl shadow-[0_4px_24px_rgba(184,62,77,0.25)] hover:shadow-[0_8px_32px_rgba(184,62,77,0.35)] transition-all duration-300 cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
             >
@@ -1295,7 +1085,7 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
                 Đang tìm kiếm quán ăn phù hợp nhất...
               </h3>
               <p className="text-xs text-[#7A5E61]">
-                Cân bằng vị trí giữa {personA.name.trim() || 'Bạn A'} ({personA.location.district}) và {personB.name.trim() || 'Bạn B'} ({personB.location.district}).
+                Trong bán kính {radiusKm} km quanh {areaLocation.name}.
               </p>
             </div>
           )}
@@ -1345,8 +1135,8 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
                         key={restaurant.id}
                         restaurant={restaurant}
                         rank={restaurant.rank || idx + 1}
-                        personAName={personA.name.trim() || 'Bạn A'}
-                        personBName={personB.name.trim() || 'Bạn B'}
+                        personAName="Bạn"
+                        personBName="Người ấy"
                         isInCart={inCart}
                         onToggleCart={handleToggleCart}
                         onChooseAsAnchor={(res) => handleGenerateAiItineraryFromAnchor(res, false)}

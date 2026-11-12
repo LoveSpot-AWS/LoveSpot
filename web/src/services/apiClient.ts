@@ -1,15 +1,13 @@
 /**
- * Central API Client for Couple Assistant Frontend.
+ * API client dùng chung, nối với backend LoveSpot (/api/*).
  *
- * Security Architecture:
- * - Access Token is stored strictly IN MEMORY (never in localStorage or sessionStorage).
- * - Refresh Token is managed via HttpOnly, SameSite=Lax Cookie.
- * - Single-flight refresh queue: when multiple 401s occur concurrently,
- *   only ONE refresh request is dispatched; all waiting requests await its resolution.
- * - Multi-tab coordination via BroadcastChannel('couple_auth_channel') ensures
- *   token rotation doesn't trigger RFC 9700 replay defense when multiple tabs are open.
+ * - Access token giữ trong sessionStorage của tab (chỉ dùng cho đăng nhập dev/Demo; sẽ đổi khi gắn Cognito).
+ *   Không còn refresh token: hết hạn thì đăng nhập lại.
+ * - Lỗi backend trả theo ProblemDetails (RFC 9457) kèm "code"; lớp này đổi sang ApiError mà các component đang dùng:
+ *   code → errorCode, title → message, errors (lỗi từng trường) → details.
  */
 
+/** Giữ lại cho tương thích với code cũ; backend LoveSpot không bọc dữ liệu trong { status, data }. */
 export interface ApiResponse<T> {
   status: string;
   message?: string;
@@ -30,35 +28,39 @@ export class ApiError extends Error {
   }
 }
 
-// In-memory token storage (XSS Safe)
-let memoryAccessToken: string | null = null;
-let tokenExpiresAt: number | null = null;
+const TOKEN_KEY = 'lovespot.accessToken';
+
+function readToken(): string | null {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+let memoryAccessToken: string | null = readToken();
 
 export function getAccessToken(): string | null {
   return memoryAccessToken;
 }
 
-export function setAccessToken(token: string | null, expiresInSeconds?: number): void {
+export function setAccessToken(token: string | null): void {
   memoryAccessToken = token;
-  if (token && expiresInSeconds) {
-    tokenExpiresAt = Date.now() + expiresInSeconds * 1000;
-  } else {
-    tokenExpiresAt = null;
+  try {
+    if (token) sessionStorage.setItem(TOKEN_KEY, token);
+    else sessionStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Trình duyệt chặn storage: vẫn dùng được trong bộ nhớ.
   }
+  notifyAuthListeners({ type: token ? 'LOGIN' : 'LOGOUT', token });
 }
 
 export function clearAccessToken(): void {
-  memoryAccessToken = null;
-  tokenExpiresAt = null;
+  setAccessToken(null);
 }
 
-// Cross-tab broadcast channel
-const authChannel = typeof window !== 'undefined' && 'BroadcastChannel' in window
-  ? new BroadcastChannel('couple_auth_channel')
-  : null;
-
-// Auth event listener callback
-type AuthEventListener = (event: { type: 'LOGIN' | 'LOGOUT' | 'REFRESH'; token?: string | null }) => void;
+type AuthEvent = { type: 'LOGIN' | 'LOGOUT' | 'REFRESH'; token?: string | null };
+type AuthEventListener = (event: AuthEvent) => void;
 const authListeners: Set<AuthEventListener> = new Set();
 
 export function onAuthEvent(listener: AuthEventListener): () => void {
@@ -66,108 +68,65 @@ export function onAuthEvent(listener: AuthEventListener): () => void {
   return () => authListeners.delete(listener);
 }
 
-function notifyAuthListeners(event: { type: 'LOGIN' | 'LOGOUT' | 'REFRESH'; token?: string | null }) {
+function notifyAuthListeners(event: AuthEvent) {
   authListeners.forEach((l) => l(event));
 }
 
-// Broadcast across browser tabs
-if (authChannel) {
-  authChannel.onmessage = (event) => {
-    const data = event.data;
-    if (data?.type === 'REFRESH' && data.token) {
-      memoryAccessToken = data.token;
-      notifyAuthListeners({ type: 'REFRESH', token: data.token });
-    } else if (data?.type === 'LOGOUT') {
-      clearAccessToken();
-      notifyAuthListeners({ type: 'LOGOUT' });
-    } else if (data?.type === 'LOGIN' && data.token) {
-      memoryAccessToken = data.token;
-      notifyAuthListeners({ type: 'LOGIN', token: data.token });
-    }
-  };
+/** Không còn refresh token: trả token hiện có (nếu còn) để code khởi động phiên vẫn chạy. */
+export async function refreshAccessToken(): Promise<string | null> {
+  return memoryAccessToken;
 }
 
-// Single-flight refresh mutex/promise
-let refreshPromise: Promise<string | null> | null = null;
+/** "FullName" → "fullName" để khớp tên trường của form. */
+function camel(key: string): string {
+  return key.length > 0 ? key[0].toLowerCase() + key.slice(1) : key;
+}
 
-/**
- * Perform Refresh Token rotation with single-flight locking and cross-tab notification.
- */
-export async function refreshAccessToken(): Promise<string | null> {
-  // If a refresh is already in-flight, return the active promise
-  if (refreshPromise) {
-    return refreshPromise;
+/** Đổi thân lỗi ProblemDetails của backend sang ApiError. */
+export async function toApiError(response: Response): Promise<ApiError> {
+  let problem: any = null;
+  try {
+    problem = await response.json();
+  } catch {
+    // Không phải JSON.
   }
 
-  refreshPromise = (async () => {
-    try {
-      const response = await fetch('/api/v1/auth/refresh', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json'
-        },
-        // HttpOnly cookie 'refreshToken' is sent automatically with credentials: 'include'
-        credentials: 'include',
-        body: JSON.stringify({})
-      });
-
-      if (!response.ok) {
-        clearAccessToken();
-        authChannel?.postMessage({ type: 'LOGOUT' });
-        notifyAuthListeners({ type: 'LOGOUT' });
-        return null;
-      }
-
-      const body = await response.json();
-      const authData = body?.data || body;
-      const newAccessToken = authData?.accessToken;
-      const expiresIn = authData?.expiresIn;
-
-      if (newAccessToken) {
-        setAccessToken(newAccessToken, expiresIn);
-        authChannel?.postMessage({ type: 'REFRESH', token: newAccessToken });
-        notifyAuthListeners({ type: 'REFRESH', token: newAccessToken });
-        return newAccessToken;
-      }
-
-      clearAccessToken();
-      return null;
-    } catch {
-      clearAccessToken();
-      return null;
-    } finally {
-      refreshPromise = null;
+  let details: Record<string, string> | undefined;
+  if (problem?.errors && typeof problem.errors === 'object') {
+    details = {};
+    for (const [key, messages] of Object.entries(problem.errors as Record<string, string[]>)) {
+      details[camel(key)] = Array.isArray(messages) ? messages.join(' ') : String(messages);
     }
-  })();
+  }
 
-  return refreshPromise;
+  const message =
+    (details && Object.values(details)[0]) ||
+    problem?.title ||
+    (response.status === 401
+      ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+      : response.status >= 500
+        ? 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau.'
+        : `Yêu cầu không thành công (mã ${response.status}).`);
+  return new ApiError(message, response.status, problem?.code ?? `HTTP_${response.status}`, details ?? problem);
 }
 
 /**
- * Core authenticated fetch with automatic 401 refresh & retry.
+ * Gọi API kèm token. Trả về JSON đã đọc (hoặc undefined với 204). Lỗi thì ném ApiError.
+ * 401 thì xóa token (đăng nhập lại).
  */
-export async function fetchWithAuth<T = unknown>(
-  url: string,
-  options: RequestInit = {}
-): Promise<T> {
+export async function fetchWithAuth<T = unknown>(url: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers || {});
   headers.set('Accept', 'application/json');
-
+  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
   if (memoryAccessToken) {
     headers.set('Authorization', `Bearer ${memoryAccessToken}`);
   }
 
-  // Ensure cookies are included for HttpOnly refresh cookie
-  const fetchOptions: RequestInit = {
-    ...options,
-    headers,
-    credentials: 'include'
-  };
-
   let response: Response;
   try {
-    response = await fetch(url, fetchOptions);
+    response = await fetch(url, { ...options, headers });
   } catch {
     throw new ApiError(
       'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng và đảm bảo backend đang hoạt động.',
@@ -176,45 +135,25 @@ export async function fetchWithAuth<T = unknown>(
     );
   }
 
-  // If 401 Unauthorized, attempt transparent token refresh once
-  if (response.status === 401) {
-    const newToken = await refreshAccessToken();
-    if (newToken) {
-      headers.set('Authorization', `Bearer ${newToken}`);
-      try {
-        response = await fetch(url, {
-          ...options,
-          headers,
-          credentials: 'include'
-        });
-      } catch {
-        throw new ApiError(
-          'Mất kết nối máy chủ khi thực hiện lại yêu cầu.',
-          0,
-          'NETWORK_DISCONNECTED'
-        );
-      }
-    }
-  }
-
   if (!response.ok) {
-    let errorData: any = {};
-    try {
-      errorData = await response.json();
-    } catch {
-      // Non-JSON response
+    if (response.status === 401 && memoryAccessToken) {
+      clearAccessToken();
     }
-
-    const message = errorData?.message || `Yêu cầu không thành công (${response.status})`;
-    const errorCode = errorData?.errorCode || (response.status === 403 ? 'FORBIDDEN' : 'API_ERROR');
-    throw new ApiError(message, response.status, errorCode, errorData?.details);
+    throw await toApiError(response);
   }
 
-  // Handle 204 No Content
   if (response.status === 204) {
-    return null as unknown as T;
+    return undefined as T;
   }
 
-  return response.json();
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
+/** Tiện ích gọi JSON: api('GET', '/api/places'), api('POST', '/api/plans', body). */
+export function api<T = unknown>(method: string, url: string, body?: unknown): Promise<T> {
+  return fetchWithAuth<T>(url, {
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+}

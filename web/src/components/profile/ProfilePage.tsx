@@ -30,6 +30,8 @@ import {
   updateProfile,
   changePassword,
   uploadAvatar,
+  AVATAR_UPLOAD_AVAILABLE,
+  PASSWORD_CHANGE_AVAILABLE,
   UserProfile
 } from '../../services/profileApi';
 import {
@@ -67,7 +69,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const [itineraries, setItineraries] = useState<SavedItinerarySummary[]>([]);
   const [loadingItineraries, setLoadingItineraries] = useState<boolean>(false);
   const [selectedItineraryDetail, setSelectedItineraryDetail] = useState<SavedItineraryDetail | null>(null);
-  const [loadingDetailId, setLoadingDetailId] = useState<number | null>(null);
+  const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null);
 
   // Edit Profile Modal State
   const [isEditing, setIsEditing] = useState(false);
@@ -138,7 +140,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     if (!user) return;
     setEditDisplayName(user.displayName || user.fullName || '');
     setEditBio(user.bio || '');
-    setEditPhone(user.phoneNumber || '');
+    setEditPhone(user.avatarUrl || '');
     setErrorMessage(null);
     setIsEditing(true);
   };
@@ -165,7 +167,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       await updateProfile({
         displayName: editDisplayName.trim(),
         bio: editBio.trim(),
-        phoneNumber: editPhone.trim() || undefined
+        avatarUrl: editPhone.trim()
       });
       await refreshProfile();
       setIsEditing(false);
@@ -252,7 +254,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   };
 
   // Remove Favorite
-  const handleRemoveFavorite = async (id: number) => {
+  const handleRemoveFavorite = async (id: string) => {
     try {
       await removeFavorite(id);
       setFavorites((prev) => prev.filter((f) => f.id !== id));
@@ -263,7 +265,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   };
 
   // Delete Saved Itinerary
-  const handleDeleteItinerary = async (id: number) => {
+  const handleDeleteItinerary = async (id: string) => {
     try {
       await deleteSavedItinerary(id);
       setItineraries((prev) => prev.filter((it) => it.id !== id));
@@ -277,7 +279,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   };
 
   // View Saved Itinerary Detail
-  const handleViewItineraryDetail = async (id: number) => {
+  const handleViewItineraryDetail = async (id: string) => {
     setLoadingDetailId(id);
     try {
       const detail = await getSavedItineraryDetail(id);
@@ -442,8 +444,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 )}
               </div>
 
-              {/* Quick Edit Photo Trigger */}
-              {isAuthenticated && (
+              {/* Tải ảnh lên: ẩn cho tới khi gắn S3 (ảnh đại diện nhận URL trong form chỉnh sửa) */}
+              {isAuthenticated && AVATAR_UPLOAD_AVAILABLE && (
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
@@ -498,6 +500,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                       <span>Sửa Hồ Sơ</span>
                     </button>
                     <button
+                      hidden={!PASSWORD_CHANGE_AVAILABLE}
                       onClick={() => setIsChangePasswordOpen(true)}
                       className="px-3.5 py-1.5 border border-[#E5DFD5] hover:border-[#B83E4D] bg-[#FAF7F2] hover:bg-white text-[#4D1F22] hover:text-[#B83E4D] rounded-full text-xs font-semibold tracking-wider transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
                     >
@@ -756,6 +759,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 </button>
 
                 <button
+                  hidden
                   onClick={handleLogoutAllDevices}
                   className="px-4 py-2.5 bg-[#FDEEED] hover:bg-[#F9DDDA] border border-[#F4CBC6] text-[#982E3D] rounded-xl text-xs font-semibold tracking-wider uppercase transition-all cursor-pointer flex items-center justify-center gap-2"
                 >
@@ -806,13 +810,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
               <div>
                 <label className="block text-xs font-medium uppercase tracking-wider text-[#4D1F22] mb-1">
-                  Số điện thoại
+                  URL ảnh đại diện
                 </label>
                 <input
-                  type="tel"
+                  type="url"
                   value={editPhone}
                   onChange={(e) => setEditPhone(e.target.value)}
-                  placeholder="0901234567"
+                  placeholder="https://..."
                   className="w-full px-3.5 py-2.5 bg-white border border-[#E5DFD5] rounded-lg text-sm text-[#2B1E1E] focus:outline-none focus:border-[#4D1F22]"
                 />
               </div>

@@ -13,7 +13,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   onNavigateHome,
   onNavigateItinerary
 }) => {
-  const { login, register } = useAuth();
+  const { login, register, isDemo } = useAuth();
+  // Chưa gắn Cognito: Demo (Staging) dùng mã truy cập chung thay mật khẩu; máy dev không cần mật khẩu.
+  const passwordLabel = isDemo ? 'Mã truy cập' : 'Mật khẩu';
+  const usesPassword = isDemo;
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
 
   // Form Fields
@@ -64,11 +67,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       newErrors.email = 'Địa chỉ email không hợp lệ (VD: name@example.com).';
     }
 
-    // Password validation (min 8 chars)
-    if (!password) {
-      newErrors.password = 'Vui lòng nhập mật khẩu.';
-    } else if (password.length < 8) {
-      newErrors.password = 'Mật khẩu phải có tối thiểu 8 ký tự.';
+    // Demo: cần mã truy cập chung của môi trường thử.
+    if (usesPassword && !password) {
+      newErrors.password = 'Vui lòng nhập mã truy cập.';
     }
 
     // Register-specific validation
@@ -79,11 +80,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         newErrors.displayName = 'Tên hiển thị phải có ít nhất 2 ký tự.';
       }
 
-      if (!confirmPassword) {
-        newErrors.confirmPassword = 'Vui lòng xác nhận lại mật khẩu.';
-      } else if (confirmPassword !== password) {
-        newErrors.confirmPassword = 'Mật khẩu xác nhận không trùng khớp.';
-      }
     }
 
     setErrors(newErrors);
@@ -104,6 +100,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         await login({ email: email.trim(), password });
         onNavigateHome();
       } else {
+        // Tên hiển thị được điền sẵn ở bước hoàn tất hồ sơ.
+        try {
+          sessionStorage.setItem('lovespot.pendingName', displayName.trim());
+        } catch {
+          // Bỏ qua khi trình duyệt chặn storage.
+        }
         await register({
           email: email.trim(),
           password,
@@ -294,13 +296,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 )}
               </div>
 
-              {/* Password */}
+              {/* Mã truy cập (chỉ chế độ Demo); máy dev không cần */}
+              {usesPassword && (
               <div>
                 <label
                   htmlFor="password"
                   className="block text-xs font-medium uppercase tracking-wider text-[#4D1F22] mb-1.5 font-sans"
                 >
-                  Mật khẩu
+                  {passwordLabel}
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-[#9C8B8E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -309,7 +312,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     name="password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                    placeholder="Tối thiểu 8 ký tự"
+                    placeholder="Mã truy cập do nhóm cung cấp"
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
@@ -337,9 +340,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   </p>
                 )}
               </div>
+              )}
 
-              {/* Register: Confirm Password */}
-              {mode === 'register' && (
+              {/* Xác nhận mật khẩu: ẩn cho tới khi gắn Cognito */}
+              {mode === 'register' && usesPassword && false && (
                 <div>
                   <label
                     htmlFor="confirmPassword"
@@ -399,6 +403,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
                   <button
                     type="button"
+                    hidden
                     onClick={handleForgotPassword}
                     className="text-[#7A5E61] hover:text-[#B83E4D] hover:underline cursor-pointer transition-colors"
                   >

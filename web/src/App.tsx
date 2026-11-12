@@ -11,7 +11,9 @@ import { RouteMapModal } from './components/itinerary/RouteMapModal';
 import { HeroMotionDemo } from './components/demo/HeroMotionDemo';
 import { AuthPage } from './components/auth/AuthPage';
 import { ProfilePage } from './components/profile/ProfilePage';
-import { MOCK_RESTAURANTS } from './data/mockRestaurants';
+import { OnboardingPage } from './components/auth/OnboardingPage';
+import { useAuth } from './contexts/AuthContext';
+import { getFeaturedPlaces, getPlaceDetail, listPlaces } from './services/placeApi';
 import { Restaurant, Itinerary } from './types';
 import { ArrowRight } from 'lucide-react';
 
@@ -20,15 +22,7 @@ export function App() {
   useSmoothScroll();
 
   // Kiểm tra môi trường: Chỉ kích hoạt phòng thử nghiệm /demo trên localhost
-  const isLocalEnvironment = useMemo(() => {
-    if (typeof window === 'undefined') return false;
-    return (
-      import.meta.env.DEV ||
-      window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1' ||
-      window.location.hostname.endsWith('.local')
-    );
-  }, []);
+  const isLocalEnvironment = useMemo(() => Boolean(import.meta.env.DEV), []);
 
   // Route check độc lập cho phòng thử nghiệm /demo
   const [isDemoMode, setIsDemoMode] = useState<boolean>(() => {
@@ -38,11 +32,7 @@ export function App() {
       window.location.search.includes('demo') ||
       window.location.hash.includes('demo');
 
-    const isLocal =
-      import.meta.env.DEV ||
-      window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1' ||
-      window.location.hostname.endsWith('.local');
+    const isLocal = Boolean(import.meta.env.DEV);
 
     if (isRequestingDemo && !isLocal) {
       window.history.replaceState({}, '', '/');
@@ -135,8 +125,32 @@ export function App() {
     };
   }, []);
 
+  // Phiên đăng nhập: chưa có hồ sơ hoặc chưa đồng ý chính sách mới thì hiện bước tương ứng.
+  const { needsProfile, needsConsent, isDemo } = useAuth();
+
+  // Trang chủ: quán nổi bật (BR-PLC-20) và ba quán cho thẻ hero (GET /api/places).
+  const [featuredPlaces, setFeaturedPlaces] = useState<Restaurant[]>([]);
+  const [heroPlaces, setHeroPlaces] = useState<Restaurant[]>([]);
+  useEffect(() => {
+    getFeaturedPlaces(8).then(setFeaturedPlaces).catch(() => setFeaturedPlaces([]));
+    listPlaces({ pageSize: 3 }).then((r) => setHeroPlaces(r.items)).catch(() => setHeroPlaces([]));
+  }, []);
+
   // Modal States
-  const [selectedRestaurant, setSelectedRestaurant] = useState<Restaurant | null>(null);
+  const [selectedRestaurant, setSelectedRestaurantState] = useState<Restaurant | null>(null);
+  // Mở thẻ quán: hiện ngay dữ liệu đang có, rồi tải chi tiết và review (BR-PLC-19).
+  const setSelectedRestaurant = (restaurant: Restaurant | null) => {
+    setSelectedRestaurantState(restaurant);
+    if (restaurant) {
+      getPlaceDetail(restaurant.id)
+        .then((detail) =>
+          setSelectedRestaurantState((current) =>
+            current && current.id === restaurant.id ? { ...detail, rank: restaurant.rank, explanation: restaurant.explanation } : current
+          )
+        )
+        .catch(() => undefined);
+    }
+  };
   const [selectedItinerary, setSelectedItinerary] = useState<Itinerary | null>(null);
 
   // Search Submit Handler from Hero -> chuyển thẳng sang Itinerary Planner
@@ -153,6 +167,15 @@ export function App() {
           window.history.pushState({}, '', '/');
         }}
       />
+    );
+  }
+
+  if (needsProfile || needsConsent) {
+    return (
+      <>
+        {isDemo && <DemoBanner />}
+        <OnboardingPage mode={needsProfile ? 'profile' : 'consent'} onDone={() => handleNavigate('home')} />
+      </>
     );
   }
 
@@ -180,6 +203,7 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#FFF9F7] text-[#30282A] flex flex-col font-sans">
+      {isDemo && <DemoBanner />}
       {/* Persistent Navigation Bar */}
       <Navbar
         currentView={currentView}
@@ -209,6 +233,7 @@ export function App() {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               onSelectRestaurant={(res) => setSelectedRestaurant(res)}
+              venues={heroPlaces}
             />
 
             {/* Section 2: White Canvas & Curated Dining */}
@@ -222,7 +247,7 @@ export function App() {
 
             {/* Featured Grid */}
             <FeaturedGrid
-              restaurants={MOCK_RESTAURANTS}
+              restaurants={featuredPlaces}
               onSelectRestaurant={(res) => setSelectedRestaurant(res)}
               onViewAll={() => {
                 setCurrentView('itinerary');
@@ -290,3 +315,12 @@ export function App() {
 }
 
 export default App;
+
+/** Staging bật chế độ Demo: dải nhắc đây là dữ liệu thử. */
+function DemoBanner() {
+  return (
+    <div className="fixed bottom-0 inset-x-0 z-[100] bg-[#2B1E1E] text-[#FAF7F2] text-[11px] font-semibold uppercase tracking-[0.18em] text-center py-1.5 pointer-events-none">
+      DEMO – dữ liệu thử
+    </div>
+  );
+}

@@ -82,3 +82,13 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 - [ ] Test trigger nhật ký (người thực hiện, lý do, chỉ ghi thêm) và khôi phục (5 loại xung đột).
 - [ ] GitHub Actions: build, unit, integration (service container PostgreSQL 16 và 18), khóa giả qua biến môi trường của workflow.
 - [ ] Báo cáo độ phủ (coverlet) theo module.
+
+## FE web/ (frontend nhóm, đã nối API 12/11/2026)
+
+- [ ] Màn hình chưa có, làm sau: ghép đôi, Couple, kết nối, follow, chặn, tìm người dùng; nhắn tin và thông báo (SignalR);
+  bảng tin, bài viết, bình luận, reaction; đặt chỗ; gói và thanh toán; phía Shop; báo cáo, xử phạt, kháng nghị; tự khóa, rút đồng ý,
+  xóa tài khoản; toàn bộ web quản trị `admin/`.
+- [ ] Đổi mật khẩu, quên mật khẩu, tải ảnh lên: đang ẩn; làm khi gắn Cognito và S3 (ảnh đại diện tạm nhận URL).
+- [ ] Đăng nhập thật bằng Cognito thay cho đăng nhập dev/Demo (token giữ trong sessionStorage chỉ dùng cho dev/Demo).
+- [ ] Sinh lại kiểu `web/src/api/schema.d.ts` (`npm run gen:api`, cần API chạy ở 5080) mỗi khi đổi API.
+- [ ] Thương hiệu trên giao diện vẫn là "Couple Assistant" (của frontend gốc): đổi khi nhóm chốt.

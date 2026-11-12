@@ -1,88 +1,25 @@
-import { Restaurant } from '../types';
+/**
+ * AI gợi ý địa điểm và tạo lịch trình (UC-AI-01, UC-AI-02), theo API LoveSpot:
+ * - POST /api/ai/place-suggestions: một khu vực trên bản đồ, một ngân sách (mỗi người), danh mục/tag, forCouple, ghi chú.
+ * - POST /api/ai/plans: lịch trình 2–5 chặng trong một khu vực; nháp, chưa lưu (lưu qua POST /api/plans).
+ * Không còn vị trí, ngân sách hay trọng số riêng từng người (tài liệu kiến trúc, mục 7). Chỉ Member dùng; mỗi lần gọi trừ lượt AI.
+ */
+import { api, ApiError } from './apiClient';
+import { aiPlaceToRestaurant, districtOf } from './mappers';
+import type { components } from '../api/schema';
+import type { Restaurant } from '../types';
 
-export interface PersonWeightsInput {
-  couple_score?: number;
-  price_fit?: number;
-  distance_km?: number;
-  semantic_match?: number;
-  personality_fit?: number;
-}
+export { ApiError };
 
-export interface PersonInput {
-  name: string;
-  district?: string;
-  latitude?: number;
-  longitude?: number;
-  budget_max?: number;
-  weights?: PersonWeightsInput;
-}
+type Suggestions = components['schemas']['PlaceSuggestionsDto'];
+type Draft = components['schemas']['PlanDraftDto'];
+type AiPlace = components['schemas']['AiPlaceDto'];
 
-export interface RecommendationRequest {
-  query: string;
-  person_a: PersonInput;
-  person_b: PersonInput;
-  limit?: number;
-  use_llm?: boolean;
-  sandbox_v1?: boolean;
-}
-
-export interface RecommendationApiItem {
-  rank: number;
-  restaurant_id: string;
-  name: string;
-  district: string;
-  address: string;
-  latitude: number | null;
-  longitude: number | null;
-  price_min: number | null;
-  price_max: number | null;
-  community_stars: number | null;
-  review_count: number;
-  opening_hours: string | null;
-  category: string | null;
-  group_score: number;
-  food_score: number | null;
-  date_score: number | null;
-  tradeoff_label: string | null;
-  explanation: string;
-  highlight_aspects: string[];
-  tier?: 'tier_1_ranked' | 'tier_2_discovery';
-  data_status?: string;
-  source_license?: string;
-  price_status?: string | null;
-  rating_status?: string | null;
-  image_url?: string | null;
-  image_attribution?: string | null;
-  geo_dist_km?: {
-    a?: number;
-    b?: number;
-    distance_a_km?: number;
-    distance_b_km?: number;
-    max_distance_km?: number;
-    distance_imbalance_km?: number;
-  };
-}
-
-export interface RecommendationApiResponse {
-  status: string;
-  message: string;
-  data: {
-    query_summary: {
-      parsed_districts: string[];
-      shared_budget: number | null;
-      fairness_score: number;
-      semantic_query: string;
-    };
-    items: RecommendationApiItem[];
-    debug_log?: Record<string, unknown>;
-  };
-}
-
-// Bảng tọa độ trung tâm các quận chính tại TP.HCM
+/** Bảng tọa độ trung tâm các quận chính tại TP.HCM. */
 export const DISTRICT_COORDINATES: Record<string, { lat: number; lng: number }> = {
   'Quận 1': { lat: 10.7769, lng: 106.7009 },
   'Quận 3': { lat: 10.7828, lng: 106.6874 },
-  'Bình Thạnh': { lat: 10.8030, lng: 106.7118 },
+  'Bình Thạnh': { lat: 10.803, lng: 106.7118 },
   'Thảo Điền': { lat: 10.8041, lng: 106.7345 },
   'TP. Thủ Đức': { lat: 10.8494, lng: 106.7537 },
   'Phú Nhuận': { lat: 10.7963, lng: 106.6874 },
@@ -94,186 +31,57 @@ export const DISTRICT_COORDINATES: Record<string, { lat: number; lng: number }> 
   'Quận 5': { lat: 10.7554, lng: 106.6664 }
 };
 
-/**
- * Chuyển đổi dữ liệu API Item từ Spring Boot thành đối tượng Restaurant chuẩn của Frontend
- */
-export function mapApiItemToRestaurant(
-  item: RecommendationApiItem,
-  personAName: string = 'Bạn A',
-  personBName: string = 'Bạn B'
-): Restaurant {
-  const isTier2 = item.tier === 'tier_2_discovery';
-  const priceMin = item.price_min ?? 0;
-  const priceMax = item.price_max ?? priceMin;
-  const priceText =
-    isTier2 || item.price_min == null
-      ? item.price_status || 'Chưa có thông tin giá'
-      : priceMin > 0
-        ? priceMax > priceMin
-          ? `${priceMin.toLocaleString('vi-VN')} đ - ${priceMax.toLocaleString('vi-VN')} đ`
-          : `${priceMin.toLocaleString('vi-VN')} đ/người`
-        : 'Chưa có thông tin giá';
-
-  return {
-    id: item.restaurant_id,
-    name: item.name,
-    category: item.category || 'Ẩm thực hẹn hò',
-    district: item.district,
-    address: item.address,
-    price_min: priceMin,
-    price_max: priceMax,
-    price_text: priceText,
-    opening_hours: item.opening_hours || (isTier2 ? 'Theo thực tế quán' : 'Chưa cập nhật giờ'),
-    latitude: item.latitude ?? 10.7769,
-    longitude: item.longitude ?? 106.7009,
-    image_url: '/picture/placeholder.png',
-    gallery: ['/picture/placeholder.png'],
-    food_score: item.food_score ?? 0.85,
-    date_score: item.date_score ?? 0.82,
-    couple_score: item.group_score ?? 0.88,
-    is_balanced: (item.food_score ?? 0.8) >= 0.65 && (item.date_score ?? 0.8) >= 0.65,
-    review_count: item.review_count ?? 0,
-    community_stars: item.community_stars,
-    explanation: item.explanation,
-    tags:
-      item.highlight_aspects && item.highlight_aspects.length > 0
-        ? item.highlight_aspects
-        : [item.district, item.category || 'Hẹn hò'],
-    absa_scores: {
-      food: Math.round((item.food_score ?? 0.85) * 100),
-      ambiance: Math.round((item.date_score ?? 0.82) * 100),
-      quiet: 80,
-      romantic: 85,
-      view: 75,
-      privacy: 80,
-      service: 85,
-      price: 80
-    },
-    highlight_reviews: [],
-    rank: item.rank,
-    highlight_aspects: item.highlight_aspects,
-    person_a_score: item.food_score ?? undefined,
-    person_b_score: item.date_score ?? undefined,
-    person_a_name: personAName,
-    person_b_name: personBName,
-    tier: item.tier || 'tier_1_ranked',
-    data_status: item.data_status || 'ranking_ready',
-    source_license: item.source_license || 'Proprietary',
-    price_status: item.price_status || undefined,
-    rating_status: item.rating_status || undefined,
-    geo_dist_km: item.geo_dist_km
-  };
+/** Khung bản đồ quanh một điểm, bán kính tính theo km (1° vĩ độ ≈ 111 km). */
+export function areaAround(lat: number, lng: number, radiusKm: number) {
+  const dLat = radiusKm / 111;
+  const dLng = radiusKm / (111 * Math.cos((lat * Math.PI) / 180));
+  const r = (v: number) => Math.round(v * 1e6) / 1e6;
+  return { minLat: r(lat - dLat), maxLat: r(lat + dLat), minLng: r(lng - dLng), maxLng: r(lng + dLng) };
 }
 
-/**
- * Lớp lỗi chuẩn hóa cho các API call của Frontend
- */
-export class ApiError extends Error {
-  status: number;
-  errorCode?: string;
-
-  constructor(message: string, status: number, errorCode?: string) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.errorCode = errorCode;
-  }
+export interface RecommendationRequest {
+  /** Tâm khu vực hẹn hò (chọn từ danh sách quận/địa danh TP.HCM). */
+  latitude: number;
+  longitude: number;
+  radiusKm: number;
+  /** Ngân sách cho cả hai; API nhận ngân sách mỗi người nên chia đôi. */
+  coupleBudget: number;
+  /** Gợi ý theo sở thích của cả hai người trong Couple (BR-AI-06). */
+  forCouple: boolean;
+  /** Mô tả mong muốn, gửi kèm cho AI. */
+  note?: string;
+  limit?: number;
 }
 
-/**
- * Gọi API POST /api/v1/recommendations thông qua Vite Proxy
- */
-export async function getRecommendations(
-  request: RecommendationRequest
-): Promise<{
-  restaurants: Restaurant[];
-  querySummary: RecommendationApiResponse['data']['query_summary'];
-}> {
-  const endpoint = '/api/v1/recommendations';
-
-  let response: Response;
-  try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json'
-      },
-      body: JSON.stringify(request)
-    });
-  } catch (networkErr: unknown) {
-    // Lỗi mạng hoặc máy chủ không phản hồi (ERR_CONNECTION_REFUSED, offline...)
-    throw new ApiError(
-      'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng và đảm bảo backend đang hoạt động.',
-      0,
-      'NETWORK_DISCONNECTED'
-    );
-  }
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const serverMessage = errorData.message;
-
-    if (response.status === 403) {
-      throw new ApiError(
-        serverMessage || 'Hệ thống từ chối yêu cầu truy cập (403 Forbidden). Địa chỉ truy cập chưa được cấp quyền.',
-        403,
-        'FORBIDDEN'
-      );
-    } else if (response.status === 400 || response.status === 422) {
-      throw new ApiError(
-        serverMessage || 'Dữ liệu yêu cầu không hợp lệ. Vui lòng kiểm tra lại thông tin hai người và ngân sách.',
-        response.status,
-        'VALIDATION_FAILED'
-      );
-    } else if (response.status === 504 || response.status === 408) {
-      throw new ApiError(
-        'Hệ thống AI xử lý vượt quá thời gian cho phép (Timeout). Vui lòng thử lại sau ít phút.',
-        response.status,
-        'GATEWAY_TIMEOUT'
-      );
-    } else if (response.status >= 500) {
-      throw new ApiError(
-        serverMessage || 'Dịch vụ gợi ý hiện đang bận hoặc gặp sự cố xử lý. Vui lòng thử lại sau.',
-        response.status,
-        'SERVER_ERROR'
-      );
-    } else {
-      throw new ApiError(
-        serverMessage || `Yêu cầu không thành công (Mã lỗi ${response.status}).`,
-        response.status,
-        'UNKNOWN_ERROR'
-      );
-    }
-  }
-
-  const resBody: RecommendationApiResponse = await response.json();
-  if (!resBody.data || !Array.isArray(resBody.data.items)) {
-    throw new ApiError('Dữ liệu trả về từ Recommendation API không hợp lệ.', 500, 'INVALID_DATA');
-  }
-
-  const restaurants = resBody.data.items.map((it) =>
-    mapApiItemToRestaurant(it, request.person_a.name, request.person_b.name)
-  );
-
+export async function getRecommendations(request: RecommendationRequest): Promise<{ restaurants: Restaurant[]; requestId: string }> {
+  const res = await api<Suggestions>('POST', '/api/ai/place-suggestions', {
+    area: areaAround(request.latitude, request.longitude, request.radiusKm),
+    budgetMax: request.coupleBudget > 0 ? Math.round(request.coupleBudget / 2) : null,
+    forCouple: request.forCouple,
+    note: request.note?.trim() || null,
+    limit: Math.min(request.limit ?? 10, 10)
+  });
   return {
-    restaurants,
-    querySummary: resBody.data.query_summary
+    requestId: res.requestId,
+    restaurants: res.places.map((s) =>
+      aiPlaceToRestaurant(s.place, { rank: Number(s.rank), explanation: s.reason, category: s.place.category })
+    )
   };
 }
 
 export interface ItineraryRequest {
-  fixed_restaurant_id: string;
+  /** Quán Member chọn làm điểm neo: chặng đầu của lịch trình. */
+  anchor: Restaurant;
   num_stops?: number;
+  /** yyyy-MM-dd; bỏ trống là hôm nay. */
   date?: string;
+  /** HH:mm; bỏ trống là 18:00. */
   start_time?: string;
   total_budget_couple?: number;
+  /** Quán không muốn gặp lại khi tạo lại. */
   exclude_ids?: string[];
-  target_vibes?: string[];
+  for_couple?: boolean;
   query?: string;
-  person_a?: PersonInput;
-  person_b?: PersonInput;
-  sandbox_v1?: boolean;
 }
 
 export interface ItineraryStopItem {
@@ -313,10 +121,15 @@ export interface ItineraryStopItem {
   travel_buffer_minutes: number;
   haversine_distance_from_previous_km?: number | null;
   google_maps_place_url: string;
+  /** Ghi chú của AI cho chặng. */
+  note?: string | null;
 }
 
 export interface ItineraryData {
   itinerary_id: string;
+  /** Id lần gọi AI, gửi kèm khi lưu plan (AiRequestId). */
+  ai_request_id?: string;
+  title?: string;
   date?: string | null;
   start_time: string;
   total_stops: number;
@@ -337,50 +150,167 @@ export interface ItineraryData {
   couple_personalization_notes: string;
 }
 
-export interface ItineraryApiResponse {
-  status: string;
-  data: ItineraryData;
+function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const R = 6371;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(h)) * 100) / 100;
 }
+
+function addMinutes(hhmm: string, minutes: number): string {
+  const [h, m] = hhmm.split(':').map(Number);
+  const total = (h * 60 + m + minutes) % (24 * 60);
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+interface StopSource {
+  id: string;
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  category: string;
+  priceMin: number | null;
+  priceMax: number | null;
+  startTime: string;
+  note?: string | null;
+  fixed: boolean;
+}
+
+/** Dựng dữ liệu lịch trình mà các màn hình bản đồ, lịch trình đang dùng, từ danh sách chặng. */
+export function buildItinerary(id: string, date: string | null, stopsIn: StopSource[], extra: Partial<ItineraryData> = {}): ItineraryData {
+  let total = 0;
+  const stops: ItineraryStopItem[] = stopsIn.map((s, i) => {
+    const prev = i > 0 ? stopsIn[i - 1] : null;
+    const dist = prev ? haversineKm({ lat: prev.lat, lng: prev.lng }, { lat: s.lat, lng: s.lng }) : null;
+    total += dist ?? 0;
+    const hasPrice = s.priceMin != null || s.priceMax != null;
+    return {
+      stop_order: i + 1,
+      stop_role: i === 0 ? 'anchor' : 'satellite',
+      role_title: `Chặng ${i + 1}`,
+      stop_type: s.category,
+      is_fixed: s.fixed,
+      restaurant_id: s.id,
+      name: s.name,
+      district: districtOf(s.address),
+      address: s.address,
+      latitude: s.lat,
+      longitude: s.lng,
+      place_category: s.category,
+      category: s.category,
+      community_stars: null,
+      review_count: 0,
+      price_min: s.priceMin,
+      price_max: s.priceMax,
+      price_unit: 'đ/người',
+      cost_couple_min: s.priceMin != null ? s.priceMin * 2 : null,
+      cost_couple_max: s.priceMax != null ? s.priceMax * 2 : null,
+      cost_couple_estimated: hasPrice ? Math.round((((s.priceMin ?? s.priceMax)! + (s.priceMax ?? s.priceMin)!) / 2) * 2 / 1000) * 1000 : null,
+      estimated_cost_per_person: hasPrice ? Math.round(((s.priceMin ?? s.priceMax)! + (s.priceMax ?? s.priceMin)!) / 2) : null,
+      estimated_cost_couple: hasPrice ? Math.round((((s.priceMin ?? s.priceMax)! + (s.priceMax ?? s.priceMin)!) / 2) * 2 / 1000) * 1000 : null,
+      is_price_available: hasPrice,
+      is_cost_certain: false,
+      scheduled_start_time: s.startTime,
+      scheduled_end_time: addMinutes(s.startTime, 75),
+      opening_hours: null,
+      hours_compatibility: 'unknown',
+      is_hours_verified: false,
+      hours_notes: '',
+      opening_hours_note: '',
+      travel_buffer_minutes: 15,
+      haversine_distance_from_previous_km: dist,
+      google_maps_place_url: `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}`,
+      note: s.note ?? null
+    };
+  });
+  const sum = (key: 'cost_couple_min' | 'cost_couple_max') =>
+    stops.every((s) => s[key] != null) ? stops.reduce((acc, s) => acc + (s[key] ?? 0), 0) : null;
+  const route = stops.map((s) => `${s.latitude},${s.longitude}`).join('/');
+  return {
+    itinerary_id: id,
+    date,
+    start_time: stops[0]?.scheduled_start_time ?? '18:00',
+    total_stops: stops.length,
+    requested_stops: stops.length,
+    stops,
+    total_cost_couple_min: sum('cost_couple_min'),
+    total_cost_couple_max: sum('cost_couple_max'),
+    total_cost_couple_estimated: stops.every((s) => s.cost_couple_estimated != null)
+      ? stops.reduce((acc, s) => acc + (s.cost_couple_estimated ?? 0), 0)
+      : null,
+    cost_status: 'estimated',
+    cost_notes: 'Chi phí ước tính theo khoảng giá của quán cho hai người.',
+    total_haversine_distance_km: Math.round(total * 100) / 100,
+    distance_notes: 'Khoảng cách đường chim bay giữa các chặng.',
+    travel_buffer_note: 'Dự trù 15 phút di chuyển giữa các chặng.',
+    google_maps_full_route_url: `https://www.google.com/maps/dir/${route}`,
+    google_maps_disclaimer: 'Đường đi thực tế có thể khác; mở Google Maps để xem chỉ đường.',
+    status: 'success',
+    message: '',
+    couple_personalization_notes: '',
+    ...extra
+  };
+}
+
+const fromAiPlace = (p: AiPlace, startTime: string, note: string | null, fixed: boolean): StopSource => ({
+  id: p.id,
+  name: p.name,
+  address: p.address,
+  lat: Number(p.lat),
+  lng: Number(p.lng),
+  category: p.category,
+  priceMin: p.priceMin == null ? null : Number(p.priceMin),
+  priceMax: p.priceMax == null ? null : Number(p.priceMax),
+  startTime: startTime.slice(0, 5),
+  note,
+  fixed
+});
 
 /**
- * Gọi API POST /api/v1/itineraries/generate sinh lịch trình 2-3 chặng
+ * Tạo lịch trình bằng AI trong khu vực quanh quán neo. Quán neo luôn là chặng đầu do Member tự chọn; AI chọn các chặng còn lại
+ * (bỏ quán neo và các quán muốn loại nếu AI trả lại).
  */
-export async function generateItinerary(
-  request: ItineraryRequest
-): Promise<ItineraryData> {
-  const endpoint = '/api/v1/itineraries/generate';
+export async function generateItinerary(request: ItineraryRequest): Promise<ItineraryData> {
+  const stopsWanted = Math.min(Math.max(request.num_stops ?? 3, 2), 5);
+  const date = request.date ?? new Date().toISOString().slice(0, 10);
+  const startTime = request.start_time ?? '18:00';
+  const draft = await api<Draft>('POST', '/api/ai/plans', {
+    planDate: date,
+    area: areaAround(request.anchor.latitude, request.anchor.longitude, 3),
+    budgetMax: request.total_budget_couple ? Math.round(request.total_budget_couple / 2) : null,
+    stops: stopsWanted,
+    startTime,
+    forCouple: request.for_couple ?? false,
+    note: request.query?.trim() || null
+  });
 
-  let response: Response;
-  try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json'
-      },
-      body: JSON.stringify(request)
-    });
-  } catch {
-    throw new ApiError(
-      'Không thể kết nối đến máy chủ khi lập lịch trình. Vui lòng kiểm tra lại dịch vụ.',
-      0,
-      'NETWORK_DISCONNECTED'
-    );
-  }
+  const excluded = new Set([request.anchor.id, ...(request.exclude_ids ?? [])]);
+  const anchorStop: StopSource = {
+    id: request.anchor.id,
+    name: request.anchor.name,
+    address: request.anchor.address,
+    lat: request.anchor.latitude,
+    lng: request.anchor.longitude,
+    category: request.anchor.category,
+    priceMin: request.anchor.price_min || null,
+    priceMax: request.anchor.price_max || null,
+    startTime,
+    note: 'Quán bạn đã chọn',
+    fixed: true
+  };
+  const others = draft.items
+    .filter((it) => !excluded.has(it.place.id))
+    .slice(0, stopsWanted - 1)
+    .map((it, i) => fromAiPlace(it.place, addMinutes(startTime, 90 * (i + 1)), it.note, false));
 
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const serverMessage = errorData.message || errorData.detail;
-    if (response.status === 404) {
-      throw new ApiError(serverMessage || 'Không tìm thấy quán ăn chính đã chọn.', 404, 'NOT_FOUND');
-    }
-    throw new ApiError(serverMessage || `Lỗi khi sinh lịch trình (${response.status})`, response.status, 'SERVER_ERROR');
-  }
-
-  const resBody: ItineraryApiResponse = await response.json();
-  if (!resBody.data || !Array.isArray(resBody.data.stops)) {
-    throw new ApiError('Dữ liệu trả về từ Itinerary API không hợp lệ.', 500, 'INVALID_DATA');
-  }
-
-  return resBody.data;
+  return buildItinerary(draft.requestId, draft.planDate, [anchorStop, ...others], {
+    ai_request_id: draft.requestId,
+    title: draft.title,
+    requested_stops: stopsWanted
+  });
 }
+
+export { fromAiPlace };

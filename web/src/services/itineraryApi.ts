@@ -1,8 +1,16 @@
-import { fetchWithAuth } from './apiClient';
-import { ItineraryData } from './recommendationApi';
+/**
+ * Lịch trình đã lưu = plan hẹn hò (UC-AI-03): /api/plans. Plan lưu theo chặng (địa điểm, giờ, ghi chú), không lưu nguyên JSON;
+ * khi xem lại, dữ liệu lịch trình được dựng lại từ các chặng.
+ */
+import { api } from './apiClient';
+import { buildItinerary, fromAiPlace, ItineraryData } from './recommendationApi';
+import type { components } from '../api/schema';
+
+type Plan = components['schemas']['PlanDto'];
+type PageOfPlans = components['schemas']['PageResultOfPlanDto'];
 
 export interface SavedItinerarySummary {
-  id: number;
+  id: string;
   title: string;
   trip_date?: string;
   start_time?: string;
@@ -13,17 +21,8 @@ export interface SavedItinerarySummary {
   created_at: string;
 }
 
-export interface SavedItineraryDetail {
-  id: number;
-  title: string;
-  trip_date?: string;
-  start_time?: string;
-  total_stops: number;
-  total_cost_min?: number;
-  total_cost_max?: number;
-  total_distance_km?: number;
+export interface SavedItineraryDetail extends SavedItinerarySummary {
   itinerary_data: ItineraryData;
-  created_at: string;
   updated_at?: string;
 }
 
@@ -35,46 +34,60 @@ export interface CreateSavedItineraryPayload {
   total_cost_min?: number;
   total_cost_max?: number;
   total_distance_km?: number;
-  itinerary_data: ItineraryData | Record<string, any>;
+  itinerary_data: ItineraryData;
 }
 
-/**
- * Lấy danh sách lịch trình đã lưu của người dùng.
- */
-export async function getSavedItineraries(page?: number, size?: number): Promise<SavedItinerarySummary[]> {
-  const query = page !== undefined && size !== undefined ? `?page=${page}&size=${size}&sort=createdAt,desc` : '';
-  const res: any = await fetchWithAuth(`/api/v1/users/itineraries${query}`);
-  if (Array.isArray(res)) return res;
-  return res?.data || [];
+const toItinerary = (p: Plan): ItineraryData =>
+  buildItinerary(
+    p.id,
+    p.planDate,
+    p.items.map((it) => fromAiPlace(it.place, it.startTime ?? '18:00', it.note, false)),
+    { title: p.title }
+  );
+
+const toSummary = (p: Plan): SavedItinerarySummary => {
+  const data = toItinerary(p);
+  return {
+    id: p.id,
+    title: p.title,
+    trip_date: p.planDate ? new Date(p.planDate).toLocaleDateString('vi-VN') : undefined,
+    start_time: data.start_time,
+    total_stops: p.items.length,
+    total_cost_min: data.total_cost_couple_min ?? undefined,
+    total_cost_max: data.total_cost_couple_max ?? undefined,
+    total_distance_km: data.total_haversine_distance_km,
+    created_at: p.createdAt
+  };
+};
+
+export async function getSavedItineraries(page = 1, size = 20): Promise<SavedItinerarySummary[]> {
+  const res = await api<PageOfPlans>('GET', `/api/plans?scope=mine&page=${page}&pageSize=${Math.min(size, 50)}`);
+  return res.items.map(toSummary);
 }
 
-/**
- * Lấy chi tiết lịch trình đã lưu kèm toàn bộ dữ liệu snapshot JSON.
- */
-export async function getSavedItineraryDetail(id: number): Promise<SavedItineraryDetail> {
-  const res: any = await fetchWithAuth(`/api/v1/users/itineraries/${id}`);
-  return res?.data || res;
+export async function getSavedItineraryDetail(id: string): Promise<SavedItineraryDetail> {
+  const p = await api<Plan>('GET', `/api/plans/${id}`);
+  return { ...toSummary(p), itinerary_data: toItinerary(p), updated_at: p.updatedAt ?? undefined };
 }
 
-/**
- * Lưu lịch trình mới vào tài khoản.
- */
+/** Lưu lịch trình thành plan của mình; AiRequestId đánh dấu plan do AI tạo. */
 export async function createSavedItinerary(payload: CreateSavedItineraryPayload): Promise<SavedItineraryDetail> {
-  const res: any = await fetchWithAuth('/api/v1/users/itineraries', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(payload)
+  const data = payload.itinerary_data;
+  const planDate = data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date) ? data.date : null;
+  const p = await api<Plan>('POST', '/api/plans', {
+    title: payload.title.slice(0, 200),
+    planDate,
+    forCouple: false,
+    aiRequestId: data.ai_request_id ?? null,
+    items: data.stops.map((s) => ({
+      placeId: s.restaurant_id,
+      startTime: s.scheduled_start_time,
+      note: s.note ?? null
+    }))
   });
-  return res?.data || res;
+  return { ...toSummary(p), itinerary_data: toItinerary(p) };
 }
 
-/**
- * Xóa lịch trình đã lưu theo ID.
- */
-export async function deleteSavedItinerary(id: number): Promise<void> {
-  await fetchWithAuth(`/api/v1/users/itineraries/${id}`, {
-    method: 'DELETE'
-  });
+export async function deleteSavedItinerary(id: string): Promise<void> {
+  await api('DELETE', `/api/plans/${id}`);
 }

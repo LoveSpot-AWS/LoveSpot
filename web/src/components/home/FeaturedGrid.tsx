@@ -13,33 +13,29 @@ interface FeaturedLocation {
   objectPosition: string;
 }
 
-// 4 Địa điểm tương ứng với 4 bức ảnh thực tế được lưu tại picture/
-const FEATURED_LOCATIONS: FeaturedLocation[] = [
-  {
-    id: 'res-the-deck',
-    name: 'The Deck Saigon',
-    image: '/picture/p1.jpg',
-    objectPosition: 'center 40%'
-  },
-  {
-    id: 'res-okkio-caffe',
-    name: 'OKKIO Caffe',
-    image: '/picture/p2.jpg',
-    objectPosition: 'center 45%'
-  },
-  {
-    id: 'res-clay-saigon',
-    name: 'Clay Saigon',
-    image: '/picture/p3.jpg',
-    objectPosition: 'center'
-  },
-  {
-    id: 'res-towa-skyline',
-    name: 'TOWA — Skyline Lounge',
-    image: '/picture/p4.jpg',
-    objectPosition: 'center 45%'
-  }
+// Ảnh trang trí dùng khi quán chưa có ảnh (thư mục picture/ của giao diện).
+const FALLBACK_IMAGES: { image: string; objectPosition: string }[] = [
+  { image: '/picture/p1.jpg', objectPosition: 'center 40%' },
+  { image: '/picture/p2.jpg', objectPosition: 'center 45%' },
+  { image: '/picture/p3.jpg', objectPosition: 'center' },
+  { image: '/picture/p4.jpg', objectPosition: 'center 45%' }
 ];
+
+const PLACEHOLDER_IMAGE = '/picture/placeholder.png';
+
+/** 4 quán nổi bật lấy từ API (BR-PLC-20: hoạt động 30 ngày, thiếu thì quán mới cập nhật). */
+function toFeaturedLocations(restaurants: Restaurant[]): FeaturedLocation[] {
+  return restaurants.slice(0, 4).map((r, i) => {
+    const fallback = FALLBACK_IMAGES[i % FALLBACK_IMAGES.length];
+    const hasImage = r.image_url && !r.image_url.includes('placeholder');
+    return {
+      id: r.id,
+      name: r.name,
+      image: hasImage ? r.image_url : PLACEHOLDER_IMAGE,
+      objectPosition: hasImage ? 'center' : fallback.objectPosition
+    };
+  });
+}
 
 interface FeaturedGridProps {
   restaurants: Restaurant[];
@@ -59,10 +55,10 @@ export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
   const cardsRef = useRef<(HTMLDivElement | null)[]>([]);
   const imageRefs = useRef<(HTMLImageElement | null)[]>([]);
 
+  const FEATURED_LOCATIONS = toFeaturedLocations(restaurants);
+
   const handleCardClick = (loc: FeaturedLocation) => {
-    const matched = restaurants.find(
-      (r) => r.id === loc.id || r.name.toLowerCase().includes(loc.name.toLowerCase())
-    );
+    const matched = restaurants.find((r) => r.id === loc.id);
     if (matched && onSelectRestaurant) {
       onSelectRestaurant(matched);
     } else {
@@ -178,7 +174,7 @@ export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
     return () => {
       ctx.revert(); // Ensure clean unmount and no memory leaks
     };
-  }, []);
+  }, [restaurants.length]);
 
   return (
     <section
@@ -209,7 +205,7 @@ export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
             onClick={onViewAll}
             className="group relative mt-5 md:mt-0 text-xs uppercase tracking-[0.15em] text-[#1A1A1A] hover:text-[#555555] flex items-center gap-2.5 cursor-pointer pb-1 self-start md:self-auto transition-colors"
           >
-            <span className="font-medium">Xem Toàn Bộ 853 Quán</span>
+            <span className="font-medium">Xem Toàn Bộ Quán</span>
             <div className="w-6 h-6 rounded-full bg-black/[0.05] group-hover:bg-[#1A1A1A] text-[#1A1A1A] group-hover:text-white flex items-center justify-center transition-all duration-300">
               <ArrowUpRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-300" />
             </div>

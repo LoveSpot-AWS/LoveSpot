@@ -4,131 +4,135 @@ import {
   register as apiRegister,
   logout as apiLogout,
   logoutAll as apiLogoutAll,
+  signIn,
+  isDemoMode,
   LoginPayload,
-  RegisterPayload
+  RegisterPayload,
+  SignInResult
 } from '../services/authApi';
 import { getProfile, UserProfile } from '../services/profileApi';
-import { refreshAccessToken, onAuthEvent, clearAccessToken } from '../services/apiClient';
+import { getAccessToken, onAuthEvent, clearAccessToken } from '../services/apiClient';
 
+/**
+ * Phiên đăng nhập với backend LoveSpot.
+ * Sau khi có token, POST /api/me/sign-in cho biết:
+ * - chưa có hồ sơ → needsProfile: hiện bước hoàn tất hồ sơ và đồng ý chính sách (BR-ACC-01, 02, 14, 15);
+ * - phải đồng ý phiên bản chính sách mới → needsConsent (BR-ADM-15).
+ */
 interface AuthContextType {
   user: UserProfile | null;
+  /** Có token và hồ sơ đã dùng được (đã hoàn tất, đã đồng ý chính sách). */
   isAuthenticated: boolean;
   isLoading: boolean;
+  /** Đã đăng nhập nhưng chưa có hồ sơ LoveSpot. */
+  needsProfile: boolean;
+  /** Đã có hồ sơ nhưng phải đồng ý phiên bản chính sách hiện hành. */
+  needsConsent: boolean;
+  /** Staging bật chế độ Demo: hiện dải "DEMO – dữ liệu thử", ô mật khẩu là mã truy cập. */
+  isDemo: boolean;
   login: (payload: LoginPayload) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  /** Gọi lại sign-in sau khi hoàn tất hồ sơ hoặc đồng ý chính sách. */
+  refreshSession: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile | null>(null);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [session, setSession] = useState<SignInResult | null>(null);
+  const [isDemo, setIsDemo] = useState<boolean>(false);
 
-  const fetchUserProfile = useCallback(async () => {
-    try {
-      const profile = await getProfile();
-      setUser(profile);
-      setIsAuthenticated(true);
-    } catch {
+  const applySignIn = useCallback(async (result: SignInResult | null) => {
+    setSession(result);
+    if (result?.profileCompleted && !result.consentRequired) {
+      try {
+        setUser(await getProfile());
+      } catch {
+        setUser(null);
+      }
+    } else {
       setUser(null);
-      setIsAuthenticated(false);
     }
   }, []);
 
-  // Khôi phục phiên làm việc khi load ứng dụng qua HttpOnly Cookie
-  useEffect(() => {
-    let isMounted = true;
-
-    async function initializeSession() {
-      try {
-        const token = await refreshAccessToken();
-        if (token && isMounted) {
-          await fetchUserProfile();
-        } else if (isMounted) {
-          setUser(null);
-          setIsAuthenticated(false);
-        }
-      } catch {
-        if (isMounted) {
-          setUser(null);
-          setIsAuthenticated(false);
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      }
+  const refreshSession = useCallback(async () => {
+    if (!getAccessToken()) {
+      await applySignIn(null);
+      return;
     }
+    try {
+      await applySignIn(await signIn());
+    } catch {
+      clearAccessToken();
+      await applySignIn(null);
+    }
+  }, [applySignIn]);
 
-    initializeSession();
-
-    // Lắng nghe sự kiện đồng bộ giữa các tab trình duyệt
+  useEffect(() => {
+    let mounted = true;
+    isDemoMode().then((demo) => mounted && setIsDemo(demo));
+    refreshSession().finally(() => mounted && setIsLoading(false));
     const unsubscribe = onAuthEvent((event) => {
       if (event.type === 'LOGOUT') {
+        setSession(null);
         setUser(null);
-        setIsAuthenticated(false);
-      } else if (event.type === 'LOGIN' || event.type === 'REFRESH') {
-        fetchUserProfile();
       }
     });
-
     return () => {
-      isMounted = false;
+      mounted = false;
       unsubscribe();
     };
-  }, [fetchUserProfile]);
+  }, [refreshSession]);
 
   const login = async (payload: LoginPayload) => {
-    await apiLogin(payload);
-    await fetchUserProfile();
+    await applySignIn(await apiLogin(payload));
   };
 
   const register = async (payload: RegisterPayload) => {
-    await apiRegister(payload);
-    await fetchUserProfile();
+    await applySignIn(await apiRegister(payload));
   };
 
   const logout = async () => {
-    try {
-      await apiLogout();
-    } finally {
-      clearAccessToken();
-      setUser(null);
-      setIsAuthenticated(false);
-    }
+    await apiLogout();
+    setSession(null);
+    setUser(null);
   };
 
   const logoutAll = async () => {
-    try {
-      await apiLogoutAll();
-    } finally {
-      clearAccessToken();
-      setUser(null);
-      setIsAuthenticated(false);
-    }
+    await apiLogoutAll();
+    setSession(null);
+    setUser(null);
   };
 
   const refreshProfile = async () => {
-    if (isAuthenticated) {
-      await fetchUserProfile();
+    if (user) {
+      setUser(await getProfile());
     }
   };
+
+  const needsProfile = Boolean(session && !session.profileCompleted);
+  const needsConsent = Boolean(session?.profileCompleted && session.consentRequired);
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        isAuthenticated,
+        isAuthenticated: user !== null,
         isLoading,
+        needsProfile,
+        needsConsent,
+        isDemo,
         login,
         register,
         logout,
         logoutAll,
-        refreshProfile
+        refreshProfile,
+        refreshSession
       }}
     >
       {children}
@@ -143,4 +147,3 @@ export function useAuth(): AuthContextType {
   }
   return context;
 }
-

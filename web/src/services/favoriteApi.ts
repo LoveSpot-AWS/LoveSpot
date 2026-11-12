@@ -1,7 +1,15 @@
-import { fetchWithAuth } from './apiClient';
+/**
+ * Quán yêu thích = địa điểm đã lưu (UC-PLC-03, chỉ Member): /api/me/saved-places. Mã quán là UUID của địa điểm.
+ */
+import { api } from './apiClient';
+import { districtOf } from './mappers';
+import type { components } from '../api/schema';
+
+type PageOfPlaces = components['schemas']['PageResultOfPlaceSummaryDto'];
 
 export interface FavoriteRestaurantItem {
-  id: number;
+  /** UUID của địa điểm (dùng để bỏ lưu). */
+  id: string;
   restaurant_id: string;
   restaurant_name: string;
   district?: string;
@@ -26,35 +34,28 @@ export interface AddFavoritePayload {
   community_stars?: number;
 }
 
-/**
- * Lấy danh sách quán ăn yêu thích của người dùng.
- */
-export async function getFavorites(page?: number, size?: number): Promise<FavoriteRestaurantItem[]> {
-  const query = page !== undefined && size !== undefined ? `?page=${page}&size=${size}&sort=createdAt,desc` : '';
-  const res: any = await fetchWithAuth(`/api/v1/users/favorites${query}`);
-  if (Array.isArray(res)) return res;
-  return res?.data || [];
+export async function getFavorites(page = 1, size = 50): Promise<FavoriteRestaurantItem[]> {
+  const res = await api<PageOfPlaces>('GET', `/api/me/saved-places?page=${page}&pageSize=${Math.min(size, 50)}`);
+  return res.items.map((p) => ({
+    id: p.id,
+    restaurant_id: p.id,
+    restaurant_name: p.name,
+    district: districtOf(p.address),
+    address: p.address,
+    category: p.categoryName ?? undefined,
+    image_url: p.imageUrl ?? undefined,
+    price_min: p.priceMin == null ? undefined : Number(p.priceMin),
+    price_max: p.priceMax == null ? undefined : Number(p.priceMax),
+    community_stars: p.averageRating == null ? undefined : Number(p.averageRating)
+  }));
 }
 
-/**
- * Thêm quán ăn vào danh sách yêu thích.
- */
+/** Gọi lại khi đã lưu thì không lỗi. */
 export async function addFavorite(payload: AddFavoritePayload): Promise<FavoriteRestaurantItem> {
-  const res: any = await fetchWithAuth('/api/v1/users/favorites', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(payload)
-  });
-  return res?.data || res;
+  await api('PUT', `/api/me/saved-places/${payload.restaurant_id}`);
+  return { id: payload.restaurant_id, ...payload };
 }
 
-/**
- * Xóa quán ăn khỏi danh sách yêu thích theo ID bản ghi hoặc mã quán.
- */
-export async function removeFavorite(id: number | string): Promise<void> {
-  await fetchWithAuth(`/api/v1/users/favorites/${id}`, {
-    method: 'DELETE'
-  });
+export async function removeFavorite(id: string): Promise<void> {
+  await api('DELETE', `/api/me/saved-places/${id}`);
 }

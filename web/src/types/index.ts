@@ -39,7 +39,8 @@ export interface Restaurant {
   review_count: number;
   explanation: string;      // Lời giải thích khách quan dựa trên review thật
   tags: string[];
-  absa_scores: ABSAScores;
+  /** Không còn dùng: không hiện phân tích cảm xúc từ nguồn ngoài (BR-PLC-19). */
+  absa_scores?: ABSAScores;
   highlight_reviews: ReviewItem[];
   rank?: number;
   community_stars?: number | null;
