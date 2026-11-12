@@ -1,11 +1,11 @@
-| `web/` | Web người dùng cho Guest, Member, Shop (nguồn: frontend của nhóm, xem mục "Nguồn của web/") | React 19 + Vite, TypeScript, Tailwind CSS v4 |# Lovespot
+# Lovespot
 
 Monorepo cho Lovespot phase 1 (chỉ làm web, chưa có app mobile). Tài liệu nằm trong `docs/`: Business Rules (nguồn sự thật về nghiệp vụ), Bàn giao ngữ cảnh (ERD bản 12), SRS, Kiến trúc FE và BE.
 
 | Thư mục | Nội dung | Công nghệ |
 | --- | --- | --- |
 | `backend/` | API, ba lớp: Api → Business → DataAccess | ASP.NET Core 10, EF Core, PostgreSQL |
-| `web/` | Web người dùng cho Guest, Member, Shop | React + Vite, TypeScript |
+| `web/` | Web người dùng cho Guest, Member, Shop (nguồn: frontend của nhóm, xem mục "Nguồn của web/") | React 19 + Vite, TypeScript, Tailwind CSS v4 |
 | `admin/` | Web quản trị cho Staff, Admin | React + Vite, TypeScript |
 
 ## Chạy local
