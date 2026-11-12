@@ -68,3 +68,17 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 
 - [ ] Các cột enum (lưu varchar snake_case) hiện không có CHECK trong database, ví dụ `notifications.type`.
   Nếu quyết định thêm thì làm chung cho mọi bảng trong một migration (sinh từ enum C#), không thêm lẻ từng cột.
+
+## Phần C – testing backend (tạm dừng 12/11/2026, làm tiếp sau khi deploy staging)
+
+- [x] Khung `backend/tests/Lovespot.IntegrationTests`: API chạy trong tiến trình test (WebApplicationFactory) trên PostgreSQL thật; mỗi lần
+  chạy xóa và dựng lại schema của `lovespot_test`, chạy migration, `001`, `002`, `dev_seed.sql`; chỉ chạy trên database tên `*_test`;
+  chuỗi kết nối qua biến môi trường `LOVESPOT_TEST_DB`. Test đầu: mọi endpoint khai báo quyền, ma trận phân quyền 10 kiểu tài khoản.
+- [ ] **Chưa chạy lần nào**: máy dev chưa có database `lovespot_test` (cần `CREATE DATABASE lovespot_test OWNER lovespot;` bằng tài khoản
+  postgres). Project chưa có trong `Lovespot.slnx` để `dotnet test` toàn bộ vẫn chạy được; thêm lại khi có database và test đạt.
+- [ ] Test vai trò ở Business bằng dữ liệu hợp lệ (Staff, Admin, Shop gọi chức năng Member).
+- [ ] Chuyển script e2e chạy tay của từng module thành integration test, tên test ghi mã BR (bảng truy vết đang có 109 BR chưa có test).
+- [ ] Test đồng thời: match, Couple, follow, reaction, đặt chỗ, thanh toán, hạn mức AI.
+- [ ] Test trigger nhật ký (người thực hiện, lý do, chỉ ghi thêm) và khôi phục (5 loại xung đột).
+- [ ] GitHub Actions: build, unit, integration (service container PostgreSQL 16 và 18), khóa giả qua biến môi trường của workflow.
+- [ ] Báo cáo độ phủ (coverlet) theo module.
