@@ -1,4 +1,4 @@
-# Lovespot
+| `web/` | Web người dùng cho Guest, Member, Shop (nguồn: frontend của nhóm, xem mục "Nguồn của web/") | React 19 + Vite, TypeScript, Tailwind CSS v4 |# Lovespot
 
 Monorepo cho Lovespot phase 1 (chỉ làm web, chưa có app mobile). Tài liệu nằm trong `docs/`: Business Rules (nguồn sự thật về nghiệp vụ), Bàn giao ngữ cảnh (ERD bản 12), SRS, Kiến trúc FE và BE.
 
@@ -78,6 +78,21 @@ Migration nằm trong `src/Lovespot.DataAccess/Migrations` và đã commit. Khô
 cd web && npm install && npm run dev             # Web người dùng, http://localhost:5174
 cd admin && npm install && npm run dev           # Web quản trị, http://localhost:5173
 ```
+
+## Nguồn của web/
+
+`web/` lấy từ thư mục `frontend/` của repo nhóm [LNTruongg/couple-assistant](https://github.com/LNTruongg/couple-assistant) (tác giả
+LNTruongg), đưa vào ngày 12/11/2026 bằng `git subtree` (không squash, giữ lịch sử commit của tác giả). Phần `ai-service/` của repo đó
+không đưa vào. Lấy bản mới từ repo nhóm (tách lại thư mục `frontend/` rồi kéo vào):
+
+```powershell
+# trong bản clone couple-assistant
+git subtree split --prefix=frontend -b fe-split
+# trong repo LoveSpot
+git subtree pull --prefix=web <đường dẫn bản clone> fe-split
+```
+
+Các sửa đổi để nối với API LoveSpot (bỏ dữ liệu giả, đăng nhập dev và Demo, gọi /api/*) nằm trong các commit sau của repo này.
 
 ## Kiểm tra nhanh
 
