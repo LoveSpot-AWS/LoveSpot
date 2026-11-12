@@ -1,0 +1,175 @@
+---
+# SSM Command document "Lovespot-DeployStaging": deploy một commit của nhánh main lên máy staging.
+# Tạo trên AWS Console: Systems Manager → Documents → Create document → Command or Session, định dạng YAML, dán nguyên file này.
+# Sửa file này trong repo KHÔNG tự đổi document trên AWS: phải tạo phiên bản mới của document (Actions → Create new version)
+# và đặt làm mặc định. Nhờ vậy người chỉ push code không đổi được các bước kiểm tra và rollback.
+#
+# Các bước: khóa (một lần deploy mỗi lúc) → SHA phải thuộc origin/main → repo không bị sửa tay → sao lưu database →
+# checkout SHA → đủ biến môi trường → build image tag SHA (bản cũ vẫn chạy) → up → chờ api, web healthy →
+# ghi DEPLOY_SHA vào .env.staging, giữ image của 3 lần deploy gần nhất. Lỗi sau khi đã checkout → rollback về bản trước.
+# Database không lùi: migration chỉ thêm (CLAUDE.md); migration lỗi thì EF rollback transaction của nó.
+# Ghi lại RAM, swap cao nhất trong lúc build và chạy (t3.medium). Nhật ký đầy đủ: /home/ubuntu/deploy-logs (700).
+schemaVersion: "2.2"
+description: "Lovespot staging: deploy một commit của main (build image tag theo SHA, tự rollback khi lỗi)."
+parameters:
+  sha:
+    type: String
+    description: "Commit SHA đầy đủ 40 ký tự, phải thuộc nhánh main."
+    allowedPattern: "^[0-9a-f]{40}$"
+mainSteps:
+  - action: aws:runShellScript
+    name: deploy
+    inputs:
+      timeoutSeconds: "1800"
+      runCommand:
+        - |
+          sudo -H -u ubuntu env TARGET_SHA='{{ sha }}' bash -s <<'LOVESPOT_DEPLOY'
+          set -uo pipefail
+          umask 077
+
+          SHA="$TARGET_SHA"
+          REPO=/home/ubuntu/lovespot
+          LOGDIR=/home/ubuntu/deploy-logs
+          HISTORY=/home/ubuntu/deploy-history
+          KEEP_IMAGES=3
+          SERVICES="migrate api web"
+
+          mkdir -p "$LOGDIR" && chmod 700 "$LOGDIR"
+          LOG="$LOGDIR/deploy-$(date -u +%Y%m%dT%H%M%SZ)-${SHA:0:7}.log"
+          exec > >(tee -a "$LOG") 2>&1
+
+          step() { echo "== $(date -u +%H:%M:%S) $*"; }
+          dc() { docker compose -f docker-compose.staging.yml --env-file .env.staging "$@"; }
+
+          # Một lần deploy mỗi lúc (kể cả khi Actions gửi hai lệnh gần nhau).
+          exec 9>/home/ubuntu/.lovespot-deploy.lock
+          if ! flock -w 900 9; then echo "LỖI: đang có lần deploy khác chạy quá 15 phút"; exit 1; fi
+
+          cd "$REPO" || { echo "LỖI: không có $REPO"; exit 1; }
+
+          # ---------- RAM, swap trong lúc build và chạy ----------
+          PEAKF="$(mktemp)"
+          (
+            max_used=0; max_swap=0; min_avail=999999
+            while :; do
+              read -r used avail swap total stotal < <(free -m | awk '/^Mem:/{u=$3; a=$7; t=$2} /^Swap:/{s=$3; st=$2} END{print u, a, s, t, st}')
+              [ "$used" -gt "$max_used" ] && max_used=$used
+              [ "$swap" -gt "$max_swap" ] && max_swap=$swap
+              [ "$avail" -lt "$min_avail" ] && min_avail=$avail
+              echo "$max_used $min_avail $max_swap $total $stotal" > "$PEAKF"
+              sleep 2
+            done
+          ) &
+          SAMPLER=$!
+          report_memory() {
+            kill "$SAMPLER" 2>/dev/null
+            read -r used avail swap total stotal < "$PEAKF" || return 0
+            echo "RAM cao nhất: ${used}/${total} MB (available thấp nhất ${avail} MB); swap cao nhất: ${swap}/${stotal} MB"
+            if [ "$avail" -lt 300 ] || [ "$swap" -gt 1024 ]; then
+              echo "CẢNH BÁO: RAM gần hết khi build (available < 300 MB hoặc swap > 1 GB). Báo lại, chưa đổi loại máy."
+            fi
+            rm -f "$PEAKF"
+          }
+
+          # ---------- Bản đang chạy (để rollback) ----------
+          PREV_COMMIT="$(git rev-parse HEAD)"
+          PREV_TAG="$(grep -E '^DEPLOY_SHA=[0-9a-f]{40}$' .env.staging | tail -n 1 | cut -d= -f2)"
+          step "Đang chạy: commit ${PREV_COMMIT:0:12}, image tag ${PREV_TAG:-manual}. Deploy: $SHA"
+
+          images_exist() { # $1 = tag ("" là manual)
+            local tag="${1:-manual}" s
+            for s in $SERVICES; do docker image inspect "lovespot-staging-$s:$tag" >/dev/null 2>&1 || return 1; done
+          }
+
+          set_deploy_sha() { # ghi (hoặc xóa khi rỗng) dòng DEPLOY_SHA trong .env.staging, giữ nguyên các khóa khác
+            sed -i '/^DEPLOY_SHA=/d' .env.staging
+            [ -n "$1" ] && echo "DEPLOY_SHA=$1" >> .env.staging
+            chmod 600 .env.staging
+          }
+
+          wait_healthy() { # api, web phải healthy trong 180 giây
+            local deadline=$((SECONDS + 180)) s id ok
+            while :; do
+              ok=1
+              for s in api web; do
+                id="$(dc ps -q "$s")"
+                [ -n "$id" ] || { ok=0; continue; }
+                [ -n "$(docker ps -q --filter "id=$id" --filter health=unhealthy)" ] && { echo "$s: unhealthy"; return 1; }
+                [ -n "$(docker ps -q --filter "id=$id" --filter health=healthy)" ] || ok=0
+              done
+              [ "$ok" = 1 ] && return 0
+              [ "$SECONDS" -ge "$deadline" ] && { echo "Quá 180 giây chưa healthy"; dc ps; return 1; }
+              sleep 5
+            done
+          }
+
+          restore_checkout() { git checkout --quiet --detach "$PREV_COMMIT"; }
+
+          rollback() {
+            step "ROLLBACK về commit ${PREV_COMMIT:0:12}, tag ${PREV_TAG:-manual}"
+            restore_checkout
+            if images_exist "$PREV_TAG"; then
+              DEPLOY_SHA="$PREV_TAG" dc up -d --no-build --remove-orphans
+            else
+              echo "Không còn image của bản trước, build lại"
+              DEPLOY_SHA="$PREV_TAG" dc up -d --build --remove-orphans
+            fi
+            if wait_healthy; then step "Rollback xong, bản trước đang chạy"; else step "LỖI: rollback cũng không healthy, cần xử lý tay"; fi
+            report_memory
+            exit 1
+          }
+
+          fail_before_up() { echo "LỖI: $1"; restore_checkout; report_memory; echo "Bản cũ vẫn chạy, không đổi gì."; exit 1; }
+
+          # ---------- 1. Kiểm tra ----------
+          if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+            git status --short
+            echo "LỖI: có file trong repo bị sửa tay trên máy; xử lý tay rồi deploy lại."; report_memory; exit 1
+          fi
+          git fetch --quiet origin main || { echo "LỖI: git fetch thất bại (deploy key?)"; report_memory; exit 1; }
+          git cat-file -e "${SHA}^{commit}" 2>/dev/null || { echo "LỖI: không có commit $SHA"; report_memory; exit 1; }
+          git merge-base --is-ancestor "$SHA" origin/main || { echo "LỖI: $SHA không thuộc nhánh main"; report_memory; exit 1; }
+
+          # ---------- 2. Sao lưu trước khi deploy ----------
+          step "Sao lưu database"
+          bash scripts/backup-staging.sh predeploy || { echo "LỖI: sao lưu thất bại, dừng deploy"; report_memory; exit 1; }
+
+          # ---------- 3. Checkout, kiểm biến môi trường ----------
+          step "Checkout $SHA"
+          git checkout --quiet --detach "$SHA" || fail_before_up "checkout thất bại"
+          missing=""
+          for key in $(grep -E '^[A-Z][A-Z0-9_]*=' .env.staging.example | cut -d= -f1); do
+            grep -qE "^${key}=.+" .env.staging || missing="$missing $key"
+          done
+          [ -z "$missing" ] || fail_before_up "thiếu biến trong .env.staging:$missing (thêm tay, xem docs/deploy-staging.md mục 5)"
+
+          # ---------- 4. Build (bản cũ vẫn chạy) ----------
+          # Rollback bằng SHA cũ còn image (3 lần gần nhất): không build lại.
+          if images_exist "$SHA"; then
+            step "Image tag $SHA đã có, không build lại"
+          else
+            step "Build image tag $SHA"
+            DEPLOY_SHA="$SHA" dc build --quiet || fail_before_up "build thất bại"
+          fi
+
+          # ---------- 5. Chạy bản mới ----------
+          step "Up (migrate chạy trước api)"
+          DEPLOY_SHA="$SHA" dc up -d --no-build --remove-orphans || rollback
+          step "Chờ api, web healthy"
+          wait_healthy || rollback
+
+          # ---------- 6. Ghi nhận, dọn image ----------
+          set_deploy_sha "$SHA"
+          echo "$SHA" >> "$HISTORY"
+          keep="$(tac "$HISTORY" | awk '!seen[$0]++' | head -n "$KEEP_IMAGES")"
+          for s in $SERVICES; do
+            # Cột TAG (không dùng --format vì cú pháp ngoặc nhọn đôi trùng tham số của SSM).
+            docker image ls "lovespot-staging-$s" 2>/dev/null | awk 'NR > 1 { print $2 }' | while read -r tag; do
+              grep -qx "$tag" <<< "$keep" || docker image rm "lovespot-staging-$s:$tag" >/dev/null 2>&1 || true
+            done
+          done
+          docker image prune -f >/dev/null
+          step "Image giữ lại:"; docker image ls --filter 'reference=lovespot-staging-*' | sed -n '1,20p'
+          report_memory
+          step "XONG: staging chạy $SHA"
+          LOVESPOT_DEPLOY

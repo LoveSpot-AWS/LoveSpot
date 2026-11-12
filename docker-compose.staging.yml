@@ -1,5 +1,7 @@
 # Staging trên một máy (EC2): PostgreSQL 16, migrate (chạy một lần), API, web tĩnh, Caddy (HTTPS tự động).
 # Chạy: docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --build
+# Image tự build gắn tag theo commit: lovespot-staging-<service>:${DEPLOY_SHA} (auto-deploy đặt DEPLOY_SHA trong .env.staging);
+# chưa đặt thì tag là "manual". Rollback: đổi DEPLOY_SHA về SHA cũ rồi up -d --no-build. Xem docs/deploy-staging.md.
 # Chế độ Demo: chỉ dữ liệu thử; đăng nhập bằng email + mã truy cập chung (DEMO_ACCESS_CODE). Xem docs/deploy-staging.md.
 name: lovespot-staging
 
@@ -20,6 +22,7 @@ services:
       retries: 10
 
   migrate:
+    image: lovespot-staging-migrate:${DEPLOY_SHA:-manual}
     build:
       context: ./backend
       target: migrate
@@ -37,6 +40,7 @@ services:
       SEED_STAGING: ${SEED_STAGING:-true}
 
   api:
+    image: lovespot-staging-api:${DEPLOY_SHA:-manual}
     build:
       context: ./backend
       target: api
@@ -68,6 +72,7 @@ services:
       - "8080"
 
   web:
+    image: lovespot-staging-web:${DEPLOY_SHA:-manual}
     build:
       context: ./web
     restart: unless-stopped

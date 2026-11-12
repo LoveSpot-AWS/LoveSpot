@@ -1,0 +1,171 @@
+# Tự động deploy staging: GitHub Actions → (OIDC, không có access key) → AWS SSM Run Command → máy EC2.
+# Hướng dẫn tạo phần AWS và biến của repo: docs/deploy-staging.md mục "Tự động deploy".
+#
+# Repo private trên gói Free: không dùng GitHub Environment. Role AWS chỉ tin token có
+#   sub = repo:LoveSpot-AWS/LoveSpot:ref:refs/heads/main
+# Cả ba trigger đều cho đúng sub đó:
+#   - push lên main: GITHUB_REF = refs/heads/main.
+#   - workflow_run: luôn chạy trên nhánh mặc định (main), dù CI chạy cho nhánh nào; ở đây lọc thêm CI của push lên main.
+#   - workflow_dispatch: GITHUB_REF là nhánh chọn khi bấm Run; job từ chối nếu không phải main (AWS cũng từ chối vì sub khác).
+#     Tham số sha chỉ là commit để checkout và deploy (rollback); SSM kiểm tra commit đó thuộc main.
+#
+# Chưa có CI (phần C): deploy theo push. Có CI rồi: đặt repository variable DEPLOY_AFTER_CI = true, deploy chạy sau khi
+# workflow "CI" trên main thành công, push không deploy nữa (không build/test hai lần).
+name: Deploy staging
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Commit SHA đầy đủ (40 ký tự) để deploy hoặc rollback; bỏ trống là commit mới nhất của main"
+        required: false
+        default: ""
+      skip_tests:
+        description: "Bỏ qua build/test (chỉ dùng khi rollback về commit đã từng deploy thành công)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write # để lấy token OIDC đổi lấy role AWS
+
+concurrency:
+  group: staging-deploy
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    name: Chọn commit
+    runs-on: ubuntu-latest
+    # Chưa đặt AWS_ROLE_ARN (chưa cấu hình AWS) thì bỏ qua cả workflow, không báo lỗi.
+    if: >-
+      vars.AWS_ROLE_ARN != '' && github.ref == 'refs/heads/main' && (
+        (github.event_name == 'push' && vars.DEPLOY_AFTER_CI != 'true') ||
+        (github.event_name == 'workflow_run' && vars.DEPLOY_AFTER_CI == 'true'
+          && github.event.workflow_run.conclusion == 'success'
+          && github.event.workflow_run.event == 'push'
+          && github.event.workflow_run.head_branch == 'main') ||
+        github.event_name == 'workflow_dispatch'
+      )
+    outputs:
+      sha: ${{ steps.pick.outputs.sha }}
+      run_tests: ${{ steps.pick.outputs.run_tests }}
+    steps:
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_SHA: ${{ inputs.sha }}
+          SKIP_TESTS: ${{ inputs.skip_tests }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          case "$EVENT" in
+            workflow_run) sha="$RUN_SHA"; run_tests=false ;;   # CI đã build, test
+            workflow_dispatch) sha="${INPUT_SHA:-$HEAD_SHA}"; run_tests=$([ "$SKIP_TESTS" = true ] && echo false || echo true) ;;
+            *) sha="$HEAD_SHA"; run_tests=true ;;
+          esac
+          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::SHA phải đủ 40 ký tự hex: '$sha'"; exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "run_tests=$run_tests" >> "$GITHUB_OUTPUT"
+          echo "Deploy $sha (event $EVENT, test: $run_tests)" >> "$GITHUB_STEP_SUMMARY"
+
+  build-test:
+    name: Build và unit test
+    needs: resolve
+    if: needs.resolve.outputs.run_tests == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Backend build, unit test
+        working-directory: backend
+        run: |
+          dotnet build Lovespot.slnx -c Release
+          dotnet test tests/Lovespot.UnitTests/Lovespot.UnitTests.csproj -c Release --no-build
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Web build
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+  deploy:
+    name: Deploy qua SSM
+    needs: [resolve, build-test]
+    if: >-
+      always() && needs.resolve.result == 'success'
+      && (needs.build-test.result == 'success' || needs.build-test.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: lovespot-deploy-${{ github.run_id }}
+          role-duration-seconds: 3600
+      - name: Gửi lệnh deploy và chờ kết quả
+        env:
+          SHA: ${{ needs.resolve.outputs.sha }}
+          INSTANCE_ID: ${{ vars.STAGING_INSTANCE_ID }}
+        run: |
+          set -euo pipefail
+          cmd_id=$(aws ssm send-command \
+            --document-name Lovespot-DeployStaging \
+            --instance-ids "$INSTANCE_ID" \
+            --parameters "sha=$SHA" \
+            --comment "GitHub run ${GITHUB_RUN_ID} ${SHA:0:12}" \
+            --timeout-seconds 600 \
+            --query Command.CommandId --output text)
+          echo "SSM command: $cmd_id"
+
+          status=Pending
+          for _ in $(seq 1 180); do   # tối đa 30 phút
+            sleep 10
+            status=$(aws ssm get-command-invocation --command-id "$cmd_id" --instance-id "$INSTANCE_ID" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case "$status" in Pending|InProgress|Delayed) continue ;; *) break ;; esac
+          done
+
+          aws ssm get-command-invocation --command-id "$cmd_id" --instance-id "$INSTANCE_ID" \
+            --query StandardOutputContent --output text || true
+          err=$(aws ssm get-command-invocation --command-id "$cmd_id" --instance-id "$INSTANCE_ID" \
+            --query StandardErrorContent --output text || true)
+          [ -n "$err" ] && [ "$err" != None ] && { echo "--- stderr ---"; echo "$err"; }
+
+          echo "Kết quả SSM: $status" >> "$GITHUB_STEP_SUMMARY"
+          [ "$status" = Success ] || { echo "::error::Deploy thất bại ($status); xem nhật ký ở trên và /home/ubuntu/deploy-logs"; exit 1; }
+
+  smoke:
+    name: Kiểm tra sau deploy
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: /health và /api/packages
+        env:
+          URL: ${{ vars.STAGING_URL }}
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "$URL/health" | tee /dev/stderr | grep -q Healthy
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/packages")
+          [ "$code" = 200 ] || { echo "::error::/api/packages trả $code"; exit 1; }
+          echo "Smoke test OK: $URL" >> "$GITHUB_STEP_SUMMARY"

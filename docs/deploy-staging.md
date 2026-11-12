@@ -110,7 +110,7 @@ grep DEMO_ACCESS_CODE .env.staging              # mã đăng nhập Demo: gửi 
 - `DEMO_ACCESS_CODE`: mã chung để nhóm đăng nhập thử (tối thiểu 12 ký tự; `hex 8` cho 16 ký tự); không đăng công khai.
 - `SEED_STAGING=true`: nạp tài khoản demo và địa điểm mẫu.
 
-## 4. Chạy
+## 4. Chạy lần đầu
 
 ```bash
 cd ~/lovespot
@@ -119,6 +119,9 @@ docker compose -f docker-compose.staging.yml --env-file .env.staging logs -f mig
 docker compose -f docker-compose.staging.yml --env-file .env.staging ps                # api, web, caddy, db: running/healthy; migrate: Exited (0)
 curl -fsS https://<SITE_ADDRESS>/health                                                # Healthy
 ```
+
+Lần đầu chưa có `DEPLOY_SHA` trong `.env.staging`: image được gắn tag `manual` (`lovespot-staging-api:manual`…), chạy bình thường.
+Từ lần auto-deploy đầu tiên, tag là SHA của commit (mục 6).
 
 Lần đầu Caddy cần vài chục giây để lấy chứng chỉ. Mở `PUBLIC_URL`: cuối trang có dải **DEMO – dữ liệu thử**.
 
@@ -138,19 +141,44 @@ Lần đầu Caddy cần vài chục giây để lấy chứng chỉ. Mở `PUBL
 Đăng nhập bằng một email khác chưa có trong hệ thống thì đi qua bước hoàn tất hồ sơ và đồng ý chính sách như người dùng mới.
 Web quản trị (`admin/`) chưa có; Staff, Admin thử qua API.
 
-## 5. Cập nhật bản mới
+## 5. Cập nhật bản mới bằng tay, rollback bằng tay
+
+Bình thường dùng auto-deploy (mục 6). Làm tay khi chưa cấu hình AWS, hoặc khi auto-deploy hỏng.
+
+**Tag image theo commit.** Compose đặt tên image `lovespot-staging-<service>:${DEPLOY_SHA:-manual}` cho `migrate`, `api`, `web`.
+`DEPLOY_SHA` là một dòng trong `.env.staging` (auto-deploy tự ghi). Mọi lệnh `docker compose ... up` đọc dòng này, nên sau
+reboot hay `up -d` tay vẫn dùng đúng image đang chạy.
+
+Auto-deploy để repo ở trạng thái *detached HEAD* (đứng ở một commit, không ở nhánh), nên cập nhật tay dùng `fetch` + `checkout`
+thay cho `git pull`:
 
 ```bash
 cd ~/lovespot
-git pull                     # dùng deploy key chỉ đọc ~/.ssh/lovespot_deploy
+git fetch origin
+git checkout --detach origin/main
+SHA=$(git rev-parse HEAD)
+sed -i '/^DEPLOY_SHA=/d' .env.staging && echo "DEPLOY_SHA=$SHA" >> .env.staging
 docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --build
-docker image prune -f
 ```
 
 `migrate` chạy lại mỗi lần `up`: chỉ áp migration mới; `001`, `002`, seed chạy lại được, không tạo trùng.
 
-**Bản thêm biến môi trường mới** (ví dụ `CLIENT_IP_HASH_KEY`): compose báo `Đặt ... trong .env.staging` và không chạy cho tới khi
-thêm biến. Thêm một dòng, không sửa các khóa cũ:
+**Rollback bằng tay về một commit cũ** còn image (auto-deploy giữ image của 3 lần deploy gần nhất), không build lại:
+
+```bash
+cd ~/lovespot
+docker image ls 'lovespot-staging-api'                     # các tag (SHA) còn giữ
+OLD=<sha đầy đủ 40 ký tự>
+git checkout --detach "$OLD"                               # compose file khớp với bản cũ
+sed -i '/^DEPLOY_SHA=/d' .env.staging && echo "DEPLOY_SHA=$OLD" >> .env.staging
+docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --no-build
+```
+
+Image đã bị dọn thì bỏ `--no-build`, thay bằng `--build`. Rollback không lùi database: migration chỉ thêm (CLAUDE.md), code cũ
+vẫn chạy được với schema mới. Cần khôi phục dữ liệu thì dùng bản sao lưu (mục 8).
+
+**Bản thêm biến môi trường mới** (ví dụ `CLIENT_IP_HASH_KEY`): compose báo `Đặt ... trong .env.staging`, auto-deploy dừng trước khi
+build và in tên biến thiếu. Thêm một dòng, không sửa các khóa cũ:
 
 ```bash
 cd ~/lovespot
@@ -168,7 +196,52 @@ docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --bui
 
 Không dùng `down -v`: lệnh đó xóa volume, mất dữ liệu.
 
-## 6. Cập nhật bản vá hệ điều hành
+## 6. Tự động deploy (GitHub Actions + SSM Run Command + OIDC)
+
+```text
+push main ──► Actions: build + unit test ──► deploy: OIDC → role AWS tạm thời (không có access key, không có SSH key)
+                                                   └► SSM SendCommand "Lovespot-DeployStaging" (tham số: commit SHA)
+                                                         └► EC2: kiểm tra → sao lưu → build tag SHA → up → chờ healthy
+                                                                  lỗi sau khi checkout → tự rollback về bản trước
+          ──► smoke test: /health, /api/packages
+```
+
+Các file: [`.github/workflows/deploy-staging.yml`](../.github/workflows/deploy-staging.yml),
+[`deploy/ssm-deploy-staging.yml`](../deploy/ssm-deploy-staging.yml) (SSM document, tạo trên AWS).
+Phần tạo IAM role, OIDC provider, document trên AWS Console (từng bước, làm được trên điện thoại): `deploy/aws-setup.md`,
+viết sau khi xác nhận gói GitHub của tổ chức (trust policy phụ thuộc gói). Chưa có phần đó thì workflow tự bỏ qua.
+
+**Khi nào chạy**
+
+| Trigger | Khi nào | Commit deploy |
+| --- | --- | --- |
+| `push` lên `main` | Mỗi lần push, trừ khi chỉ đổi `docs/**` hoặc `*.md` | Commit vừa push |
+| `workflow_run` | Sau khi workflow `CI` trên `main` thành công. Chỉ dùng khi đặt repository variable `DEPLOY_AFTER_CI = true` (sau phần C); khi đó push không tự deploy nữa | Commit CI vừa test |
+| `workflow_dispatch` | Bấm **Actions → Deploy staging → Run workflow**, chọn nhánh `main` | Ô `sha` (bỏ trống là commit mới nhất của main) |
+
+Mỗi lúc chỉ một lần deploy; lần sau xếp hàng. Chưa đặt biến `AWS_ROLE_ARN` thì workflow bỏ qua, không báo lỗi.
+
+**Trên máy EC2, document làm theo thứ tự** (nhật ký đầy đủ ở `/home/ubuntu/deploy-logs/`, quyền 700):
+
+1. Khóa: một lần deploy mỗi lúc.
+2. Repo không có file bị sửa tay; commit phải thuộc `origin/main` (ô `sha` không deploy được commit của nhánh khác).
+3. Sao lưu database (`backups/lovespot-*-predeploy.dump`, tính chung 7 bản).
+4. `git checkout --detach <sha>`; `.env.staging` phải có đủ các biến của `.env.staging.example` (thiếu thì dừng, in tên biến).
+5. Build image tag SHA trong khi bản cũ vẫn chạy (bỏ qua nếu image tag đó đã có, ví dụ khi rollback).
+6. `up -d --no-build` (migrate chạy trước api), chờ `api`, `web` healthy tối đa 180 giây.
+7. Thành công: ghi `DEPLOY_SHA=<sha>` vào `.env.staging`, giữ image của 3 lần deploy gần nhất, xóa image cũ hơn.
+8. Lỗi ở bước 4–5: trả repo về commit cũ, bản cũ vẫn chạy. Lỗi ở bước 6: **tự rollback** về commit và tag trước đó
+   (không build lại nếu còn image), rồi báo thất bại về Actions.
+9. In RAM, swap cao nhất trong lúc chạy, ví dụ `RAM cao nhất: 3410/3820 MB (available thấp nhất 280 MB); swap cao nhất: 900/2047 MB`.
+   Available dưới 300 MB hoặc swap trên 1 GB thì in **CẢNH BÁO**: báo lại nhóm, không tự đổi loại máy.
+
+**Rollback qua Actions:** Run workflow, ô `sha` = commit cũ, tick `skip_tests` nếu commit đó đã từng deploy thành công.
+Image còn giữ (3 lần gần nhất) thì không build lại, xong trong khoảng 1 phút.
+
+**Xem lại một lần deploy:** log của job *Deploy qua SSM* trên Actions; hoặc trên máy `ls -t ~/deploy-logs | head`;
+hoặc AWS Console → Systems Manager → Run Command → Command history.
+
+## 7. Cập nhật bản vá hệ điều hành
 
 Làm khi Ubuntu báo có bản vá (thông báo lúc SSH vào), tối thiểu mỗi tháng một lần. Trang staging gián đoạn khoảng 1–2 phút nếu phải reboot.
 
@@ -187,8 +260,8 @@ docker inspect -f '{{.Name}} {{.HostConfig.RestartPolicy.Name}}' \
 #   /lovespot-staging-migrate-1 no   (đúng: migrate chỉ chạy khi up)
 systemctl is-enabled docker        # enabled
 
-# 4. (Nên làm) sao lưu database trước khi reboot, xem mục 7
-docker compose -f docker-compose.staging.yml --env-file .env.staging exec -T db pg_dump -U lovespot -Fc lovespot > ~/backup-$(date +%F).dump
+# 4. Sao lưu database trước khi reboot (mục 8)
+bash ~/lovespot/scripts/backup-staging.sh manual
 
 # 5. Khởi động lại
 sudo reboot
@@ -202,28 +275,52 @@ docker compose -f docker-compose.staging.yml --env-file .env.staging ps    # db,
 curl -fsS https://18.138.17.19.sslip.io/health                            # Healthy
 ```
 
-Container nào không lên: `docker compose -f docker-compose.staging.yml --env-file .env.staging up -d` (không cần `--build`).
+Container nào không lên: `docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --no-build`.
 
-## 7. Sao lưu, khôi phục
+## 8. Sao lưu, khôi phục
+
+[`scripts/backup-staging.sh`](../scripts/backup-staging.sh): `pg_dump` (định dạng custom) vào **`/home/ubuntu/backups`**, giữ
+**7 bản mới nhất** (tính chung bản hằng ngày, bản trước khi deploy, bản chạy tay). Bản sao lưu chứa dữ liệu người dùng: thư mục
+quyền **700**, file quyền **600**. Ghi ra file tạm rồi mới đổi tên, nên lỗi giữa chừng không để lại bản dở.
+
+> **Giới hạn:** bản sao lưu nằm **cùng ổ EBS** với database. Nó giúp khi dữ liệu bị lỗi hoặc xóa nhầm, nhưng **không** giúp khi mất
+> máy, mất ổ hay xóa nhầm instance. Chép lên S3 (hoặc snapshot EBS định kỳ) làm sau.
+
+Cài cron hằng ngày (một lần; chạy lại không tạo dòng trùng), chạy bằng user `ubuntu`, không dùng `sudo`:
+
+```bash
+bash ~/lovespot/scripts/install-backup-cron.sh
+# 0 20 * * * /bin/bash /home/ubuntu/lovespot/scripts/backup-staging.sh daily >> /home/ubuntu/backups/backup.log 2>&1
+```
+
+20:00 UTC là 03:00 giờ Việt Nam. Kiểm tra:
+
+```bash
+crontab -l
+ls -l ~/backups                    # drwx------ ; các file -rw-------
+tail ~/backups/backup.log          # dòng "OK lovespot-...-daily.dump"
+```
+
+Sao lưu tay: `bash ~/lovespot/scripts/backup-staging.sh manual`.
+
+Khôi phục vào database đang chạy (**ghi đè** dữ liệu staging; chỉ làm khi cần và đã thống nhất với nhóm):
 
 ```bash
 cd ~/lovespot
-# Sao lưu (nên đặt cron hằng ngày, chép file ra S3 khi đã có bucket)
-docker compose -f docker-compose.staging.yml --env-file .env.staging exec -T db pg_dump -U lovespot -Fc lovespot > ~/backup-$(date +%F).dump
-
-# Khôi phục vào database đang chạy (ghi đè dữ liệu staging, chỉ làm khi cần)
-docker compose -f docker-compose.staging.yml --env-file .env.staging exec -T db pg_restore -U lovespot -d lovespot --clean --if-exists < ~/backup-YYYY-MM-DD.dump
+ls -t ~/backups/*.dump | head      # chọn bản
+docker compose -f docker-compose.staging.yml --env-file .env.staging exec -T db \
+  pg_restore -U lovespot -d lovespot --clean --if-exists < ~/backups/lovespot-YYYYMMDDTHHMMSSZ-daily.dump
 ```
 
-## 8. An toàn của chế độ Demo
+## 9. An toàn của chế độ Demo
 
 - API chỉ bật Demo khi `ASPNETCORE_ENVIRONMENT=Staging` và `Demo__Enabled=true`; bật ở Production thì API **từ chối khởi động**
   (có unit test). Đăng nhập dev (`/api/dev/token`) và trang Scalar chỉ có ở Development.
 - Ai có mã truy cập đều đăng nhập được với bất kỳ email nào: không nhập dữ liệu thật, đổi `DEMO_ACCESS_CODE` khi nghi bị lộ
-  (sửa `.env.staging` rồi `docker compose -f docker-compose.staging.yml --env-file .env.staging up -d`).
+  (sửa `.env.staging` rồi `docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --no-build`).
 - Cổng thanh toán, AI, Cognito đều là bản giả; không có giao dịch thật.
 
-## 9. Xử lý sự cố
+## 10. Xử lý sự cố
 
 Các lệnh dưới đây chạy trong `~/lovespot`; `dc` là viết tắt của `docker compose -f docker-compose.staging.yml --env-file .env.staging`.
 
@@ -232,11 +329,17 @@ Các lệnh dưới đây chạy trong `~/lovespot`; `dc` là viết tắt của
 | `no configuration file provided` hoặc `.env.staging: no such file` | Đang không ở `~/lovespot`: `cd ~/lovespot` |
 | Compose báo thiếu biến dù `.env.staging` có | Thiếu `--env-file .env.staging` trong lệnh |
 | `up --build` báo cần buildx | `sudo apt-get install -y docker-buildx` |
-| `git pull` báo `Permission denied (publickey)` | Deploy key chưa thêm vào repo, hoặc tổ chức chưa bật "Allow deploy keys" (mục 3) |
+| `git pull` báo `You are not currently on a branch` | Bình thường sau auto-deploy: dùng `git fetch origin && git checkout --detach origin/main` (mục 5) |
+| `git fetch` báo `Permission denied (publickey)` | Deploy key chưa thêm vào repo, hoặc tổ chức chưa bật "Allow deploy keys" (mục 3) |
+| Auto-deploy: "có file trong repo bị sửa tay" | `git status`; bỏ thay đổi tay (`git diff` để xem trước) rồi chạy lại workflow |
+| Auto-deploy: "thiếu biến trong .env.staging" | Thêm biến (mục 5), chạy lại workflow |
+| Auto-deploy: SSM `Undeliverable`, `Pending` mãi | Máy chưa Online trong Fleet Manager: role EC2 thiếu `AmazonSSMManagedInstanceCore`, hoặc `sudo snap services amazon-ssm-agent` |
+| Auto-deploy: AWS báo `Not authorized to perform sts:AssumeRoleWithWebIdentity` | Trust policy sai `sub` (repo, nhánh) hoặc chạy workflow trên nhánh khác `main` |
 | `api` không lên | `dc logs api`: thiếu biến môi trường thì API báo rõ tên biến |
 | `migrate` lỗi | `dc logs migrate`; sửa rồi `dc up -d` lại (migrate chạy lại được) |
 | Không có HTTPS | Cổng 80, 443 đã mở chưa; `SITE_ADDRESS` đúng Elastic IP chưa; `dc logs caddy` |
 | Web trắng trang | `dc logs web`; mở DevTools xem lỗi gọi `/api` |
 | `network ... needs to be recreated`, hoặc `Pool overlaps` | Bản mới đổi mạng: `dc down` rồi `dc up -d --build` (mục 5). Trùng dải `172.30.0.0/24` với mạng khác: `docker network ls`, đổi dải trong compose và `ForwardedHeaders__KnownProxies__0` cho khớp |
 | Mọi Guest dùng chung lượt AI | API chưa nhận IP thật: kiểm tra `ForwardedHeaders__KnownProxies__0` đúng IP của Caddy (`docker inspect lovespot-staging-caddy-1`) |
-| Sau reboot container không chạy | `systemctl status docker`; `dc ps -a`; `dc up -d` |
+| Sau reboot container không chạy | `systemctl status docker`; `dc ps -a`; `dc up -d --no-build` |
+| Ổ đầy | `df -h`; `docker system df`; `docker image prune -f`; xem `~/backups`, `~/deploy-logs` |
