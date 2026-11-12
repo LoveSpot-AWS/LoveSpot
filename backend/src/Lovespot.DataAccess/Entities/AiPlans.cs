@@ -11,11 +11,17 @@ public enum AiRequestType
 
 /// <summary>
 /// Bảng ai_requests: mỗi lần gọi AI một dòng, để đếm lượt theo ngày giờ Việt Nam và phân tích (BR-AI-02, BR-AI-05).
-/// Backend (AiPlans) đếm bảng này trước khi gọi couple-ai-api.
+/// Backend (AiPlans) đếm bảng này trước khi gọi couple-ai-api. Lượt của Guest (BR-AI-19) không có user_id mà có
+/// client_ip_hash; CHECK: có một trong hai.
 /// </summary>
 public class AiRequest : Entity
 {
-    public Guid UserId { get; set; }
+    /// <summary>Người gọi; null với lượt của Guest (BR-AI-01).</summary>
+    public Guid? UserId { get; set; }
+
+    /// <summary>HMAC-SHA256 của IP Guest (hex, khóa Security:ClientIpHashKey); không lưu IP gốc (BR-AI-19).</summary>
+    public string? ClientIpHash { get; set; }
+
     public AiRequestType Type { get; set; }
     public required string Prompt { get; set; }
 

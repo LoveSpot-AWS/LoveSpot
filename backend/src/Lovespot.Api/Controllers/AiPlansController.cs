@@ -1,3 +1,4 @@
+using Lovespot.Api.Auth;
 using Lovespot.Business.AiPlans;
 using Lovespot.Business.Common;
 using Microsoft.AspNetCore.Authorization;
@@ -6,23 +7,26 @@ using Microsoft.AspNetCore.Mvc;
 namespace Lovespot.Api.Controllers;
 
 /// <summary>
-/// Module AiPlans (UC-AI-01..03). Đăng nhập mới dùng được (BR-AI-01); chỉ Member (Shop: AI_SHOP_NOT_ALLOWED, BR-AI-11),
-/// kiểm tra ở lớp Business.
+/// AI gợi ý, tạo bản nháp plan (UC-AI-01, 02): Guest dùng được, giới hạn theo IP (BR-AI-01, BR-AI-19); đã đăng nhập thì
+/// chỉ Member (Shop: AI_SHOP_NOT_ALLOWED, BR-AI-11), kiểm tra ở lớp Business. Lưu plan vẫn phải đăng nhập (PlansController).
 /// </summary>
 [ApiController]
-[Authorize]
+[Authorize(Policy = Policies.GuestOrActiveAccount)]
 public sealed class AiController(IAiService ai) : ControllerBase
 {
-    /// <summary>Lượt AI mỗi ngày, đã dùng, còn lại, giờ đặt lại (BR-AI-02).</summary>
+    /// <summary>Lượt AI mỗi ngày, đã dùng, còn lại, giờ đặt lại (BR-AI-02); Guest: lượt của IP (BR-AI-19).</summary>
     [HttpGet("api/ai/quota")]
     public Task<AiQuotaDto> Quota(CancellationToken ct) => ai.GetQuotaAsync(ct);
 
-    /// <summary>AI gợi ý địa điểm (UC-AI-01). Hết lượt: 429 AI_QUOTA_EXCEEDED. AI lỗi: 503 AI_UNAVAILABLE, không mất lượt.</summary>
+    /// <summary>
+    /// AI gợi ý địa điểm (UC-AI-01). Hết lượt: 429 AI_QUOTA_EXCEEDED (Guest: AI_GUEST_QUOTA_EXCEEDED). AI lỗi: 503
+    /// AI_UNAVAILABLE, không mất lượt. Guest gửi sở thích trong interests.
+    /// </summary>
     [HttpPost("api/ai/place-suggestions")]
     public Task<PlaceSuggestionsDto> SuggestPlaces(PlaceSuggestionRequest request, CancellationToken ct) =>
         ai.SuggestPlacesAsync(request, ct);
 
-    /// <summary>AI tạo bản nháp plan (UC-AI-02); lưu bằng POST /api/plans kèm requestId.</summary>
+    /// <summary>AI tạo bản nháp plan (UC-AI-02); Member lưu bằng POST /api/plans kèm requestId, Guest chỉ xem.</summary>
     [HttpPost("api/ai/plans")]
     public Task<PlanDraftDto> GeneratePlan(PlanGenerationRequest request, CancellationToken ct) =>
         ai.GeneratePlanAsync(request, ct);

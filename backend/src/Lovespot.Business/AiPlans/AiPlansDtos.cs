@@ -54,6 +54,7 @@ public sealed record MapArea(decimal MinLat, decimal MaxLat, decimal MinLng, dec
 /// <param name="BudgetMax">Ngân sách mỗi người (VND): chỉ lấy địa điểm có giá thấp nhất không vượt mức này.</param>
 /// <param name="ForCouple">Gợi ý cho Couple: dùng sở thích của cả hai người (BR-AI-06).</param>
 /// <param name="Limit">Số địa điểm, 1–10.</param>
+/// <param name="Interests">Sở thích nhập tay của Guest (BR-AI-19); Member dùng sở thích trong hồ sơ, bỏ qua trường này.</param>
 public sealed record PlaceSuggestionRequest(
     MapArea? Area,
     int? BudgetMax,
@@ -61,10 +62,12 @@ public sealed record PlaceSuggestionRequest(
     IReadOnlyList<int>? TagIds,
     bool ForCouple,
     string? Note,
-    int Limit = 5);
+    int Limit = 5,
+    IReadOnlyList<string>? Interests = null);
 
 /// <param name="Stops">Số chặng, 2–5.</param>
 /// <param name="StartTime">Giờ bắt đầu (giờ Việt Nam); bỏ trống là 18:00.</param>
+/// <param name="Interests">Sở thích nhập tay của Guest (BR-AI-19); Member dùng sở thích trong hồ sơ, bỏ qua trường này.</param>
 public sealed record PlanGenerationRequest(
     DateOnly PlanDate,
     MapArea? Area,
@@ -73,7 +76,8 @@ public sealed record PlanGenerationRequest(
     int Stops,
     TimeOnly? StartTime,
     bool ForCouple,
-    string? Note);
+    string? Note,
+    IReadOnlyList<string>? Interests = null);
 
 public sealed record PlanItemRequest(Guid PlaceId, TimeOnly? StartTime, string? Note);
 
@@ -102,6 +106,18 @@ internal static class PlanLimits
     public const int NoteMax = 500;
     public const int ItemsMax = 10;
     public const int AiNoteMax = 500;
+    public const int InterestsMax = 20;
+    public const int InterestMaxLength = 50;
+}
+
+internal static class InterestRules
+{
+    public static bool Valid(IReadOnlyList<string>? interests) =>
+        interests is null
+        || interests.Count <= PlanLimits.InterestsMax
+        && interests.All(i => i is not null && i.Trim().Length is >= 1 and <= PlanLimits.InterestMaxLength);
+
+    public const string Message = "Tối đa 20 sở thích, mỗi sở thích 1–50 ký tự.";
 }
 
 public sealed class MapAreaValidator : AbstractValidator<MapArea>
@@ -125,6 +141,7 @@ public sealed class PlaceSuggestionRequestValidator : AbstractValidator<PlaceSug
         RuleFor(x => x.Limit).InclusiveBetween(1, 10);
         RuleFor(x => x.CategoryIds).Must(c => c is null || c.Count <= 20);
         RuleFor(x => x.TagIds).Must(t => t is null || t.Count <= 20);
+        RuleFor(x => x.Interests).Must(InterestRules.Valid).WithMessage(InterestRules.Message);
     }
 }
 
@@ -137,6 +154,7 @@ public sealed class PlanGenerationRequestValidator : AbstractValidator<PlanGener
         RuleFor(x => x.Note).MaximumLength(PlanLimits.AiNoteMax);
         RuleFor(x => x.Stops).InclusiveBetween(2, 5).WithMessage("AI tạo plan 2–5 chặng.");
         RuleFor(x => x.CategoryIds).Must(c => c is null || c.Count <= 20);
+        RuleFor(x => x.Interests).Must(InterestRules.Valid).WithMessage(InterestRules.Message);
     }
 }
 

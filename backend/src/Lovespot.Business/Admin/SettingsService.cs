@@ -52,6 +52,9 @@ public static class SettingRules
         [SettingKeys.NoShowWindowDays] = Int(1, 365),
         [SettingKeys.ShopCancelFlagThreshold] = Int(1, 100),
         [SettingKeys.ShopCancelWindowDays] = Int(1, 365),
+        [SettingKeys.SalesEnabled] = new(v =>
+            v.ValueKind is JsonValueKind.True or JsonValueKind.False ? null : "Phải là true hoặc false."),
+        [SettingKeys.GuestDailyQuota] = Int(0, 100),
     };
 
     public static bool IsEditable(string key) => Rules.ContainsKey(key);

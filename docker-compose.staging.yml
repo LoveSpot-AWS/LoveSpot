@@ -59,6 +59,10 @@ services:
       Ai__Client: Fake
       Identity__Admin: Fake
       Security__IdentifierHashKey: ${IDENTIFIER_HASH_KEY:?Đặt IDENTIFIER_HASH_KEY (tối thiểu 32 ký tự)}
+      # BR-AI-19: băm IP của Guest để đếm lượt AI, không lưu IP gốc.
+      Security__ClientIpHashKey: ${CLIENT_IP_HASH_KEY:?Đặt CLIENT_IP_HASH_KEY (openssl rand -hex 32)}
+      # Chỉ tin X-Forwarded-For từ Caddy (IP cố định bên dưới); header do người ngoài tự gửi bị bỏ qua.
+      ForwardedHeaders__KnownProxies__0: 172.30.0.10
       Cors__AllowedOrigins__0: ${PUBLIC_URL}
     expose:
       - "8080"
@@ -79,12 +83,22 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    networks:
+      default:
+        ipv4_address: 172.30.0.10
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+
+# Mạng nội bộ có dải cố định để Caddy có IP cố định (API chỉ tin X-Forwarded-For từ IP này).
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
 
 volumes:
   pgdata:

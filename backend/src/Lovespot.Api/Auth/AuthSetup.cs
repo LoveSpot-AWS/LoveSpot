@@ -20,6 +20,7 @@ public static class AuthSetup
         services.AddOptions<AuthOptions>().Bind(builder.Configuration.GetSection(AuthOptions.Section));
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
+        services.AddScoped<IRequestClient, HttpRequestClient>();
         services.AddScoped<IExternalIdentityProvider, TokenClaimsIdentityProvider>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, AccountAuthorizationResultHandler>();
 
@@ -101,6 +102,10 @@ public static class AuthSetup
                 .RequireAssertion(ConsentOk)
                 .Build())
             .AddPolicy(Policies.SignedIn, p => p.RequireAuthenticatedUser())
+            .AddPolicy(Policies.GuestOrActiveAccount, p => p.RequireAssertion(c =>
+                c.User.Identity?.IsAuthenticated == true
+                    ? c.User.HasClaim(JwtClaims.Status, AccountStatuses.Active) && ConsentOk(c)
+                    : c.Resource is not HttpContext http || http.Request.Headers.Authorization.Count == 0))
             .AddPolicy(Policies.AccountReadable, p => RequireAccount(
                 p, AccountStatuses.Active, AccountStatuses.Suspended, AccountStatuses.Banned))
             // BR-ACC-17: đã rút đồng ý thì tài khoản ở trạng thái deactivated mà vẫn phải gọi được các API này.

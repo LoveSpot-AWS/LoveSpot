@@ -29,6 +29,11 @@ namespace Lovespot.DataAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("ClientIpHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("client_ip_hash");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -52,17 +57,24 @@ namespace Lovespot.DataAccess.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("type");
 
-                    b.Property<Guid>("UserId")
+                    b.Property<Guid?>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
                     b.HasKey("Id")
                         .HasName("pk_ai_requests");
 
+                    b.HasIndex("ClientIpHash", "CreatedAt")
+                        .HasDatabaseName("ix_ai_requests_client_ip_hash_created_at")
+                        .HasFilter("client_ip_hash IS NOT NULL");
+
                     b.HasIndex("UserId", "CreatedAt")
                         .HasDatabaseName("ix_ai_requests_user_id_created_at");
 
-                    b.ToTable("ai_requests");
+                    b.ToTable("ai_requests", t =>
+                        {
+                            t.HasCheckConstraint("ck_ai_requests_user_or_client_ip", "user_id IS NOT NULL OR client_ip_hash IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("Lovespot.DataAccess.Entities.Appeal", b =>
@@ -2144,7 +2156,6 @@ namespace Lovespot.DataAccess.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_ai_requests_users_user_id");
                 });
 

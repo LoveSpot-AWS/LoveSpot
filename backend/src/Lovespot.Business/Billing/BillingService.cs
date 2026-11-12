@@ -35,9 +35,17 @@ public sealed class BillingService(
     IValidator<PageQuery> pageValidator,
     ILogger<BillingService> logger) : IBillingService
 {
-    /// <summary>Gói đang bán cho người dùng (BR-AI-07); Guest xem được. Gói Free hiện để so sánh, không mua được.</summary>
+    /// <summary>
+    /// Gói đang bán cho người dùng (BR-AI-07); Guest xem được. Gói Free hiện để so sánh, không mua được.
+    /// BR-AI-18: chưa bán gói (billing.sales_enabled = false) thì danh sách rỗng.
+    /// </summary>
     public async Task<IReadOnlyList<PackageDto>> ListPackagesAsync(CancellationToken ct)
     {
+        if (!await SalesEnabledAsync(ct))
+        {
+            return [];
+        }
+
         var freeId = await FreePackageIdAsync(ct);
         return (await billing.ListPackagesAsync(PackageTarget.User, activeOnly: true, ct))
             .Select(p => BillingMapper.ToDto(p, freeId))
@@ -84,6 +92,7 @@ public sealed class BillingService(
     public async Task<CheckoutDto> CheckoutAsync(CheckoutRequest request, CancellationToken ct)
     {
         var me = RequireMember();
+        await EnsureSalesEnabledAsync(ct);
         Subscription subscription = null!;
         Payment payment = null!;
         Package package = null!;
@@ -119,6 +128,7 @@ public sealed class BillingService(
     public async Task<CheckoutDto> RetryAsync(Guid paymentId, CancellationToken ct)
     {
         var me = RequireMember();
+        await EnsureSalesEnabledAsync(ct);
         Subscription subscription = null!;
         Payment payment = null!;
         Package package = null!;
@@ -264,6 +274,21 @@ public sealed class BillingService(
     };
 
     private Task<int> FreePackageIdAsync(CancellationToken ct) => settings.GetRequiredAsync<int>(SettingKeys.FreePackageId, ct);
+
+    /// <summary>BR-AI-18: chưa đặt tham số thì coi như chưa bán gói.</summary>
+    private Task<bool> SalesEnabledAsync(CancellationToken ct) => settings.GetOptionalAsync<bool>(SettingKeys.SalesEnabled, ct);
+
+    /// <summary>
+    /// BR-AI-18: giai đoạn miễn phí không mua gói, không thanh toán lại. IPN, đối soát, hoàn tiền vẫn chạy để xử lý
+    /// giao dịch cũ.
+    /// </summary>
+    private async Task EnsureSalesEnabledAsync(CancellationToken ct)
+    {
+        if (!await SalesEnabledAsync(ct))
+        {
+            throw new ForbiddenException("BILL_SALES_DISABLED", "Lovespot đang miễn phí, hiện chưa bán gói.");
+        }
+    }
 
     private static NotFoundException PaymentNotFound() => new("BILL_PAYMENT_NOT_FOUND", "Không tìm thấy thanh toán.");
 }

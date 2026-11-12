@@ -14,9 +14,13 @@ public sealed class AiRequestConfiguration : IEntityTypeConfiguration<AiRequest>
         builder.Property(x => x.Prompt).IsRequired();
         builder.Property(x => x.Response).HasColumnType("jsonb");
         builder.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
+        builder.Property(x => x.ClientIpHash).HasMaxLength(64);
+        builder.ToTable(t => t.HasCheckConstraint(
+            "ck_ai_requests_user_or_client_ip", "user_id IS NOT NULL OR client_ip_hash IS NOT NULL"));
 
-        // BR-AI-02: đếm số lần gọi của một người từ 0 giờ giờ Việt Nam.
+        // BR-AI-02: đếm số lần gọi của một người từ 0 giờ giờ Việt Nam; BR-AI-19: của một IP Guest.
         builder.HasIndex(x => new { x.UserId, x.CreatedAt });
+        builder.HasIndex(x => new { x.ClientIpHash, x.CreatedAt }).HasFilter("client_ip_hash IS NOT NULL");
     }
 }
 

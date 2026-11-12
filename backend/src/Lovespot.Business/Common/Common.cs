@@ -76,6 +76,15 @@ public interface ICurrentUser
     string? Status { get; }
 }
 
+/// <summary>
+/// Máy gọi API. Lớp API cài đặt: IP đã qua ForwardedHeaders, chỉ tin X-Forwarded-For từ proxy đã khai báo.
+/// </summary>
+public interface IRequestClient
+{
+    /// <summary>Null khi không xác định được (không phải request HTTP).</summary>
+    System.Net.IPAddress? IpAddress { get; }
+}
+
 /// <summary>Danh tính do nhà cung cấp đăng nhập xác nhận (Cognito, hoặc token dev ở môi trường Development).</summary>
 public sealed record ExternalIdentity(string Subject, string? Email, bool EmailVerified);
 

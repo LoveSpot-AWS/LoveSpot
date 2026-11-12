@@ -33,6 +33,12 @@ public static class SettingKeys
     public const string ShopCancelFlagThreshold = "moderation.shop_cancel_flag_threshold";
 
     public const string ShopCancelWindowDays = "moderation.shop_cancel_window_days";
+
+    /// <summary>BR-AI-18: có bán gói hay không; false (giai đoạn miễn phí) thì không có gói để mua. Seed bởi migration AiGuestAndFreeMode.</summary>
+    public const string SalesEnabled = "billing.sales_enabled";
+
+    /// <summary>BR-AI-19: số lượt AI mỗi ngày của Guest cho mỗi IP. Seed bởi migration AiGuestAndFreeMode.</summary>
+    public const string GuestDailyQuota = "ai.guest_daily_quota";
 }
 
 /// <summary>Đọc tham số vận hành và đổi từ JSON sang kiểu .NET.</summary>

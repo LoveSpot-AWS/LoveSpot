@@ -10,6 +10,15 @@ Kiểu tài khoản: **G** Guest · **N** đã đăng nhập, chưa hoàn tất 
 
 Ký hiệu: ✓ qua · **401** chưa đăng nhập · **D** lớp API chặn (403 `AUTH_FORBIDDEN`, `ACC_*`) · **B** Business chặn theo vai trò (403 mã module).
 
+**Cập nhật 12/11/2026 (sửa tay, đã chạy thử đầu-cuối; integration test `AuthorizationMatrixTests` kiểm lại ở phần C):**
+
+- AI cho Guest (BR-AI-01, BR-AI-19): `GET /api/ai/quota`, `POST /api/ai/place-suggestions`, `POST /api/ai/plans` dùng policy
+  `GuestOrActiveAccount`: không gửi token là Guest (đếm lượt theo IP, 429 `AI_GUEST_QUOTA_EXCEEDED`); gửi token thì token phải hợp lệ
+  (sai, hết hạn: 401, không lặng lẽ thành Guest) và tài khoản active đã đồng ý chính sách như policy mặc định. Shop: `AI_SHOP_NOT_ALLOWED`,
+  Staff, Admin: `AI_MEMBER_ONLY`. Lưu plan (`POST /api/plans`) vẫn phải đăng nhập; requestId của lượt Guest bị từ chối (`AI_INVALID_REQUEST`).
+- Miễn phí (BR-AI-18, `billing.sales_enabled = false`): `GET /api/packages` trả danh sách rỗng; Member gọi checkout, retry nhận 403
+  `BILL_SALES_DISABLED` (sau bước kiểm vai trò: Shop vẫn nhận `BILL_SHOP_NOT_ALLOWED`). IPN của cổng, đối soát, hoàn tiền không đổi.
+
 Kết luận rà soát (phần B3):
 - Lớp phân quyền API không có chỗ lọt: Guest, chưa hoàn tất hồ sơ, bị khóa, bị ban, tự khóa, chưa đồng ý chính sách đều bị chặn đúng mã.
 - Staff, Admin bị chặn ở các API của web người dùng: `/api/me/reports`, `/api/me/sanctions`, `/api/me/appeals` (`MOD_ROLE_NOT_ALLOWED`),
@@ -45,9 +54,9 @@ Kết luận rà soát (phần B3):
 | PATCH /api/admin/reaction-types/{id:int} | AdminOnly | 401 | D | D | D | D | ✓ | D | D | D | D |
 | POST /api/admin/reaction-types/{id:int}/deactivate | AdminOnly | 401 | D | D | D | D | ✓ | D | D | D | D |
 | POST /api/admin/reaction-types/{id:int}/activate | AdminOnly | 401 | D | D | D | D | ✓ | D | D | D | D |
-| GET /api/ai/quota | Default | 401 | D | ✓ | B | B | B | D | D | D | D |
-| POST /api/ai/place-suggestions | Default | 401 | D | ✓ | ✓ | ✓ | ✓ | D | D | D | D |
-| POST /api/ai/plans | Default | 401 | D | ✓ | ✓ | ✓ | ✓ | D | D | D | D |
+| GET /api/ai/quota | GuestOrActiveAccount | ✓ | D | ✓ | B | B | B | D | D | D | D |
+| POST /api/ai/place-suggestions | GuestOrActiveAccount | ✓ | D | ✓ | ✓ | ✓ | ✓ | D | D | D | D |
+| POST /api/ai/plans | GuestOrActiveAccount | ✓ | D | ✓ | ✓ | ✓ | ✓ | D | D | D | D |
 | POST /api/plans | Default | 401 | D | ✓ | ✓ | ✓ | ✓ | D | D | D | D |
 | GET /api/plans | Default | 401 | D | ✓ | B | B | B | D | D | D | D |
 | GET /api/plans/{id:guid} | Default | 401 | D | ✓ | ✓ | ✓ | ✓ | D | D | D | D |

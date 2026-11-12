@@ -15,7 +15,8 @@ namespace Lovespot.IntegrationTests.Infrastructure;
 /// Mỗi lần chạy: xóa và dựng lại schema public, chạy migration, db/sql/001, 002 và dữ liệu nền dev_seed.sql; chạy xong thì xóa
 /// schema lần nữa. Chuỗi kết nối: biến môi trường LOVESPOT_TEST_DB (CI đặt), mặc định là PostgreSQL local của máy dev.
 /// Môi trường Development để dùng bản giả: đăng nhập dev, cổng thanh toán, AI, Cognito. Khóa giả lấy từ appsettings.Development.json
-/// hoặc biến môi trường của workflow (Auth__Dev__SigningKey, Security__IdentifierHashKey, Payments__Fake__Secret).
+/// hoặc biến môi trường của workflow (Auth__Dev__SigningKey, Security__IdentifierHashKey, Security__ClientIpHashKey,
+/// Payments__Fake__Secret).
 /// Việc định kỳ không tự chạy; test gọi trực tiếp qua endpoint /api/dev hoặc service.
 /// </summary>
 public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime

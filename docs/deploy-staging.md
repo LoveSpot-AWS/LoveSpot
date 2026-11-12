@@ -83,6 +83,7 @@ sed -i \
   -e "s|^DEMO_ACCESS_CODE=.*|DEMO_ACCESS_CODE=$(openssl rand -hex 8)|" \
   -e "s|^FAKE_PAYMENT_SECRET=.*|FAKE_PAYMENT_SECRET=$(openssl rand -hex 32)|" \
   -e "s|^IDENTIFIER_HASH_KEY=.*|IDENTIFIER_HASH_KEY=$(openssl rand -hex 32)|" \
+  -e "s|^CLIENT_IP_HASH_KEY=.*|CLIENT_IP_HASH_KEY=$(openssl rand -hex 32)|" \
   .env.staging
 chmod 600 .env.staging
 grep DEMO_ACCESS_CODE .env.staging              # mã đăng nhập Demo: gửi riêng cho nhóm
@@ -93,8 +94,9 @@ grep DEMO_ACCESS_CODE .env.staging              # mã đăng nhập Demo: gửi 
 - `SITE_ADDRESS`: chưa có domain thì `<ELASTIC_IP>.sslip.io` để Caddy lấy được chứng chỉ HTTPS; hoặc `:80` nếu chỉ chạy HTTP
   qua IP. Có domain thì trỏ bản ghi A về Elastic IP rồi đặt tên miền ở đây.
 - `PUBLIC_URL`: URL người dùng mở (`https://<SITE_ADDRESS>`, hoặc `http://<ELASTIC_IP>` khi dùng `:80`).
-- `POSTGRES_PASSWORD`, `AUTH_SIGNING_KEY`, `FAKE_PAYMENT_SECRET`, `IDENTIFIER_HASH_KEY`: chuỗi hex ngẫu nhiên.
+- `POSTGRES_PASSWORD`, `AUTH_SIGNING_KEY`, `FAKE_PAYMENT_SECRET`, `IDENTIFIER_HASH_KEY`, `CLIENT_IP_HASH_KEY`: chuỗi hex ngẫu nhiên.
   `IDENTIFIER_HASH_KEY` không đổi sau khi đã dùng (BR-ACC-19); `POSTGRES_PASSWORD` không đổi sau lần chạy đầu (volume đã khởi tạo).
+  `CLIENT_IP_HASH_KEY` băm IP của Guest để đếm lượt AI (BR-AI-19); đổi khóa thì lượt đã dùng trong ngày được tính lại từ đầu.
 - `DEMO_ACCESS_CODE`: mã chung để nhóm đăng nhập thử (tối thiểu 12 ký tự; `hex 8` cho 16 ký tự); không đăng công khai.
 - `SEED_STAGING=true`: nạp tài khoản demo và địa điểm mẫu.
 
@@ -133,6 +135,23 @@ docker image prune -f
 
 `migrate` chạy lại mỗi lần `up`: chỉ áp migration mới; `001`, `002`, seed chạy lại được, không tạo trùng.
 
+**Bản thêm biến môi trường mới** (ví dụ `CLIENT_IP_HASH_KEY`): compose báo `Đặt ... trong .env.staging` và không chạy cho tới khi
+thêm biến. Thêm một dòng, không sửa các khóa cũ:
+
+```bash
+grep -q '^CLIENT_IP_HASH_KEY=.\+' .env.staging || { sed -i '/^CLIENT_IP_HASH_KEY=/d' .env.staging; echo "CLIENT_IP_HASH_KEY=$(openssl rand -hex 32)" >> .env.staging; }
+```
+
+**Bản đổi mạng của compose** (bản có AI cho Guest đặt dải `172.30.0.0/24` và IP cố định `172.30.0.10` cho Caddy, để API chỉ tin
+`X-Forwarded-For` từ Caddy): chạy `down` rồi `up` để tạo lại mạng. `down` không có `-v` nên giữ nguyên dữ liệu PostgreSQL và chứng chỉ:
+
+```bash
+docker compose -f docker-compose.staging.yml --env-file .env.staging down
+docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --build
+```
+
+Không dùng `down -v`: lệnh đó xóa volume, mất dữ liệu.
+
 ## 6. Sao lưu, khôi phục
 
 ```bash
@@ -159,3 +178,5 @@ docker compose -f docker-compose.staging.yml exec -T db pg_restore -U lovespot -
 | `migrate` lỗi | `docker compose ... logs migrate`; sửa rồi `up -d` lại (migrate chạy lại được) |
 | Không có HTTPS | Cổng 80, 443 đã mở chưa; `SITE_ADDRESS` đúng Elastic IP chưa; `docker compose ... logs caddy` |
 | Web trắng trang | `docker compose ... logs web`; mở DevTools xem lỗi gọi `/api` |
+| `network ... needs to be recreated`, hoặc `Pool overlaps` | Bản mới đổi mạng: `down` rồi `up` (mục 5). Trùng dải `172.30.0.0/24` với mạng khác: `docker network ls`, đổi dải trong compose và `ForwardedHeaders__KnownProxies__0` cho khớp |
+| Mọi Guest dùng chung lượt AI | API chưa nhận IP thật: kiểm tra `ForwardedHeaders__KnownProxies__0` đúng IP của Caddy (`docker inspect lovespot-staging-caddy-1`) |

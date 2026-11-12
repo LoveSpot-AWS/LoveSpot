@@ -27,6 +27,8 @@ public sealed class AuthorizationMatrixTests(ApiFixture fixture)
         ["AccountReadableConsentPending"] = ["M", "S", "ST", "AD", "SU", "BA", "CP"],
         ["AccountReadable"] = ["M", "S", "ST", "AD", "SU", "BA"],
         ["Default"] = ["M", "S", "ST", "AD"],
+        // BR-AI-01, BR-AI-19: Guest không gửi token, hoặc tài khoản active như Default.
+        ["GuestOrActiveAccount"] = ["G", "M", "S", "ST", "AD"],
         ["StaffOrAdmin"] = ["ST", "AD"],
         ["AdminOnly"] = ["AD"],
         ["ShopOnly"] = ["S"],

@@ -60,6 +60,9 @@ public interface IAiPlansRepository
     /// <summary>Số lần gọi đã có kết quả (response khác null) của người dùng từ <paramref name="since"/> (BR-AI-02, BR-AI-15).</summary>
     Task<int> CountAnsweredSinceAsync(Guid userId, DateTime since, CancellationToken ct);
 
+    /// <summary>Số lần gọi đã có kết quả của Guest (không đăng nhập) theo IP đã băm, từ <paramref name="since"/> (BR-AI-19).</summary>
+    Task<int> CountGuestAnsweredSinceAsync(string clientIpHash, DateTime since, CancellationToken ct);
+
     Task<AiRequest?> GetRequestAsync(Guid id, CancellationToken ct);
 
     /// <summary>Tối đa <paramref name="take"/> địa điểm ứng viên, theo thứ tự <see cref="CandidateRanking"/>.</summary>
@@ -107,6 +110,10 @@ public sealed class AiPlansRepository(AppDbContext db) : IAiPlansRepository
 
     public Task<int> CountAnsweredSinceAsync(Guid userId, DateTime since, CancellationToken ct) =>
         db.AiRequests.CountAsync(r => r.UserId == userId && r.CreatedAt >= since && r.Response != null, ct);
+
+    public Task<int> CountGuestAnsweredSinceAsync(string clientIpHash, DateTime since, CancellationToken ct) =>
+        db.AiRequests.CountAsync(
+            r => r.UserId == null && r.ClientIpHash == clientIpHash && r.CreatedAt >= since && r.Response != null, ct);
 
     public Task<AiRequest?> GetRequestAsync(Guid id, CancellationToken ct) =>
         db.AiRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);

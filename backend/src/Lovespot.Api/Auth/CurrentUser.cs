@@ -43,6 +43,12 @@ public static class Policies
     public const string StaffOrAdmin = "StaffOrAdmin";
     public const string AdminOnly = "AdminOnly";
     public const string ShopOnly = "ShopOnly";
+
+    /// <summary>
+    /// AI cho cả Guest (BR-AI-01, BR-AI-19): không gửi token thì là Guest; gửi token thì phải hợp lệ (sai, hết hạn: 401)
+    /// và tài khoản active đã đồng ý chính sách như policy mặc định.
+    /// </summary>
+    public const string GuestOrActiveAccount = "GuestOrActiveAccount";
 }
 
 /// <summary>Đọc người dùng từ claim mà AccountContextMiddleware đã thêm.</summary>

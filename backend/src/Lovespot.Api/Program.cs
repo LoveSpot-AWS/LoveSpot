@@ -59,6 +59,14 @@ foreach (var (key, fake) in new[] { ("Ai:Client", "Fake"), ("Payments:Gateway", 
 
 var app = builder.Build();
 
+// IP thật của người gọi (BR-AI-19): chỉ tin X-Forwarded-For từ proxy đã khai báo. Xem Auth/ClientNetwork.cs.
+var forwarded = ClientNetwork.BuildOptions(app.Configuration);
+if (!app.Environment.IsDevelopment() && app.Configuration.GetSection(ClientNetwork.KnownProxiesKey).Get<string[]>() is not { Length: > 0 })
+{
+    app.Logger.LogWarning("Chưa khai báo {Key}: sau proxy thì mọi Guest dùng chung IP của proxy.", ClientNetwork.KnownProxiesKey);
+}
+
+app.UseForwardedHeaders(forwarded);
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
