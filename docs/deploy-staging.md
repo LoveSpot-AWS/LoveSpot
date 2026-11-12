@@ -11,6 +11,12 @@ Internet ──443/80──► Caddy ──/api, /hubs, /health──► api:808
 migrate (chạy một lần lúc khởi động): efbundle (migration EF) → 001, 002 (trigger nhật ký) → staging_seed.sql
 ```
 
+> **Hai quy ước cho mọi lệnh trong tài liệu này**
+>
+> - Repo nằm ở **`~/lovespot`** (chữ thường). Phiên SSH mới bắt đầu ở `~`, nên luôn `cd ~/lovespot` trước khi chạy lệnh.
+> - Mọi lệnh `docker compose` đều có `-f docker-compose.staging.yml --env-file .env.staging`. Thiếu `--env-file` thì compose
+>   không đọc được khóa, báo thiếu biến hoặc tạo container với giá trị rỗng.
+
 ## 1. Tạo máy EC2
 
 | Mục | Giá trị |
@@ -39,9 +45,10 @@ Không mở 5432 hay 8080 ra ngoài: PostgreSQL và API chỉ nằm trong mạng
 `scripts/ec2-user-data.sh` chạy một lần khi máy khởi động lần đầu (bằng root):
 
 - cài `docker.io`, `docker-compose-v2`, `docker-buildx`, `git` **từ kho Ubuntu** (không dùng kho của Docker), bật dịch vụ docker,
-  thêm user `ubuntu` vào nhóm `docker`;
+  thêm user `ubuntu` vào nhóm `docker`. **Ubuntu 26.04: gói `docker.io` không kèm buildx**, phải cài thêm `docker-buildx`,
+  thiếu thì `up --build` không build được image;
 - tạo swap 2 GB (`/swapfile`, ghi vào `/etc/fstab`);
-- tạo deploy key `~ubuntu/.ssh/lovespot_deploy` (ed25519) và `~/.ssh/config` cho `github.com`.
+- tạo deploy key `~/.ssh/lovespot_deploy` (ed25519) của user `ubuntu` và `~/.ssh/config` cho `github.com`.
 
 Kiểm tra sau khi SSH vào (nhật ký ở `/var/log/cloud-init-output.log`):
 
@@ -52,27 +59,30 @@ swapon --show                     # /swapfile 2G
 ```
 
 Máy tạo không kèm user data thì chạy tay: `sudo bash scripts/ec2-user-data.sh` (chép file lên máy trước), rồi đăng xuất, đăng nhập lại.
+Thiếu riêng buildx: `sudo apt-get install -y docker-buildx`.
 
 ## 3. Lấy code và cấu hình
 
-Repo `LoveSpot-AWS/LoveSpot` là repo riêng tư; máy staging clone bằng **deploy key chỉ đọc**:
+Repo `LoveSpot-AWS/LoveSpot` là repo riêng tư; máy staging clone bằng **deploy key chỉ đọc** `~/.ssh/lovespot_deploy`:
 
 1. Chủ tổ chức bật deploy key cho tổ chức: GitHub → **LoveSpot-AWS → Settings → Member privileges → "Allow deploy keys"**.
-   Chưa bật thì repo không có mục thêm deploy key.
+   **Chưa bật thì repo không có mục thêm deploy key.**
 2. Trên máy staging: `cat ~/.ssh/lovespot_deploy.pub`.
 3. Repo → **Settings → Deploy keys → Add deploy key**: dán khóa công khai, tên `lovespot-staging`, **không** tick "Allow write access".
-4. Clone:
+4. Clone vào `~/lovespot`:
 
 ```bash
+cd ~
 ssh -T git@github.com              # "Hi LoveSpot-AWS/LoveSpot! You've successfully authenticated..."
-git clone git@github.com:LoveSpot-AWS/LoveSpot.git
-cd LoveSpot
+git clone git@github.com:LoveSpot-AWS/LoveSpot.git lovespot
+cd ~/lovespot
 ```
 
 Tạo `.env.staging` (file này không commit). Dùng `openssl rand -hex`, **không dùng base64**: ký tự `+ / =` của base64 làm hỏng
 chuỗi kết nối PostgreSQL và biến môi trường.
 
 ```bash
+cd ~/lovespot
 IP=$(curl -fsS https://checkip.amazonaws.com)   # Elastic IP đã gắn
 cp .env.staging.example .env.staging
 sed -i \
@@ -103,13 +113,17 @@ grep DEMO_ACCESS_CODE .env.staging              # mã đăng nhập Demo: gửi 
 ## 4. Chạy
 
 ```bash
+cd ~/lovespot
 docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --build
-docker compose -f docker-compose.staging.yml logs -f migrate     # phải kết thúc bằng "== Xong"
-docker compose -f docker-compose.staging.yml ps                  # api, web, caddy, db: running/healthy
-curl -fsS https://<SITE_ADDRESS>/health                          # Healthy
+docker compose -f docker-compose.staging.yml --env-file .env.staging logs -f migrate   # phải kết thúc bằng "== Xong"
+docker compose -f docker-compose.staging.yml --env-file .env.staging ps                # api, web, caddy, db: running/healthy; migrate: Exited (0)
+curl -fsS https://<SITE_ADDRESS>/health                                                # Healthy
 ```
 
 Lần đầu Caddy cần vài chục giây để lấy chứng chỉ. Mở `PUBLIC_URL`: cuối trang có dải **DEMO – dữ liệu thử**.
+
+`db`, `api`, `web`, `caddy` có `restart: unless-stopped` nên tự chạy lại sau khi máy khởi động lại; `migrate` là `restart: "no"`
+(chỉ chạy khi `up`), sau reboot vẫn ở trạng thái `Exited (0)` là bình thường.
 
 **Tài khoản demo** (mật khẩu là mã truy cập `DEMO_ACCESS_CODE`):
 
@@ -127,8 +141,8 @@ Web quản trị (`admin/`) chưa có; Staff, Admin thử qua API.
 ## 5. Cập nhật bản mới
 
 ```bash
-cd ~/LoveSpot
-git pull                     # dùng deploy key chỉ đọc
+cd ~/lovespot
+git pull                     # dùng deploy key chỉ đọc ~/.ssh/lovespot_deploy
 docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --build
 docker image prune -f
 ```
@@ -139,6 +153,7 @@ docker image prune -f
 thêm biến. Thêm một dòng, không sửa các khóa cũ:
 
 ```bash
+cd ~/lovespot
 grep -q '^CLIENT_IP_HASH_KEY=.\+' .env.staging || { sed -i '/^CLIENT_IP_HASH_KEY=/d' .env.staging; echo "CLIENT_IP_HASH_KEY=$(openssl rand -hex 32)" >> .env.staging; }
 ```
 
@@ -146,37 +161,82 @@ grep -q '^CLIENT_IP_HASH_KEY=.\+' .env.staging || { sed -i '/^CLIENT_IP_HASH_KEY
 `X-Forwarded-For` từ Caddy): chạy `down` rồi `up` để tạo lại mạng. `down` không có `-v` nên giữ nguyên dữ liệu PostgreSQL và chứng chỉ:
 
 ```bash
+cd ~/lovespot
 docker compose -f docker-compose.staging.yml --env-file .env.staging down
 docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --build
 ```
 
 Không dùng `down -v`: lệnh đó xóa volume, mất dữ liệu.
 
-## 6. Sao lưu, khôi phục
+## 6. Cập nhật bản vá hệ điều hành
+
+Làm khi Ubuntu báo có bản vá (thông báo lúc SSH vào), tối thiểu mỗi tháng một lần. Trang staging gián đoạn khoảng 1–2 phút nếu phải reboot.
 
 ```bash
-# Sao lưu (nên đặt cron hằng ngày, chép file ra S3 khi đã có bucket)
-docker compose -f docker-compose.staging.yml exec -T db pg_dump -U lovespot -Fc lovespot > backup-$(date +%F).dump
+# 1. Cài bản vá
+sudo apt update && sudo apt upgrade -y
 
-# Khôi phục vào database đang chạy (ghi đè dữ liệu staging, chỉ làm khi cần)
-docker compose -f docker-compose.staging.yml exec -T db pg_restore -U lovespot -d lovespot --clean --if-exists < backup-YYYY-MM-DD.dump
+# 2. Có cần khởi động lại không (thường do kernel, libc, systemd)
+if [ -f /var/run/reboot-required ]; then cat /var/run/reboot-required.pkgs; else echo "Không cần reboot"; fi
+
+# 3. Trước khi reboot: các container phải tự chạy lại được
+cd ~/lovespot
+docker inspect -f '{{.Name}} {{.HostConfig.RestartPolicy.Name}}' \
+  $(docker compose -f docker-compose.staging.yml --env-file .env.staging ps -aq)
+#   /lovespot-staging-db-1 unless-stopped, ...-api-1, ...-web-1, ...-caddy-1: unless-stopped
+#   /lovespot-staging-migrate-1 no   (đúng: migrate chỉ chạy khi up)
+systemctl is-enabled docker        # enabled
+
+# 4. (Nên làm) sao lưu database trước khi reboot, xem mục 7
+docker compose -f docker-compose.staging.yml --env-file .env.staging exec -T db pg_dump -U lovespot -Fc lovespot > ~/backup-$(date +%F).dump
+
+# 5. Khởi động lại
+sudo reboot
 ```
 
-## 7. An toàn của chế độ Demo
+Sau khi máy lên lại (SSH vào, phiên mới ở `~`):
+
+```bash
+cd ~/lovespot
+docker compose -f docker-compose.staging.yml --env-file .env.staging ps    # db, api, web, caddy: Up (healthy)
+curl -fsS https://18.138.17.19.sslip.io/health                            # Healthy
+```
+
+Container nào không lên: `docker compose -f docker-compose.staging.yml --env-file .env.staging up -d` (không cần `--build`).
+
+## 7. Sao lưu, khôi phục
+
+```bash
+cd ~/lovespot
+# Sao lưu (nên đặt cron hằng ngày, chép file ra S3 khi đã có bucket)
+docker compose -f docker-compose.staging.yml --env-file .env.staging exec -T db pg_dump -U lovespot -Fc lovespot > ~/backup-$(date +%F).dump
+
+# Khôi phục vào database đang chạy (ghi đè dữ liệu staging, chỉ làm khi cần)
+docker compose -f docker-compose.staging.yml --env-file .env.staging exec -T db pg_restore -U lovespot -d lovespot --clean --if-exists < ~/backup-YYYY-MM-DD.dump
+```
+
+## 8. An toàn của chế độ Demo
 
 - API chỉ bật Demo khi `ASPNETCORE_ENVIRONMENT=Staging` và `Demo__Enabled=true`; bật ở Production thì API **từ chối khởi động**
   (có unit test). Đăng nhập dev (`/api/dev/token`) và trang Scalar chỉ có ở Development.
 - Ai có mã truy cập đều đăng nhập được với bất kỳ email nào: không nhập dữ liệu thật, đổi `DEMO_ACCESS_CODE` khi nghi bị lộ
-  (sửa `.env.staging` rồi `up -d`).
+  (sửa `.env.staging` rồi `docker compose -f docker-compose.staging.yml --env-file .env.staging up -d`).
 - Cổng thanh toán, AI, Cognito đều là bản giả; không có giao dịch thật.
 
-## 8. Xử lý sự cố
+## 9. Xử lý sự cố
+
+Các lệnh dưới đây chạy trong `~/lovespot`; `dc` là viết tắt của `docker compose -f docker-compose.staging.yml --env-file .env.staging`.
 
 | Hiện tượng | Kiểm tra |
 | --- | --- |
-| `api` không lên | `docker compose ... logs api`: thiếu biến môi trường thì API báo rõ tên biến |
-| `migrate` lỗi | `docker compose ... logs migrate`; sửa rồi `up -d` lại (migrate chạy lại được) |
-| Không có HTTPS | Cổng 80, 443 đã mở chưa; `SITE_ADDRESS` đúng Elastic IP chưa; `docker compose ... logs caddy` |
-| Web trắng trang | `docker compose ... logs web`; mở DevTools xem lỗi gọi `/api` |
-| `network ... needs to be recreated`, hoặc `Pool overlaps` | Bản mới đổi mạng: `down` rồi `up` (mục 5). Trùng dải `172.30.0.0/24` với mạng khác: `docker network ls`, đổi dải trong compose và `ForwardedHeaders__KnownProxies__0` cho khớp |
+| `no configuration file provided` hoặc `.env.staging: no such file` | Đang không ở `~/lovespot`: `cd ~/lovespot` |
+| Compose báo thiếu biến dù `.env.staging` có | Thiếu `--env-file .env.staging` trong lệnh |
+| `up --build` báo cần buildx | `sudo apt-get install -y docker-buildx` |
+| `git pull` báo `Permission denied (publickey)` | Deploy key chưa thêm vào repo, hoặc tổ chức chưa bật "Allow deploy keys" (mục 3) |
+| `api` không lên | `dc logs api`: thiếu biến môi trường thì API báo rõ tên biến |
+| `migrate` lỗi | `dc logs migrate`; sửa rồi `dc up -d` lại (migrate chạy lại được) |
+| Không có HTTPS | Cổng 80, 443 đã mở chưa; `SITE_ADDRESS` đúng Elastic IP chưa; `dc logs caddy` |
+| Web trắng trang | `dc logs web`; mở DevTools xem lỗi gọi `/api` |
+| `network ... needs to be recreated`, hoặc `Pool overlaps` | Bản mới đổi mạng: `dc down` rồi `dc up -d --build` (mục 5). Trùng dải `172.30.0.0/24` với mạng khác: `docker network ls`, đổi dải trong compose và `ForwardedHeaders__KnownProxies__0` cho khớp |
 | Mọi Guest dùng chung lượt AI | API chưa nhận IP thật: kiểm tra `ForwardedHeaders__KnownProxies__0` đúng IP của Caddy (`docker inspect lovespot-staging-caddy-1`) |
+| Sau reboot container không chạy | `systemctl status docker`; `dc ps -a`; `dc up -d` |
