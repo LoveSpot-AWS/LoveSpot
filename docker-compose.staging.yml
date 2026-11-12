@@ -1,0 +1,92 @@
+# Staging trên một máy (EC2): PostgreSQL 16, migrate (chạy một lần), API, web tĩnh, Caddy (HTTPS tự động).
+# Chạy: docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --build
+# Chế độ Demo: chỉ dữ liệu thử; đăng nhập bằng email + mã truy cập chung (DEMO_ACCESS_CODE). Xem docs/deploy-staging.md.
+name: lovespot-staging
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: lovespot
+      POSTGRES_USER: lovespot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Đặt POSTGRES_PASSWORD trong .env.staging}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lovespot -d lovespot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build:
+      context: ./backend
+      target: migrate
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: Host=db;Port=5432;Database=lovespot;Username=lovespot;Password=${POSTGRES_PASSWORD}
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: lovespot
+      PGUSER: lovespot
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      SEED_STAGING: ${SEED_STAGING:-true}
+
+  api:
+    build:
+      context: ./backend
+      target: api
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      ASPNETCORE_ENVIRONMENT: Staging
+      ConnectionStrings__Default: Host=db;Port=5432;Database=lovespot;Username=lovespot;Password=${POSTGRES_PASSWORD}
+      # Đăng nhập Demo (chỉ Staging): token ký bằng khóa này, cấp qua POST /api/demo/token khi đúng mã truy cập.
+      Auth__Mode: Dev
+      Auth__Dev__SigningKey: ${AUTH_SIGNING_KEY:?Đặt AUTH_SIGNING_KEY (tối thiểu 32 ký tự)}
+      Demo__Enabled: "true"
+      Demo__AccessCode: ${DEMO_ACCESS_CODE:?Đặt DEMO_ACCESS_CODE (tối thiểu 12 ký tự)}
+      # Bản giả (chỉ chạy được khi Staging bật Demo).
+      Payments__Gateway: Fake
+      Payments__Fake__Secret: ${FAKE_PAYMENT_SECRET:?Đặt FAKE_PAYMENT_SECRET}
+      Payments__Fake__ReturnUrl: ${PUBLIC_URL:?Đặt PUBLIC_URL}/billing/return
+      Ai__Client: Fake
+      Identity__Admin: Fake
+      Security__IdentifierHashKey: ${IDENTIFIER_HASH_KEY:?Đặt IDENTIFIER_HASH_KEY (tối thiểu 32 ký tự)}
+      Cors__AllowedOrigins__0: ${PUBLIC_URL}
+    expose:
+      - "8080"
+
+  web:
+    build:
+      context: ./web
+    restart: unless-stopped
+    expose:
+      - "80"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - api
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

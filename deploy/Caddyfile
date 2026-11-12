@@ -1,0 +1,30 @@
+# Reverse proxy cho staging: một domain (hoặc IP), / → web, /api và /hubs → API.
+# SITE_ADDRESS:
+#   - Có domain hoặc dùng <ip>.sslip.io: Caddy tự lấy và gia hạn chứng chỉ HTTPS (Let's Encrypt), cần mở cổng 80 và 443.
+#   - Chỉ HTTP qua IP: đặt SITE_ADDRESS=:80.
+{$SITE_ADDRESS} {
+	encode gzip zstd
+
+	# API và SignalR (WebSocket được Caddy chuyển tiếp tự động).
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+	handle /hubs/* {
+		reverse_proxy api:8080
+	}
+	# /health của API, để kiểm tra từ bên ngoài.
+	handle /health {
+		reverse_proxy api:8080
+	}
+
+	# Web tĩnh.
+	handle {
+		reverse_proxy web:80
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}

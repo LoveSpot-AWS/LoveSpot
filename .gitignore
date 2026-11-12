@@ -14,6 +14,7 @@ web-build/
 # Môi trường, bí mật
 .env
 .env.*
+!.env.staging.example
 !.env.example
 
 # Hệ điều hành, IDE
