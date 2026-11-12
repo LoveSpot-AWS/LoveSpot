@@ -165,7 +165,7 @@ Mọi người dùng đều thuộc một gói, và gói quyết định số l�
 
 | Mã | Quy tắc | Trạng thái |
 | --- | --- | --- |
-| BR-AI-01 | AI gợi ý địa điểm và tạo plan hẹn hò chỉ dành cho người đã đăng nhập. Guest bấm dùng thử thì được yêu cầu đăng nhập. | Chốt |
+| BR-AI-01 | AI gợi ý địa điểm và tạo plan hẹn hò dùng được cả khi chưa đăng nhập, theo giới hạn ở BR-AI-19. Lưu, sửa, chia sẻ plan và đặt chỗ từ plan thì phải đăng nhập. | Chốt |
 | BR-AI-02 | Hạn mức AI tính theo tài khoản, theo ngày: đếm số lần gọi từ 0 giờ theo giờ Việt Nam, so với số lượt mỗi ngày của gói đang dùng. Lượt không dùng hết không cộng dồn. | Chốt |
 | BR-AI-03 | Người dùng mới đăng ký được tự động gán gói Free (giá 0). Gói trả phí hết hạn thì hết quyền lợi và quay về gói Free. Gói Free mặc định 3 lượt AI mỗi ngày; Admin chỉnh được (BR-AI-10). | Chốt |
 | BR-AI-04 | Hết lượt thì hệ thống thông báo và đề nghị nâng cấp gói. | Chốt |
@@ -182,6 +182,8 @@ Mọi người dùng đều thuộc một gói, và gói quyết định số l�
 | BR-AI-15 | Chỉ lần gọi AI trả được kết quả mới bị tính vào lượt mỗi ngày; AI lỗi thì không mất lượt. Mọi lần gọi vẫn được lưu (BR-AI-05). | Chốt |
 | BR-AI-16 | Chia sẻ plan lên tường (BR-AI-06) là hiện plan ở trang cá nhân của người tạo: người đã đăng nhập xem được, chỉ đọc; không hiện với người đã chặn nhau. Plan không lên bảng tin. | Chốt |
 | BR-AI-17 | Plan chung của Couple do cả hai người cùng xem và cùng sửa; Couple kết thúc thì cả hai chỉ còn xem (BR-MAT-15). | Chốt |
+| BR-AI-18 | Giai đoạn hiện tại Lovespot miễn phí: không bán gói, mọi Member dùng gói Free với giới hạn lượt AI mỗi ngày (BR-AI-02, BR-AI-03). Việc bán gói bật lại bằng tham số vận hành do Admin chỉnh (BR-ADM-12); khi đó các quy tắc BR-AI-07 đến BR-AI-14 áp dụng trở lại. | Chốt |
+| BR-AI-19 | Người chưa đăng nhập được dùng AI gợi ý và tạo plan tối đa 3 lượt mỗi ngày cho mỗi địa chỉ IP, tính từ 0 giờ theo giờ Việt Nam; Admin chỉnh được con số này (BR-ADM-12). Chỉ lượt trả được kết quả mới bị tính (BR-AI-15). AI dùng sở thích người dùng nhập tay; kết quả chỉ để xem, không được lưu. | Chốt |
 
 ## Đặt chỗ
 

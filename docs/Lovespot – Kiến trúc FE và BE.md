@@ -148,7 +148,7 @@ admin/src/
 └── components/ Bảng, form, hộp xác nhận dùng chung
 ```
 
-Cả hai web giữ access token trong bộ nhớ và refresh token trong cookie `HttpOnly`. Thông báo khi đang mở web đi qua SignalR; khi không mở web thì gửi email.
+Web đăng nhập bằng Amazon Cognito qua thư viện Amplify (giữ form của web), gửi ID token của Cognito lên API; token lưu trong `localStorage` để nhớ đăng nhập (refresh token 30 ngày). Vì vậy web phải chặn XSS chặt: không chèn HTML thô từ người dùng, có Content-Security-Policy. Thông báo khi đang mở web đi qua SignalR; khi không mở web thì gửi email.
 
 ## 6. Môi trường và triển khai AWS
 
@@ -190,6 +190,8 @@ Những điểm dưới đây là đề xuất của tài liệu này; duyệt x
 - [x] Deploy cơ bản cho nhóm xem: một máy EC2 (ap-southeast-1) chạy Docker Compose gồm API, PostgreSQL, web; đây là môi trường thử (staging), chưa phải kiến trúc AWS đầy đủ. Bước sau tách dần sang RDS, S3, Cognito, CloudFront theo mục 6.
 - [x] Staging đăng nhập bằng chế độ Demo: chỉ bật được khi môi trường là Staging, cần mã truy cập chung, cho phép các bản giả (thanh toán, AI, Cognito); API từ chối khởi động nếu bật ở Production. Chỉ dùng dữ liệu thử. Gắn Cognito thật ngay sau lần staging đầu. Proxy dùng Caddy (tự lấy chứng chỉ HTTPS).
 - [x] FE mẫu được sửa theo API hiện có: AI gợi ý dùng một khu vực và ngân sách chung, không có vị trí và trọng số riêng từng người.
+- [x] Đăng nhập: Cognito + Amplify, dùng ID token, lưu localStorage (thay quyết định cũ “refresh token trong cookie HttpOnly”). Staging: email mặc định của Cognito; có Cognito thì tắt đăng nhập bằng mã Demo, giữ Demo cho thanh toán/AI giả và dải banner; giữ các tài khoản seed cũ, Staff/Admin liên kết bằng script.
+- [x] Miễn phí (BR-AI-18): tắt bán gói bằng tham số `billing.sales_enabled = false`, code Billing giữ nguyên. Guest dùng AI theo giới hạn IP (BR-AI-19).
 - [ ] Hai web tách riêng: web người dùng chung cho Guest, Member, Shop (menu đổi theo vai trò) và web quản trị cho Staff, Admin.
 - [ ] Dịch vụ AWS ở mục 6: ECS Fargate, RDS for PostgreSQL, S3 + CloudFront, SES.
 - [ ] AWS region (đề xuất Singapore) sau khi kiểm tra yêu cầu lưu dữ liệu trong nước.
