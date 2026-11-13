@@ -1,7 +1,7 @@
 # Tự động deploy staging: GitHub Actions → (OIDC, không có access key) → AWS SSM Run Command → máy EC2.
 # Hướng dẫn tạo phần AWS và biến của repo: docs/deploy-staging.md mục "Tự động deploy".
 #
-# Repo private trên gói Free: không dùng GitHub Environment. Role AWS chỉ tin token có
+# Không dùng GitHub Environment (chạy được với mọi gói GitHub). Role AWS chỉ tin token có
 #   sub = repo:LoveSpot-AWS/LoveSpot:ref:refs/heads/main
 # Cả ba trigger đều cho đúng sub đó:
 #   - push lên main: GITHUB_REF = refs/heads/main.

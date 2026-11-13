@@ -208,8 +208,11 @@ push main ──► Actions: build + unit test ──► deploy: OIDC → role A
 
 Các file: [`.github/workflows/deploy-staging.yml`](../.github/workflows/deploy-staging.yml),
 [`deploy/ssm-deploy-staging.yml`](../deploy/ssm-deploy-staging.yml) (SSM document, tạo trên AWS).
-Phần tạo IAM role, OIDC provider, document trên AWS Console (từng bước, làm được trên điện thoại): `deploy/aws-setup.md`,
-viết sau khi xác nhận gói GitHub của tổ chức (trust policy phụ thuộc gói). Chưa có phần đó thì workflow tự bỏ qua.
+Phần tạo OIDC provider, IAM role, SSM document, biến GitHub trên AWS Console (từng bước, làm được trên điện thoại):
+[`deploy/aws-setup.md`](../deploy/aws-setup.md). Chưa đặt biến `AWS_ROLE_ARN` thì workflow tự bỏ qua.
+
+Role AWS chỉ tin token của **nhánh `main`** (`sub = repo:LoveSpot-AWS/LoveSpot:ref:refs/heads/main`, chạy được với mọi gói GitHub);
+workflow **không dùng GitHub Environment**. Cả ba trigger đều chạy trên `main` nên `sub` khớp; chạy workflow trên nhánh khác thì AWS từ chối.
 
 **Khi nào chạy**
 
@@ -235,7 +238,10 @@ Mỗi lúc chỉ một lần deploy; lần sau xếp hàng. Chưa đặt biến 
 9. In RAM, swap cao nhất trong lúc chạy, ví dụ `RAM cao nhất: 3410/3820 MB (available thấp nhất 280 MB); swap cao nhất: 900/2047 MB`.
    Available dưới 300 MB hoặc swap trên 1 GB thì in **CẢNH BÁO**: báo lại nhóm, không tự đổi loại máy.
 
-**Rollback qua Actions:** Run workflow, ô `sha` = commit cũ, tick `skip_tests` nếu commit đó đã từng deploy thành công.
+**Rollback qua Actions:** Run workflow trên nhánh `main`, ô `sha` = commit cũ.
+
+> **`skip_tests` chỉ dùng khi rollback về một commit đã từng deploy thành công** (đã qua build, test lúc deploy trước đó; xem
+> `~/deploy-history` trên máy hoặc lịch sử Actions). Deploy commit mới, hoặc commit chưa từng deploy: **không** tick `skip_tests`.
 Image còn giữ (3 lần gần nhất) thì không build lại, xong trong khoảng 1 phút.
 
 **Xem lại một lần deploy:** log của job *Deploy qua SSM* trên Actions; hoặc trên máy `ls -t ~/deploy-logs | head`;
