@@ -60,7 +60,7 @@ Thứ tự: A → B → C → D → E → F → G → H. Đặt biến GitHub (F
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:LoveSpot-AWS/LoveSpot:ref:refs/heads/main"
+          "token.actions.githubusercontent.com:sub": "repo:LoveSpot-AWS@355210741/LoveSpot@1444766730:ref:refs/heads/main"
         }
       }
     }
@@ -68,8 +68,16 @@ Thứ tự: A → B → C → D → E → F → G → H. Đặt biến GitHub (F
 }
 ```
 
+GitHub gửi `sub` dạng **có ID** (immutable subject): `repo:<tổ chức>@<ID tổ chức>/<repo>@<ID repo>:ref:refs/heads/main`,
+ở đây ID tổ chức `LoveSpot-AWS` là `355210741`, ID repo `LoveSpot` là `1444766730`. Dạng cũ không có ID
+(`repo:LoveSpot-AWS/LoveSpot:ref:refs/heads/main`) **không khớp**, AWS báo `Not authorized to perform sts:AssumeRoleWithWebIdentity`.
+
+- Dạng có ID an toàn hơn: ai đó xóa rồi tạo lại tổ chức hoặc repo cùng tên thì ID khác, token của họ không dùng được role này.
+- **Chuyển repo sang tổ chức khác** thì ID tổ chức (và tên) đổi: phải sửa lại `sub` trong trust policy, nếu không auto-deploy bị từ chối.
+- Không chắc `sub` thật là gì: xem CloudTrail (bảng lỗi ở G3).
+
 `sub` theo nhánh chạy được với mọi gói GitHub; workflow không dùng GitHub Environment (có Environment thì `sub` đổi dạng và AWS từ chối).
-Cả ba trigger (push lên main, `workflow_run`, Run workflow trên main) đều cho `sub` này; chạy workflow trên nhánh khác thì AWS từ chối.
+Cả ba trigger (push lên main, `workflow_run`, Run workflow trên main) đều cho `sub` của nhánh main; chạy workflow trên nhánh khác thì AWS từ chối.
 
 ### B3. Quyền: chỉ gửi đúng document tới đúng máy
 
@@ -270,7 +278,7 @@ Có dòng **CẢNH BÁO: RAM gần hết khi build** thì chép nguyên dòng `R
 
 | Thông báo | Nguyên nhân, cách sửa |
 | --- | --- |
-| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | Trust policy (B2) sai `<ACCOUNT_ID>`, sai chữ hoa/thường `LoveSpot-AWS/LoveSpot`, hoặc chạy trên nhánh khác `main` |
+| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | `sub` trong trust policy (B2) khác `sub` thật. Xem `sub` thật: **CloudTrail → Event history** → lọc **Event name** = `AssumeRoleWithWebIdentity` → mở sự kiện lỗi, trường `userName` chính là `sub` GitHub gửi. So từng ký tự với B2 (ID tổ chức/repo, chữ hoa/thường, nhánh `main`), kiểm tra cả `<ACCOUNT_ID>` trong `Federated` |
 | `AccessDeniedException ... ssm:SendCommand` | Policy B3 sai `<ACCOUNT_ID>`, `<INSTANCE_ID>` hoặc tên document |
 | `InvalidInstanceId` | Máy chưa Online trong Fleet Manager (D), hoặc `STAGING_INSTANCE_ID` sai |
 | `InvalidDocument` | Chưa tạo document E, hoặc tên khác `Lovespot-DeployStaging`, hoặc khác region |

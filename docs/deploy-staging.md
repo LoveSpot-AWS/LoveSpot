@@ -211,8 +211,17 @@ Các file: [`.github/workflows/deploy-staging.yml`](../.github/workflows/deploy-
 Phần tạo OIDC provider, IAM role, SSM document, biến GitHub trên AWS Console (từng bước, làm được trên điện thoại):
 [`deploy/aws-setup.md`](../deploy/aws-setup.md). Chưa đặt biến `AWS_ROLE_ARN` thì workflow tự bỏ qua.
 
-Role AWS chỉ tin token của **nhánh `main`** (`sub = repo:LoveSpot-AWS/LoveSpot:ref:refs/heads/main`, chạy được với mọi gói GitHub);
-workflow **không dùng GitHub Environment**. Cả ba trigger đều chạy trên `main` nên `sub` khớp; chạy workflow trên nhánh khác thì AWS từ chối.
+Role AWS chỉ tin token của **nhánh `main`**, chạy được với mọi gói GitHub; workflow **không dùng GitHub Environment**.
+GitHub gửi `sub` dạng **có ID** (immutable subject), trust policy phải ghi đúng dạng này:
+
+```
+repo:LoveSpot-AWS@355210741/LoveSpot@1444766730:ref:refs/heads/main
+```
+
+(`355210741` là ID tổ chức `LoveSpot-AWS`, `1444766730` là ID repo `LoveSpot`; dạng không có ID bị AWS từ chối.)
+Dạng có ID an toàn hơn: tạo lại tổ chức hoặc repo cùng tên thì ID khác, không dùng được role. **Chuyển repo sang tổ chức khác**
+thì ID tổ chức đổi, phải sửa lại `sub` trong trust policy (`deploy/aws-setup.md` bước B2).
+Cả ba trigger đều chạy trên `main` nên `sub` khớp; chạy workflow trên nhánh khác thì AWS từ chối.
 
 **Khi nào chạy**
 
@@ -340,7 +349,7 @@ Các lệnh dưới đây chạy trong `~/lovespot`; `dc` là viết tắt của
 | Auto-deploy: "có file trong repo bị sửa tay" | `git status`; bỏ thay đổi tay (`git diff` để xem trước) rồi chạy lại workflow |
 | Auto-deploy: "thiếu biến trong .env.staging" | Thêm biến (mục 5), chạy lại workflow |
 | Auto-deploy: SSM `Undeliverable`, `Pending` mãi | Máy chưa Online trong Fleet Manager: role EC2 thiếu `AmazonSSMManagedInstanceCore`, hoặc `sudo snap services amazon-ssm-agent` |
-| Auto-deploy: AWS báo `Not authorized to perform sts:AssumeRoleWithWebIdentity` | Trust policy sai `sub` (repo, nhánh) hoặc chạy workflow trên nhánh khác `main` |
+| Auto-deploy: AWS báo `Not authorized to perform sts:AssumeRoleWithWebIdentity` | `sub` trong trust policy khác `sub` thật. Xem `sub` thật: **CloudTrail → Event history**, lọc Event name = `AssumeRoleWithWebIdentity`, mở sự kiện lỗi, trường `userName`; so với trust policy (dạng có ID tổ chức/repo, nhánh `main`) |
 | `api` không lên | `dc logs api`: thiếu biến môi trường thì API báo rõ tên biến |
 | `migrate` lỗi | `dc logs migrate`; sửa rồi `dc up -d` lại (migrate chạy lại được) |
 | Không có HTTPS | Cổng 80, 443 đã mở chưa; `SITE_ADDRESS` đúng Elastic IP chưa; `dc logs caddy` |
