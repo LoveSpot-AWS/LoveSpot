@@ -138,7 +138,7 @@ Chép lại **ARN** của role (ở Summary, dạng `arn:aws:iam::<ACCOUNT_ID>:r
 
 Role đã có sẵn: bấm vào role → **Add permissions** → **Attach policies** → tìm `AmazonSSMManagedInstanceCore` → tick → **Add permissions**.
 
-Sau này gắn Cognito sẽ thêm một inline policy (`cognito-idp:Admin*`) vào chính role này.
+Gắn Cognito thì thêm inline policy `lovespot-staging-cognito-admin` (5 thao tác `cognito-idp:Admin*`, đúng một user pool) vào chính role này: [deploy/cognito-setup.md](cognito-setup.md) mục D.
 
 ### C2. Gắn role vào máy
 

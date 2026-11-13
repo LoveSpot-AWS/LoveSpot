@@ -189,9 +189,18 @@ mainSteps:
           echo "$SHA" >> "$HISTORY"
           keep="$(tac "$HISTORY" | awk '!seen[$0]++' | head -n "$KEEP_IMAGES")"
           for s in $SERVICES; do
-            # Cột TAG (không dùng --format vì cú pháp ngoặc nhọn đôi trùng tham số của SSM).
-            docker image ls "lovespot-staging-$s" 2>/dev/null | awk 'NR > 1 { print $2 }' | while read -r tag; do
-              grep -qx "$tag" <<< "$keep" || docker image rm "lovespot-staging-$s:$tag" >/dev/null 2>&1 || true
+            # Đọc tag từ --format json (mỗi image một dòng JSON có "Tag"), KHÔNG đọc bảng: Docker 29 đổi bảng của
+            # docker image ls (cột 2 không còn là TAG nên trước đây không xóa được gì). Không dùng --format kiểu ngoặc nhọn
+            # đôi vì trùng cú pháp tham số của SSM. Tag không thuộc 3 lần deploy gần nhất (kể cả latest, manual) đều bị xóa.
+            docker image ls --format json "lovespot-staging-$s" 2>/dev/null \
+              | sed -n 's/.*"Tag":"\([^"]*\)".*/\1/p' | sort -u | while read -r tag; do
+              [ -n "$tag" ] && [ "$tag" != "<none>" ] || continue
+              grep -qx "$tag" <<< "$keep" && continue
+              if docker image rm "lovespot-staging-$s:$tag" >/dev/null 2>&1; then
+                echo "Xóa image lovespot-staging-$s:$tag"
+              else
+                echo "CẢNH BÁO: không xóa được lovespot-staging-$s:$tag (còn container dùng?)"
+              fi
             done
           done
           docker image prune -f >/dev/null

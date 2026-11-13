@@ -57,7 +57,10 @@ fi
 case "$1 $2" in
   "image inspect") r="$3"; case "$r" in postgres:*|caddy:*) exit 0;; *:*) ;; *) r="$r:latest";; esac
                    grep -qx "$r" "$S/images"; exit $?;;
-  "image ls") echo "REPOSITORY TAG IMAGE_ID"; grep "^$3:" "$S/images" | sort -u | awk -F: '{print $1, $2, "x"}'; exit 0;;
+  # Chỉ hỗ trợ --format json (giống Docker 29: bảng mặc định không còn cột TAG ở vị trí cũ, script không được đọc bảng).
+  "image ls") if [ "$3" = --format ] && [ "$4" = json ]; then
+                grep "^$5:" "$S/images" | sort -u | awk -F: '{printf "{\"Containers\":\"N/A\",\"ID\":\"sha256:x\",\"Repository\":\"%s\",\"Tag\":\"%s\"}\n", $1, $2}'
+              else echo "IMAGE  ID  DISK USAGE  CONTENT SIZE  EXTRA"; fi; exit 0;;
   "image rm") grep -vx "$3" "$S/images" > "$S/i2"; mv "$S/i2" "$S/images"; exit 0;;
   "image prune") exit 0;;
 esac
@@ -138,7 +141,7 @@ rc=$(run "$B" FAIL_DUMP=1)
 check "pg_dump lỗi → dừng, không để lại file .part" '[ "$rc" = 1 ] && head_is "$A" && ! ls "$T"/home/backups/*.part 2>/dev/null'
 for i in 1 2 3 4 5 6 7 8; do touch -d "2026-01-0$i" "$T/home/backups/lovespot-2026010${i}T000000Z-daily.dump"; done
 rc=$(run "$B")
-check "Deploy đầu từ bản cũ thành công → chạy B, DEPLOY_SHA=B, bỏ image :latest" '[ "$rc" = 0 ] && head_is "$B" && [ "$(env_sha)" = "$B" ] && [ "$(imgs)" = "$B " ] && grep -q "XONG" "$T/out.txt"'
+check "Deploy đầu từ bản cũ thành công → chạy B, DEPLOY_SHA=B, xóa 3 image :latest" '[ "$rc" = 0 ] && head_is "$B" && [ "$(env_sha)" = "$B" ] && [ "$(imgs)" = "$B " ] && ! grep -q ":latest$" "$STATE/images" && [ "$(grep -c "Xóa image lovespot-staging-.*:latest" "$T/out.txt")" = 3 ] && grep -q "XONG" "$T/out.txt"'
 check "Sao lưu giữ 7 bản (tính chung bản daily)" '[ "$(ls "$T"/home/backups/*.dump | wc -l)" = 7 ]'
 check "In RAM/swap cao nhất" 'grep -q "RAM cao nhất: 2900/3820 MB (available thấp nhất 650 MB); swap cao nhất: 300/2047 MB" "$T/out.txt"'
 rc=$(run "$C"); rc2=$(run "$D")
@@ -160,6 +163,13 @@ git -C "$T/home/lovespot" checkout -q -- docker-compose.staging.yml
 rc=$(run "$B")
 check "Rollback tay bằng SHA cũ B (image còn giữ) → chạy B, không build lại" '[ "$rc" = 0 ] && head_is "$B" && [ "$(env_sha)" = "$B" ] && grep -q "Image tag $B đã có, không build lại" "$T/out.txt"'
 check "Nhật ký deploy có quyền 700" 'mode_is 700 "$T/home/deploy-logs"'
+# Lịch sử lúc này: B C D B (E lỗi không ghi) → giữ B D C; image E dựng ở hai lần lỗi đã bị xóa khi rollback tay B thành công.
+check "Image của lần deploy lỗi (E) bị xóa ở lần thành công sau; còn B C D" '[ "$(imgs)" = "$(printf "%s\n" "$B" "$C" "$D" | sort | tr "\n" " ")" ]'
+echo "lovespot-staging-api:<none>" >> "$STATE/images"
+rc=$(run "$E")
+check "Deploy E → giữ E B D, xóa C ở cả 3 service, bỏ qua <none>" '[ "$rc" = 0 ] && [ "$(imgs)" = "$(printf "%s\n" "$B" "$D" "$E" "<none>" | sort | tr "\n" " ")" ] && ! grep -q ":$C$" "$STATE/images" && [ "$(grep -c "Xóa image .*:$C" "$T/out.txt")" = 3 ] && ! grep -q "<none>" "$T/out.txt"'
+rc=$(run "$D")
+check "Deploy lại D (image còn, không build) → giữ D E B, không xóa gì" '[ "$rc" = 0 ] && [ "$(imgs)" = "$(printf "%s\n" "$B" "$D" "$E" "<none>" | sort | tr "\n" " ")" ] && ! grep -q "Xóa image" "$T/out.txt" && ! built'
 
 echo "--- Lần chạy tay đầu theo docs mục 4 (compose mới, image :manual) ---"
 setup B manual

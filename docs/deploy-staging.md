@@ -243,7 +243,9 @@ Mỗi lúc chỉ một lần deploy; lần sau xếp hàng. Chưa đặt biến 
 4. `git checkout --detach <sha>`; `.env.staging` phải có đủ các biến của `.env.staging.example` (thiếu thì dừng, in tên biến).
 5. Build image tag SHA trong khi bản cũ vẫn chạy (bỏ qua nếu image tag đó đã có, ví dụ khi rollback).
 6. `up -d --no-build` (migrate chạy trước api), chờ `api`, `web` healthy tối đa 180 giây.
-7. Thành công: ghi `DEPLOY_SHA=<sha>` vào `.env.staging`, giữ image của 3 lần deploy gần nhất, xóa image cũ hơn.
+7. Thành công: ghi `DEPLOY_SHA=<sha>` vào `.env.staging`, giữ image của 3 lần deploy gần nhất, xóa mọi tag khác của
+   `lovespot-staging-*` (kể cả `latest` của compose cũ, `manual`), in dòng `Xóa image ...` cho từng image. Tag đọc bằng
+   `docker image ls --format json`, không đọc bảng (Docker 29 đổi bảng của `docker image ls`).
 8. Lỗi ở bước 4–5: trả repo về commit cũ, bản cũ vẫn chạy. Lỗi ở bước 6: **tự rollback** về commit và tag trước đó
    (không build lại nếu còn image), rồi báo thất bại về Actions. Rollback hỏi chính compose của commit cũ cần image nào
    (`docker compose config --images`), nên cũng chạy được khi bản trước là bản dựng tay (`:manual`) hoặc bản dựng bằng compose cũ
@@ -371,3 +373,4 @@ Các lệnh dưới đây chạy trong `~/lovespot`; `dc` là viết tắt của
 | Mọi Guest dùng chung lượt AI | API chưa nhận IP thật: kiểm tra `ForwardedHeaders__KnownProxies__0` đúng IP của Caddy (`docker inspect lovespot-staging-caddy-1`) |
 | Sau reboot container không chạy | `systemctl status docker`; `dc ps -a`; `dc up -d --no-build` |
 | Ổ đầy | `df -h`; `docker system df`; `docker image prune -f`; xem `~/backups`, `~/deploy-logs` |
+| Còn image `lovespot-staging-*:latest` (hoặc tag SHA cũ hơn 3 lần deploy) | Document trên AWS còn phiên bản đọc bảng `docker image ls` (không xóa được gì với Docker 29): tạo phiên bản mới (`deploy/aws-setup.md` mục E). Xóa ngay bằng tay: `docker image rm lovespot-staging-migrate:latest lovespot-staging-api:latest lovespot-staging-web:latest` |
