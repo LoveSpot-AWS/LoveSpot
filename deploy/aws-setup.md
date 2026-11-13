@@ -196,8 +196,14 @@ Systems Manager có thể mời bật "Quick Setup" hay "Default Host Management
 
 Kiểm tra: **Documents → Owned by me** → bấm `Lovespot-DeployStaging` → tab **Parameters** có `sha` với pattern `^[0-9a-f]{40}$`.
 
-**Khi file `deploy/ssm-deploy-staging.yml` trong repo đổi**: document trên AWS **không tự đổi**. Mở document → **Actions → Create new
-version** → dán nội dung mới → **Create new version** → tab **Versions** → chọn phiên bản mới → **Set default version**.
+**Khi file `deploy/ssm-deploy-staging.yml` trong repo đổi**: document trên AWS **không tự đổi**.
+
+1. Mở file trên GitHub → **Raw** → chọn tất cả, sao chép (lấy bản của nhánh `main`).
+2. **Systems Manager → Documents → Owned by me** → bấm `Lovespot-DeployStaging`.
+3. **Actions → Create new version** → định dạng **YAML** → xóa hết nội dung cũ, dán nội dung mới → **Create new version**.
+4. Tab **Versions** → chọn phiên bản vừa tạo (số lớn nhất) → **Set default version**. Workflow luôn chạy phiên bản **mặc định**;
+   quên bước này thì máy vẫn chạy phiên bản cũ.
+5. Kiểm tra: tab **Details** (hoặc **Content**) của phiên bản mặc định có nội dung mới (ví dụ tìm `backup_db`).
 
 ---
 
@@ -229,7 +235,12 @@ Không tạo biến `DEPLOY_AFTER_CI` lúc này (chỉ bật sau khi có CI ở 
 cd ~/lovespot
 git status --short          # phải trống (không có file bị sửa tay); có thì xem `git diff` rồi xử lý trước
 git fetch origin            # deploy key còn dùng được
+docker compose ls           # có project lovespot-staging đang chạy (bước sao lưu tìm container db theo tên project này)
 ```
+
+Máy đang chạy bản dựng tay (theo docs/deploy-staging.md mục 4) hoặc bản dựng bằng compose cũ, trước khi có tag theo SHA
+(image `lovespot-staging-<service>:latest`), đều deploy được, không cần tag lại image. Lần deploy đầu lỗi sau bước Up thì
+máy rollback về đúng bản đó (dùng image cũ nếu còn, không thì build lại từ commit cũ).
 
 ### G2. Chạy
 
@@ -251,9 +262,9 @@ Bấm vào lần chạy. Bốn job phải xanh theo thứ tự:
 Bấm job **Deploy qua SSM** → bước **Gửi lệnh deploy và chờ kết quả**. Nhật ký của máy có dạng:
 
 ```text
-== 03:12:01 Đang chạy: commit 1a2b3c4d5e6f, image tag manual. Deploy: <sha>
+== 03:12:01 Đang chạy: commit 1a2b3c4d5e6f, DEPLOY_SHA (chưa có: image manual hoặc bản dựng bằng compose cũ). Deploy: <sha>
 == 03:12:01 Sao lưu database
-2026-11-13T03:12:03Z OK lovespot-20261113T031201Z-predeploy.dump 48K
+Sao lưu: lovespot-20261113T031201Z-predeploy.dump 48K
 == 03:12:03 Checkout <sha>
 == 03:12:04 Build image tag <sha>
 == 03:19:40 Up (migrate chạy trước api)
@@ -283,6 +294,7 @@ Có dòng **CẢNH BÁO: RAM gần hết khi build** thì chép nguyên dòng `R
 | `InvalidInstanceId` | Máy chưa Online trong Fleet Manager (D), hoặc `STAGING_INSTANCE_ID` sai |
 | `InvalidDocument` | Chưa tạo document E, hoặc tên khác `Lovespot-DeployStaging`, hoặc khác region |
 | `có file trong repo bị sửa tay` | Làm G1 rồi chạy lại |
+| `LỖI: sao lưu thất bại, dừng deploy` | Dòng ngay trên cho biết lý do. `không thấy container db`: `docker compose ls` phải có `lovespot-staging`. `bash: scripts/backup-staging.sh: No such file`: document trên AWS còn phiên bản cũ, làm lại mục E (Create new version, **Set default version**) |
 | `thiếu biến trong .env.staging: …` | Thêm biến (docs/deploy-staging.md mục 5) rồi chạy lại |
 
 Nhật ký đầy đủ trên máy: `ls -t ~/deploy-logs | head -3`, rồi `less ~/deploy-logs/<tên file>`. Lịch sử lệnh trên AWS:

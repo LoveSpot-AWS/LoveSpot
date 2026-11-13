@@ -237,13 +237,17 @@ Mỗi lúc chỉ một lần deploy; lần sau xếp hàng. Chưa đặt biến 
 
 1. Khóa: một lần deploy mỗi lúc.
 2. Repo không có file bị sửa tay; commit phải thuộc `origin/main` (ô `sha` không deploy được commit của nhánh khác).
-3. Sao lưu database (`backups/lovespot-*-predeploy.dump`, tính chung 7 bản).
+3. Sao lưu database (`backups/lovespot-*-predeploy.dump`, tính chung 7 bản). Phần sao lưu này **viết thẳng trong document**,
+   không gọi `scripts/backup-staging.sh`: lúc này repo trên máy còn là commit cũ, có thể chưa có script đó. Cùng thư mục, tên file,
+   quyền và cách giữ 7 bản với script của cron. Không sao lưu được (db không chạy, `pg_dump` lỗi) thì dừng, không đổi gì.
 4. `git checkout --detach <sha>`; `.env.staging` phải có đủ các biến của `.env.staging.example` (thiếu thì dừng, in tên biến).
 5. Build image tag SHA trong khi bản cũ vẫn chạy (bỏ qua nếu image tag đó đã có, ví dụ khi rollback).
 6. `up -d --no-build` (migrate chạy trước api), chờ `api`, `web` healthy tối đa 180 giây.
 7. Thành công: ghi `DEPLOY_SHA=<sha>` vào `.env.staging`, giữ image của 3 lần deploy gần nhất, xóa image cũ hơn.
 8. Lỗi ở bước 4–5: trả repo về commit cũ, bản cũ vẫn chạy. Lỗi ở bước 6: **tự rollback** về commit và tag trước đó
-   (không build lại nếu còn image), rồi báo thất bại về Actions.
+   (không build lại nếu còn image), rồi báo thất bại về Actions. Rollback hỏi chính compose của commit cũ cần image nào
+   (`docker compose config --images`), nên cũng chạy được khi bản trước là bản dựng tay (`:manual`) hoặc bản dựng bằng compose cũ
+   trước khi có tag theo SHA (image `lovespot-staging-<service>:latest`). Thiếu image thì build lại từ commit cũ (lâu hơn).
 9. In RAM, swap cao nhất trong lúc chạy, ví dụ `RAM cao nhất: 3410/3820 MB (available thấp nhất 280 MB); swap cao nhất: 900/2047 MB`.
    Available dưới 300 MB hoặc swap trên 1 GB thì in **CẢNH BÁO**: báo lại nhóm, không tự đổi loại máy.
 
@@ -252,6 +256,15 @@ Mỗi lúc chỉ một lần deploy; lần sau xếp hàng. Chưa đặt biến 
 > **`skip_tests` chỉ dùng khi rollback về một commit đã từng deploy thành công** (đã qua build, test lúc deploy trước đó; xem
 > `~/deploy-history` trên máy hoặc lịch sử Actions). Deploy commit mới, hoặc commit chưa từng deploy: **không** tick `skip_tests`.
 Image còn giữ (3 lần gần nhất) thì không build lại, xong trong khoảng 1 phút.
+
+**Sửa `deploy/ssm-deploy-staging.yml`:** chạy test giả lập trước (không cần AWS, Docker), rồi tạo phiên bản mới của document trên
+AWS (`deploy/aws-setup.md` mục E):
+
+```bash
+bash deploy/tests/ssm-deploy-staging.test.sh     # phải in "... đạt, 0 sai"
+```
+
+Trước bước checkout, document **không được gọi file nào trong repo** (lúc đó repo còn là commit cũ).
 
 **Xem lại một lần deploy:** log của job *Deploy qua SSM* trên Actions; hoặc trên máy `ls -t ~/deploy-logs | head`;
 hoặc AWS Console → Systems Manager → Run Command → Command history.
