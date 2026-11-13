@@ -117,6 +117,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
+      # TẠM THỜI để chẩn đoán lỗi AssumeRoleWithWebIdentity: chỉ in vài claim, không in token. Gỡ sau khi xong.
+      - name: "Tạm: in claim của token OIDC"
+        env:
+          ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+          REGION: ${{ vars.AWS_REGION }}
+        run: |
+          set -euo pipefail
+          token=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+          echo "::add-mask::$token"
+          payload=$(printf '%s' "$token" | cut -d. -f2 | tr '_-' '/+')
+          while [ $(( ${#payload} % 4 )) -ne 0 ]; do payload="$payload="; done
+          printf '%s' "$payload" | base64 -d | jq '{sub, aud, ref, repository, job_workflow_ref}'
+          echo "role-to-assume: $ROLE_ARN"
+          echo "aws-region: $REGION"
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
