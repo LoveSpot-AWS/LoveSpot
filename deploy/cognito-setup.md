@@ -105,7 +105,7 @@ Web kiểm tra cùng quy tắc trước khi gửi để báo lỗi tiếng Việ
 | Self-service sign-up | **Enabled** | Member, Shop tự đăng ký (BR-ACC-13) |
 | Cognito-assisted verification and confirmation | **Allow Cognito to automatically send messages to verify and confirm** | |
 | Attributes to verify | **Send email message, verify email address** | Đăng ký phải nhập mã 6 số gửi qua email mới đăng nhập được |
-| Keep original attribute value active when an update is pending | **Bật**, chọn `email` | Đổi email chỉ có hiệu lực sau khi xác nhận email mới (BR-ACC-11) |
+| Keep original attribute value active when an update is pending | **Bật**, chọn `email` | BR-ACC-20: đổi email chỉ có hiệu lực sau khi nhập mã gửi tới email mới; trước đó email cũ vẫn dùng để đăng nhập |
 | Required attributes | chỉ `email` (không thêm được sau khi tạo pool, không cần thêm) | |
 
 **Authentication → Sign-in**:
@@ -241,7 +241,22 @@ Chạy local (`npm run dev`) vẫn dùng API ở Development, chế độ đăng
 
 ## F. Sau khi deploy bản có Cognito
 
-Phần này dùng khi code Cognito đã xong (sẽ bổ sung chi tiết cùng code):
+Phần này dùng khi code Cognito đã xong (sẽ bổ sung chi tiết cùng code).
+
+### F1. Cài AWS CLI trên máy (một lần, cho script liên kết tài khoản)
+
+Trên máy EC2 (user `ubuntu`):
+
+```bash
+sudo snap install aws-cli --classic
+aws --version                                  # aws-cli/2.x
+aws sts get-caller-identity                    # "Arn" có assumed-role/lovespot-staging-ec2/... (credential của role, không có access key)
+```
+
+Không chạy `aws configure`, không tạo access key: CLI tự lấy credential của role `lovespot-staging-ec2` qua IMDSv2; script tự truyền
+`--region ap-southeast-1`.
+
+### F2. Liên kết và thử
 
 1. Liên kết Staff/Admin seed: `bash ~/lovespot/scripts/link-cognito-user.sh <email>` tạo tài khoản Cognito (gửi mật khẩu tạm qua
    email) hoặc tìm tài khoản đã có, rồi ghi `cognito_sub` vào dòng `users` có email đó. Member seed giữ nguyên (đăng nhập Demo cũ

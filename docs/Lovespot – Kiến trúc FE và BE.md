@@ -192,6 +192,8 @@ Những điểm dưới đây là đề xuất của tài liệu này; duyệt x
 - [x] FE mẫu được sửa theo API hiện có: AI gợi ý dùng một khu vực và ngân sách chung, không có vị trí và trọng số riêng từng người.
 - [x] Đăng nhập: Cognito + Amplify, dùng ID token, lưu localStorage (thay quyết định cũ “refresh token trong cookie HttpOnly”). Staging: email mặc định của Cognito; có Cognito thì tắt đăng nhập bằng mã Demo, giữ Demo cho thanh toán/AI giả và dải banner; giữ các tài khoản seed cũ, Staff/Admin liên kết bằng script.
 - [x] Miễn phí (BR-AI-18): tắt bán gói bằng tham số `billing.sales_enabled = false`, code Billing giữ nguyên. Guest dùng AI theo giới hạn IP (BR-AI-19).
+- [x] Auto-deploy staging: GitHub Actions + SSM Run Command + OIDC, không SSH key, không access key. Trust policy theo nhánh main với `sub` dạng có ID (`repo:LoveSpot-AWS@355210741/LoveSpot@1444766730:ref:refs/heads/main`), không dùng GitHub Environment (gói Free). Image gắn tag theo commit SHA, giữ 3 bản, lỗi thì tự rollback. Sao lưu pg\_dump trước mỗi lần deploy và hằng ngày, giữ 7 bản, logic sao lưu nằm trong SSM document (chưa chép lên S3).
+- [x] Cognito user pool `lovespot-staging` (`ap-southeast-1_sVj4E2McQ`, gói Essentials, deletion protection bật), app client SPA `lovespot-web` chỉ bật SRP + refresh token. Đăng nhập bằng email; khôi phục tài khoản chỉ qua email. Đổi email giữ email cũ tới khi xác nhận (BR-ACC-20). Role EC2 `lovespot-staging-ec2` có SSM + 5 quyền Admin\* trên đúng pool này.
 - [ ] Hai web tách riêng: web người dùng chung cho Guest, Member, Shop (menu đổi theo vai trò) và web quản trị cho Staff, Admin.
 - [ ] Dịch vụ AWS ở mục 6: ECS Fargate, RDS for PostgreSQL, S3 + CloudFront, SES.
 - [ ] AWS region (đề xuất Singapore) sau khi kiểm tra yêu cầu lưu dữ liệu trong nước.

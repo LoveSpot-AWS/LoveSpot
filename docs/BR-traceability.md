@@ -3,7 +3,7 @@
 Sinh tự động từ `docs/Lovespot – Business Rules.md` và mã nguồn `backend/` (comment ghi mã BR trong `src/`, `db/sql/`;
 tên test `BR_XXX_NN_…` hoặc comment trong `tests/`). Chỉ xét quy tắc trạng thái "Chốt".
 
-**Tổng: 167 quy tắc Chốt – ✅ 56, ⚠️ 109, ❌ 0, ➖ 2.**
+**Tổng: 168 quy tắc Chốt – ✅ 56, ⚠️ 109, ❌ 0, ➖ 3.**
 
 Ký hiệu: ✅ có cài đặt và test · ⚠️ có cài đặt, chưa có unit test nhắc tới mã BR · ❌ không tìm thấy nơi cài đặt ghi mã BR · ➖ không cài ở backend (không tính là thiếu).
 Test ở đây là unit test; các luồng đầu-cuối đã chạy tay bằng script và file `.http` sẽ chuyển thành integration test (phần C).
@@ -30,6 +30,7 @@ Test ở đây là unit test; các luồng đầu-cuối đã chạy tay bằng 
 | BR-ACC-17 | Người dùng rút lại đồng ý chính sách thì tài khoản bị chặn như chưa đồng ý (BR-ADM-15): chỉ còn đồng ý lại… | `Lovespot.Api/Auth/AuthSetup.cs › AuthSetup.AddLovespotAuth`<br>`Lovespot.Api/Controllers/MeController.cs › MeController.RevokeConsent`<br>`Lovespot.Api/Controllers/MeController.cs › MeController.Delete`<br>`Lovespot.Business/Accounts/AccountService.cs › AccountService.SignInAsync`<br>(+4) | – | ⚠️ |
 | BR-ACC-18 | Tài khoản Shop tự xóa thì quán ngừng hoạt động, không nhận đặt chỗ; địa điểm vẫn hiện như quán chưa có Shop… | `Lovespot.Business/Accounts/AccountService.cs › AccountService.DeleteAsync`<br>`Lovespot.Business/Places/ShopService.cs › ShopRules.HoldsPlace`<br>`Lovespot.DataAccess/Entities/Places.cs › SavedPlace.ShopStatus` | `AccountsTests.cs › ShopClosingTests.BR_ACC_18_closed_shop_releases_place` | ✅ |
 | BR-ACC-19 | Tài khoản đang bị ban vĩnh viễn vẫn được tự xóa. Hệ thống chỉ giữ bản băm (hash) của email và số điện thoại… | `Lovespot.Business/Accounts/AccountRegistrar.cs › AccountRegistrar.PrepareAsync`<br>`Lovespot.Business/Accounts/AccountService.cs › AccountService.DeleteAsync`<br>`Lovespot.Business/Accounts/IdentifierHasher.cs › IIdentifierHasher`<br>`Lovespot.DataAccess/Entities/Accounts.cs › Consent.BannedIdentifierType`<br>(+3) | `AccountsTests.cs › BannedIdentifierHashTests.BR_ACC_19_email_hash_ignores_case_and_spaces`<br>`AccountsTests.cs › BannedIdentifierHashTests.BR_ACC_19_hash_does_not_contain_original_and_depends_on_key`<br>`AccountsTests.cs › BannedIdentifierHashTests.BR_ACC_19_missing_or_short_key_is_a_configuration_error` | ✅ |
+| BR-ACC-20 | Đổi email: email cũ vẫn dùng để đăng nhập cho tới khi người dùng nhập mã xác nhận gửi tới email mới; chưa x… | Không cài ở backend: cấu hình Cognito (giữ thuộc tính gốc khi cập nhật đang chờ xác minh), xem deploy/cognito-setup.md mục C2. | – | ➖ |
 
 ## MAT – Ghép đôi, quan hệ
 

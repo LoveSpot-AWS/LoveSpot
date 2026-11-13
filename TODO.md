@@ -44,12 +44,24 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 
 ## Khi gắn Cognito
 
-- [ ] Chốt chỉ nhận **access token**: kiểm tra `token_use = access` và `client_id` khớp `Auth:Audience`.
-- [ ] Đọc email qua `/oauth2/userInfo` (access token không có claim email): thay `TokenClaimsIdentityProvider` bằng bản gọi userInfo, giữ interface `IExternalIdentityProvider`.
-- [ ] Đặt `Auth__Mode=Cognito`, `Auth__Authority`, `Auth__Audience` trên môi trường AWS.
+Cấu hình trên AWS: `deploy/cognito-setup.md`. Đã chốt: web dùng Amplify v6 với form của nhóm (SRP), gửi **ID token** lên API,
+token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
+
+- [ ] Chỉ nhận **ID token**: kiểm `token_use = id` và `aud` khớp `Auth:Audience` (app client id); bỏ cách cũ dành cho access token
+  (`ValidateAudience = false` rồi so `client_id`/`aud` trong `AuthSetup`). Email, `email_verified` đọc thẳng từ claim của ID token:
+  giữ `TokenClaimsIdentityProvider`, không gọi `/oauth2/userInfo`.
+- [ ] `GET /api/auth/config` (chế độ đăng nhập, region, pool id, client id) để web cấu hình Amplify lúc chạy, không có biến build.
+  Đăng nhập bằng mã Demo tắt khi `Auth:Mode = Cognito` (Demo vẫn bật cho thanh toán, AI giả và dải banner).
+- [ ] Compose staging dựng `Auth__Mode=Cognito`, `Auth__Authority`, `Auth__Audience`, `Identity__Admin=Cognito` từ `COGNITO_REGION`,
+  `COGNITO_USER_POOL_ID`, `COGNITO_APP_CLIENT_ID` trong `.env.staging`.
 - [ ] Viết bản Cognito của `IIdentityAdmin` (AdminCreateUser gửi mật khẩu tạm, AdminDisableUser, AdminEnableUser, AdminDeleteUser),
-  cấp quyền IAM tương ứng cho API, đặt `Identity__Admin=Cognito` và user pool id. Hiện Development dùng bản giả
-  (`Identity:Admin = Fake`, không chạy được ở môi trường khác); chưa cấu hình thì tạo Staff báo lỗi.
+  gọi với username = `sub` (pool đăng nhập bằng email nên username là UUID trùng `sub`; kiểm tra bằng AdminGetUser, nếu khác thì
+  cần thêm quyền ListUsers: báo trước). Credential lấy từ role của máy qua IMDSv2, quyền ở inline policy
+  `lovespot-staging-cognito-admin`. Hiện Development dùng bản giả (`Identity:Admin = Fake`, không chạy được ở môi trường khác).
+- [ ] `scripts/link-cognito-user.sh`: liên kết Staff/Admin seed với tài khoản Cognito (AdminCreateUser hoặc AdminGetUser, rồi ghi
+  `cognito_sub`). Cần AWS CLI trên máy (`sudo snap install aws-cli --classic`).
+- [ ] Web: đăng ký, xác nhận mã email, đăng nhập, quên mật khẩu (chỉ qua email), đổi mật khẩu tạm lần đầu (Staff), đổi mật khẩu.
+  Lỗi đăng nhập báo chung chung (prevent user existence errors đang bật).
 
 ## Khi chốt nơi lưu ảnh (S3)
 

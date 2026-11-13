@@ -4,12 +4,13 @@
 # Sửa file này trong repo KHÔNG tự đổi document trên AWS: phải tạo phiên bản mới của document (Actions → Create new version)
 # và đặt làm mặc định. Nhờ vậy người chỉ push code không đổi được các bước kiểm tra và rollback.
 #
-# Các bước: khóa (một lần deploy mỗi lúc) → SHA phải thuộc origin/main → repo không bị sửa tay → sao lưu database →
+# Các bước: khóa (một lần deploy mỗi lúc) → SHA phải thuộc origin/main → repo không bị sửa tay → ghi script sao lưu
+# ~/bin/lovespot-backup.sh và cài cron (ngoài repo) → sao lưu database →
 # checkout SHA → đủ biến môi trường → build image tag SHA (bản cũ vẫn chạy) → up → chờ api, web healthy →
 # ghi DEPLOY_SHA vào .env.staging, giữ image của 3 lần deploy gần nhất. Lỗi sau khi đã checkout → rollback về bản trước.
 #
-# Trước bước checkout, working tree còn là commit CŨ: không gọi file nào trong repo ở đoạn đó (sao lưu viết thẳng trong
-# document). Sau checkout chỉ dùng docker-compose.staging.yml và .env.staging.example của commit đang checkout.
+# Trước bước checkout, working tree còn là commit CŨ: không gọi file nào trong repo ở đoạn đó (script sao lưu nằm trong
+# document, ghi ra ~/bin). Sau checkout chỉ dùng docker-compose.staging.yml và .env.staging.example của commit đang checkout.
 # Rollback hỏi chính compose của commit cũ cần image nào (docker compose config --images), nên chạy được cả với bản
 # dựng bằng compose cũ (image lovespot-staging-<service>:latest, trước khi có tag theo SHA); thiếu image thì build lại
 # từ commit cũ.
@@ -138,27 +139,58 @@ mainSteps:
           git cat-file -e "${SHA}^{commit}" 2>/dev/null || { echo "LỖI: không có commit $SHA"; report_memory; exit 1; }
           git merge-base --is-ancestor "$SHA" origin/main || { echo "LỖI: $SHA không thuộc nhánh main"; report_memory; exit 1; }
 
-          # ---------- 2. Sao lưu trước khi deploy ----------
-          # Viết thẳng ở đây, KHÔNG gọi scripts/backup-staging.sh: lúc này working tree còn là commit cũ (có thể chưa có
-          # script đó), và bước an toàn này không được phụ thuộc vào code vừa push. Tìm container db theo nhãn của compose
-          # (project lovespot-staging), không cần file compose. Cùng thư mục, tên file, quyền, cách giữ 7 bản với
-          # scripts/backup-staging.sh (cron hằng ngày) để hai nơi dùng chung.
-          backup_db() {
-            local dir=/home/ubuntu/backups keep=7 db target tmp
-            mkdir -p "$dir" && chmod 700 "$dir" || return 1
-            db="$(docker ps -q --filter label=com.docker.compose.project=lovespot-staging                   --filter label=com.docker.compose.service=db | head -n 1)"
-            [ -n "$db" ] || { echo "không thấy container db đang chạy"; return 1; }
-            target="$dir/lovespot-$(date -u +%Y%m%dT%H%M%SZ)-predeploy.dump"
-            tmp="$target.part"
-            if ! docker exec "$db" pg_dump -U lovespot -d lovespot -Fc > "$tmp" || [ ! -s "$tmp" ]; then
-              rm -f "$tmp"; echo "pg_dump thất bại hoặc bản sao lưu rỗng"; return 1
+          # ---------- 2. Script sao lưu ngoài repo, cron, sao lưu trước khi deploy ----------
+          # Phần sao lưu nằm trong document (không gọi file trong repo: lúc này working tree còn là commit cũ, rollback cũng có thể
+          # về commit chưa có script). Mỗi lần deploy ghi lại ra /home/ubuntu/bin/lovespot-backup.sh (ngoài repo, quyền 700), rồi
+          # sao lưu trước deploy và cron hằng ngày đều gọi đúng file đó: một bản duy nhất, không phụ thuộc commit đang checkout.
+          # Tìm container db theo nhãn của compose (project lovespot-staging), không cần file compose.
+          BACKUP_SCRIPT=/home/ubuntu/bin/lovespot-backup.sh
+          CRON_LINE="0 20 * * * /bin/bash $BACKUP_SCRIPT daily >> /home/ubuntu/backups/backup.log 2>&1"
+
+          install_backup() {
+            local tmp cur new
+            mkdir -p /home/ubuntu/bin /home/ubuntu/backups && chmod 700 /home/ubuntu/bin /home/ubuntu/backups || return 1
+            tmp="$(mktemp /home/ubuntu/bin/.lovespot-backup.XXXXXX)" || return 1
+            cat > "$tmp" <<'LOVESPOT_BACKUP'
+          #!/bin/bash
+          # Sao lưu database staging: pg_dump (định dạng custom) vào /home/ubuntu/backups, giữ 7 bản mới nhất (tính chung mọi tiền tố).
+          # File này do SSM document Lovespot-DeployStaging (deploy/ssm-deploy-staging.yml) ghi lại ở MỖI lần deploy: không sửa tay.
+          #   ~/bin/lovespot-backup.sh [tiền-tố]   daily (cron 20:00 UTC = 03:00 giờ VN), predeploy (auto-deploy), manual (chạy tay)
+          # Bản sao lưu nằm cùng ổ EBS với database: chống lỗi dữ liệu, xóa nhầm; KHÔNG chống mất máy hay mất ổ (S3 làm sau).
+          set -uo pipefail
+          umask 077
+          PREFIX="${1:-daily}"
+          DIR=/home/ubuntu/backups
+          KEEP=7
+          log() { echo "$(date -u +%FT%TZ) $*"; }
+          case "$PREFIX" in ""|*[!a-z0-9-]*) log "LỖI: tiền tố chỉ gồm a-z, 0-9, dấu gạch ngang" >&2; exit 2;; esac
+          mkdir -p "$DIR" && chmod 700 "$DIR" || { log "LỖI: không tạo được $DIR" >&2; exit 1; }
+          db="$(docker ps -q --filter label=com.docker.compose.project=lovespot-staging --filter label=com.docker.compose.service=db | head -n 1)"
+          [ -n "$db" ] || { log "LỖI: không thấy container db đang chạy" >&2; exit 1; }
+          target="$DIR/lovespot-$(date -u +%Y%m%dT%H%M%SZ)-$PREFIX.dump"
+          tmp="$target.part"
+          # Ghi ra file tạm rồi mới đổi tên: lỗi giữa chừng không để lại bản dở dang trông như bản tốt.
+          if ! docker exec "$db" pg_dump -U lovespot -d lovespot -Fc > "$tmp" || [ ! -s "$tmp" ]; then
+            rm -f "$tmp"; log "LỖI: pg_dump thất bại hoặc bản sao lưu rỗng" >&2; exit 1
+          fi
+          mv "$tmp" "$target" && chmod 600 "$target" || exit 1
+          ls -1t "$DIR"/lovespot-*.dump 2>/dev/null | tail -n +$((KEEP + 1)) | while read -r old; do rm -f -- "$old"; done
+          log "OK $(basename "$target") $(du -h "$target" | cut -f1)"
+          LOVESPOT_BACKUP
+            chmod 700 "$tmp" && mv -f "$tmp" "$BACKUP_SCRIPT" || { rm -f "$tmp"; return 1; }
+
+            # Cron: đúng một dòng trỏ vào $BACKUP_SCRIPT; bỏ dòng cũ trỏ vào scripts/backup-staging.sh trong repo; giữ các dòng khác.
+            cur="$(crontab -l 2>/dev/null)" || cur=""
+            new="$( { [ -n "$cur" ] && printf '%s\n' "$cur" | grep -vF -e 'scripts/backup-staging.sh' -e "$BACKUP_SCRIPT"; echo "$CRON_LINE"; } )"
+            if [ "$new" != "$cur" ]; then
+              printf '%s\n' "$new" | crontab - || return 1
+              echo "Đã cài cron sao lưu: $CRON_LINE"
             fi
-            mv "$tmp" "$target" && chmod 600 "$target" || return 1
-            ls -1t "$dir"/lovespot-*.dump 2>/dev/null | tail -n +$((keep + 1)) | while read -r old; do rm -f -- "$old"; done
-            echo "Sao lưu: $(basename "$target") $(du -h "$target" | cut -f1)"
           }
+
           step "Sao lưu database"
-          backup_db || { echo "LỖI: sao lưu thất bại, dừng deploy"; report_memory; exit 1; }
+          install_backup || { echo "LỖI: không ghi được $BACKUP_SCRIPT hoặc không cài được cron"; report_memory; exit 1; }
+          /bin/bash "$BACKUP_SCRIPT" predeploy || { echo "LỖI: sao lưu thất bại, dừng deploy"; report_memory; exit 1; }
 
           # ---------- 3. Checkout, kiểm biến môi trường ----------
           step "Checkout $SHA"

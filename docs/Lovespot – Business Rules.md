@@ -54,6 +54,7 @@ Người dùng phải đăng ký và đăng nhập mới dùng được AI, ghé
 | BR-ACC-17 | Người dùng rút lại đồng ý chính sách thì tài khoản bị chặn như chưa đồng ý (BR-ADM-15): chỉ còn đồng ý lại hoặc xóa tài khoản; trong thời gian đó hồ sơ bị ẩn như tự khóa (BR-ACC-07). | Chốt |
 | BR-ACC-18 | Tài khoản Shop tự xóa thì quán ngừng hoạt động, không nhận đặt chỗ; địa điểm vẫn hiện như quán chưa có Shop và mở cho Shop khác đăng ký nhận (BR-PLC-09). Bài của quán ẩn theo tài khoản. | Chốt |
 | BR-ACC-19 | Tài khoản đang bị ban vĩnh viễn vẫn được tự xóa. Hệ thống chỉ giữ bản băm (hash) của email và số điện thoại để chặn đăng ký lại, không giữ dữ liệu gốc. | Chốt |
+| BR-ACC-20 | Đổi email: email cũ vẫn dùng để đăng nhập cho tới khi người dùng nhập mã xác nhận gửi tới email mới; chưa xác nhận thì email không đổi (Cognito: giữ thuộc tính gốc khi cập nhật đang chờ xác minh). | Chốt |
 
 ## Ghép đôi, Couple, kết nối và chặn
 

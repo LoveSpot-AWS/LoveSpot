@@ -264,7 +264,8 @@ Bấm job **Deploy qua SSM** → bước **Gửi lệnh deploy và chờ kết q
 ```text
 == 03:12:01 Đang chạy: commit 1a2b3c4d5e6f, DEPLOY_SHA (chưa có: image manual hoặc bản dựng bằng compose cũ). Deploy: <sha>
 == 03:12:01 Sao lưu database
-Sao lưu: lovespot-20261113T031201Z-predeploy.dump 48K
+Đã cài cron sao lưu: 0 20 * * * /bin/bash /home/ubuntu/bin/lovespot-backup.sh daily >> /home/ubuntu/backups/backup.log 2>&1
+2026-11-13T03:12:03Z OK lovespot-20261113T031201Z-predeploy.dump 48K
 == 03:12:03 Checkout <sha>
 == 03:12:04 Build image tag <sha>
 == 03:19:40 Up (migrate chạy trước api)
@@ -295,6 +296,7 @@ Có dòng **CẢNH BÁO: RAM gần hết khi build** thì chép nguyên dòng `R
 | `InvalidDocument` | Chưa tạo document E, hoặc tên khác `Lovespot-DeployStaging`, hoặc khác region |
 | `có file trong repo bị sửa tay` | Làm G1 rồi chạy lại |
 | `LỖI: sao lưu thất bại, dừng deploy` | Dòng ngay trên cho biết lý do. `không thấy container db`: `docker compose ls` phải có `lovespot-staging`. `bash: scripts/backup-staging.sh: No such file`: document trên AWS còn phiên bản cũ, làm lại mục E (Create new version, **Set default version**) |
+| `LỖI: không ghi được /home/ubuntu/bin/lovespot-backup.sh hoặc không cài được cron` | `ls -ld ~/bin` phải thuộc `ubuntu`, quyền `drwx------`; `crontab -l` chạy được bằng user `ubuntu` |
 | `thiếu biến trong .env.staging: …` | Thêm biến (docs/deploy-staging.md mục 5) rồi chạy lại |
 
 Nhật ký đầy đủ trên máy: `ls -t ~/deploy-logs | head -3`, rồi `less ~/deploy-logs/<tên file>`. Lịch sử lệnh trên AWS:
@@ -311,15 +313,24 @@ docker compose -f docker-compose.staging.yml --env-file .env.staging ps
 
 ---
 
-## H. Cài cron sao lưu hằng ngày
+## H. Sao lưu hằng ngày (tự cài, chỉ cần kiểm tra)
 
-Sau G (lúc đó repo trên máy đã có `scripts/install-backup-cron.sh`). Chạy bằng user `ubuntu`, **không** dùng `sudo`:
+**Không cần cài tay.** Mỗi lần deploy, document ghi script sao lưu ra **`/home/ubuntu/bin/lovespot-backup.sh`** (ngoài repo, chủ
+`ubuntu`, quyền 700) và tự cài cron 20:00 UTC (03:00 giờ Việt Nam) gọi file đó. Sao lưu trước mỗi lần deploy cũng gọi chính file đó.
+Script nằm ngoài repo nên rollback về commit cũ không làm hỏng cron. Đã có dòng cron cũ trỏ vào `~/lovespot/scripts/backup-staging.sh`
+(cách cài tay trước đây) thì document thay bằng dòng mới; chạy lại không tạo dòng trùng; các dòng cron khác giữ nguyên.
+
+Script do document ghi lại mỗi lần deploy: **không sửa tay** `~/bin/lovespot-backup.sh` (lần deploy sau ghi đè). Muốn đổi thì sửa
+`deploy/ssm-deploy-staging.yml`, chạy `bash deploy/tests/ssm-deploy-staging.test.sh`, rồi tạo phiên bản mới của document (mục E).
+
+Kiểm tra sau lần deploy đầu tiên (user `ubuntu`, không dùng `sudo`):
 
 ```bash
-bash ~/lovespot/scripts/install-backup-cron.sh       # in ra dòng cron vừa cài (20:00 UTC = 03:00 giờ Việt Nam)
-bash ~/lovespot/scripts/backup-staging.sh manual     # chạy thử một lần ngay
-ls -l ~/backups                                      # drwx------ ; các file -rw-------
-tail -3 ~/backups/backup.log                         # sáng hôm sau: dòng "OK lovespot-...-daily.dump"
+crontab -l                                   # đúng MỘT dòng: 0 20 * * * /bin/bash /home/ubuntu/bin/lovespot-backup.sh daily >> ...
+ls -l ~/bin/lovespot-backup.sh               # -rwx------ ubuntu
+~/bin/lovespot-backup.sh manual              # chạy thử ngay: dòng "... OK lovespot-...-manual.dump"
+ls -l ~/backups                              # drwx------ ; các file .dump -rw-------
+tail -3 ~/backups/backup.log                 # sáng hôm sau: dòng "OK lovespot-...-daily.dump"
 ```
 
 Giữ 7 bản mới nhất ở `/home/ubuntu/backups` (tính chung bản hằng ngày, bản trước mỗi lần deploy, bản chạy tay). Bản sao lưu nằm

@@ -237,9 +237,10 @@ Mỗi lúc chỉ một lần deploy; lần sau xếp hàng. Chưa đặt biến 
 
 1. Khóa: một lần deploy mỗi lúc.
 2. Repo không có file bị sửa tay; commit phải thuộc `origin/main` (ô `sha` không deploy được commit của nhánh khác).
-3. Sao lưu database (`backups/lovespot-*-predeploy.dump`, tính chung 7 bản). Phần sao lưu này **viết thẳng trong document**,
-   không gọi `scripts/backup-staging.sh`: lúc này repo trên máy còn là commit cũ, có thể chưa có script đó. Cùng thư mục, tên file,
-   quyền và cách giữ 7 bản với script của cron. Không sao lưu được (db không chạy, `pg_dump` lỗi) thì dừng, không đổi gì.
+3. Ghi script sao lưu (nằm trong document) ra `~/bin/lovespot-backup.sh` (ngoài repo, quyền 700), cài cron hằng ngày gọi file đó
+   nếu chưa có (thay dòng cũ trỏ vào `scripts/backup-staging.sh`, không tạo dòng trùng), rồi sao lưu database
+   (`backups/lovespot-*-predeploy.dump`, tính chung 7 bản). Không gọi file nào trong repo: lúc này repo trên máy còn là commit cũ.
+   Không sao lưu được (db không chạy, `pg_dump` lỗi) thì dừng, không đổi gì.
 4. `git checkout --detach <sha>`; `.env.staging` phải có đủ các biến của `.env.staging.example` (thiếu thì dừng, in tên biến).
 5. Build image tag SHA trong khi bản cũ vẫn chạy (bỏ qua nếu image tag đó đã có, ví dụ khi rollback).
 6. `up -d --no-build` (migrate chạy trước api), chờ `api`, `web` healthy tối đa 180 giây.
@@ -291,7 +292,7 @@ docker inspect -f '{{.Name}} {{.HostConfig.RestartPolicy.Name}}' \
 systemctl is-enabled docker        # enabled
 
 # 4. Sao lưu database trước khi reboot (mục 8)
-bash ~/lovespot/scripts/backup-staging.sh manual
+~/bin/lovespot-backup.sh manual
 
 # 5. Khởi động lại
 sudo reboot
@@ -309,29 +310,33 @@ Container nào không lên: `docker compose -f docker-compose.staging.yml --env-
 
 ## 8. Sao lưu, khôi phục
 
-[`scripts/backup-staging.sh`](../scripts/backup-staging.sh): `pg_dump` (định dạng custom) vào **`/home/ubuntu/backups`**, giữ
-**7 bản mới nhất** (tính chung bản hằng ngày, bản trước khi deploy, bản chạy tay). Bản sao lưu chứa dữ liệu người dùng: thư mục
-quyền **700**, file quyền **600**. Ghi ra file tạm rồi mới đổi tên, nên lỗi giữa chừng không để lại bản dở.
+Script **`/home/ubuntu/bin/lovespot-backup.sh`**: `pg_dump` (định dạng custom) vào **`/home/ubuntu/backups`**, giữ **7 bản mới nhất**
+(tính chung bản hằng ngày, bản trước khi deploy, bản chạy tay). Bản sao lưu chứa dữ liệu người dùng: thư mục quyền **700**, file quyền
+**600**. Ghi ra file tạm rồi mới đổi tên, nên lỗi giữa chừng không để lại bản dở.
+
+Script **không nằm trong repo**: SSM document (`deploy/ssm-deploy-staging.yml`) chứa nội dung script, ghi lại ra `~/bin` ở mỗi lần
+deploy và tự cài cron (một dòng, không trùng; thay dòng cũ trỏ vào `scripts/backup-staging.sh` nếu còn):
+
+```text
+0 20 * * * /bin/bash /home/ubuntu/bin/lovespot-backup.sh daily >> /home/ubuntu/backups/backup.log 2>&1
+```
+
+20:00 UTC là 03:00 giờ Việt Nam. Vì script ở ngoài repo, rollback về commit cũ (kể cả commit chưa có phần sao lưu) không làm hỏng cron.
+**Không sửa tay** `~/bin/lovespot-backup.sh` (lần deploy sau ghi đè); muốn đổi thì sửa document và tạo phiên bản mới
+(`deploy/aws-setup.md` mục E). Máy chưa từng chạy auto-deploy thì chưa có script và cron: chạy auto-deploy một lần.
 
 > **Giới hạn:** bản sao lưu nằm **cùng ổ EBS** với database. Nó giúp khi dữ liệu bị lỗi hoặc xóa nhầm, nhưng **không** giúp khi mất
 > máy, mất ổ hay xóa nhầm instance. Chép lên S3 (hoặc snapshot EBS định kỳ) làm sau.
 
-Cài cron hằng ngày (một lần; chạy lại không tạo dòng trùng), chạy bằng user `ubuntu`, không dùng `sudo`:
+Kiểm tra:
 
 ```bash
-bash ~/lovespot/scripts/install-backup-cron.sh
-# 0 20 * * * /bin/bash /home/ubuntu/lovespot/scripts/backup-staging.sh daily >> /home/ubuntu/backups/backup.log 2>&1
-```
-
-20:00 UTC là 03:00 giờ Việt Nam. Kiểm tra:
-
-```bash
-crontab -l
+crontab -l                         # đúng một dòng lovespot-backup.sh
 ls -l ~/backups                    # drwx------ ; các file -rw-------
 tail ~/backups/backup.log          # dòng "OK lovespot-...-daily.dump"
 ```
 
-Sao lưu tay: `bash ~/lovespot/scripts/backup-staging.sh manual`.
+Sao lưu tay: `~/bin/lovespot-backup.sh manual`.
 
 Khôi phục vào database đang chạy (**ghi đè** dữ liệu staging; chỉ làm khi cần và đã thống nhất với nhóm):
 

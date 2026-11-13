@@ -11,12 +11,20 @@ T="$WORK/t"
 
 BODY_RAW="$WORK/body.sh"
 awk '/bash -s <<.LOVESPOT_DEPLOY./{on=1; next} /^ *LOVESPOT_DEPLOY *$/{on=0} on' "$DOC" | sed 's/^          //' > "$BODY_RAW"
-grep -q "backup_db" "$BODY_RAW" || { echo "Không tách được script từ document"; exit 2; }
+grep -q "install_backup" "$BODY_RAW" || { echo "Không tách được script từ document"; exit 2; }
 
 make_fakes() {
 cat > "$T/bin/flock" <<'EOF'
 #!/bin/bash
 exit 0
+EOF
+cat > "$T/bin/crontab" <<'EOF'
+#!/bin/bash
+# crontab giả: lưu ở $STATE/crontab. "crontab -l" lỗi khi chưa có (giống thật), "crontab -" ghi từ stdin.
+case "$1" in
+  -l) [ -f "$STATE/crontab" ] || { echo "no crontab for ubuntu" >&2; exit 1; }; cat "$STATE/crontab";;
+  -) cat > "$STATE/crontab"; echo x >> "$STATE/crontab-writes";;
+esac
 EOF
 cat > "$T/bin/free" <<'EOF'
 #!/bin/bash
@@ -105,6 +113,8 @@ setup() {
   cd "$T"; git clone -q "$T/origin.git" "$T/home/lovespot"; cd "$T/home/lovespot"
   local start; start=$(eval echo "\$$1"); git checkout -q --detach "$start"
   printf 'KEY1=v\nSEED_STAGING=true\n' > .env.staging
+  # Cron cũ (mục H trước đây) trỏ vào script trong repo, cộng một dòng khác của người dùng phải giữ nguyên.
+  printf '15 1 * * * /usr/bin/echo giu-nguyen\n0 20 * * * /bin/bash /home/ubuntu/lovespot/scripts/backup-staging.sh daily >> /home/ubuntu/backups/backup.log 2>&1\n' > "$STATE/crontab"
   for s in migrate api web; do echo "lovespot-staging-$s:$2" >> "$STATE/images"; done; echo "$2" > "$STATE/running"
   BODY="$T/body.sh"
   sed "s#/home/ubuntu#$T/home#g" "$BODY_RAW" > "$BODY"
@@ -129,7 +139,10 @@ mode_is() { case "$(uname -s)" in MINGW*|MSYS*) [ -e "$2" ];; *) [ "$(stat -c %a
 echo "--- Bản cũ trên máy (giống cf0f8f7: chưa có script sao lưu, image :latest, chưa có DEPLOY_SHA) ---"
 setup A latest
 rc=$(run "$B" UNHEALTHY_TAG="$B")
-check "Sao lưu chạy được dù commit đang chạy chưa có scripts/backup-staging.sh" 'grep -q "Sao lưu: lovespot-.*-predeploy.dump" "$T/out.txt" && ! grep -q "script sao lưu trong repo" "$T/out.txt"'
+check "Sao lưu chạy được dù commit đang chạy chưa có scripts/backup-staging.sh" 'grep -q "OK lovespot-.*-predeploy.dump" "$T/out.txt" && ! grep -q "script sao lưu trong repo" "$T/out.txt"'
+check "Ghi ~/bin/lovespot-backup.sh (700, ngoài repo), thư mục ~/bin 700, không còn file tạm" '[ -f "$T/home/bin/lovespot-backup.sh" ] && mode_is 700 "$T/home/bin/lovespot-backup.sh" && mode_is 700 "$T/home/bin" && ! ls "$T"/home/bin/.lovespot-backup.* 2>/dev/null'
+check "Cron cũ trỏ vào scripts/backup-staging.sh được thay; dòng khác của người dùng giữ nguyên; đúng một dòng sao lưu" '[ "$(grep -c "lovespot-backup.sh daily" "$STATE/crontab")" = 1 ] && ! grep -q "scripts/backup-staging.sh" "$STATE/crontab" && grep -qx "15 1 \* \* \* /usr/bin/echo giu-nguyen" "$STATE/crontab" && grep -q "Đã cài cron sao lưu" "$T/out.txt"'
+check "Dòng cron gọi script ngoài repo, ghi log vào ~/backups/backup.log" 'grep -qxF "0 20 * * * /bin/bash $T/home/bin/lovespot-backup.sh daily >> $T/home/backups/backup.log 2>&1" "$STATE/crontab"'
 check "File sao lưu 600, thư mục 700, không còn .part" 'mode_is 700 "$T/home/backups" && for f in "$T"/home/backups/*.dump; do mode_is 600 "$f" || exit 1; done && ! ls "$T"/home/backups/*.part 2>/dev/null'
 check "Deploy đầu lỗi sau Up (không healthy) → rollback về bản cũ dùng image :latest, không build lại" '[ "$rc" = 1 ] && head_is "$A" && [ "$(running)" = latest ] && grep -q "Rollback xong" "$T/out.txt" && ! built && [ -z "$(env_sha)" ]'
 sed -i '/^lovespot-staging-.*:latest$/d' "$STATE/images"
@@ -143,6 +156,11 @@ for i in 1 2 3 4 5 6 7 8; do touch -d "2026-01-0$i" "$T/home/backups/lovespot-20
 rc=$(run "$B")
 check "Deploy đầu từ bản cũ thành công → chạy B, DEPLOY_SHA=B, xóa 3 image :latest" '[ "$rc" = 0 ] && head_is "$B" && [ "$(env_sha)" = "$B" ] && [ "$(imgs)" = "$B " ] && ! grep -q ":latest$" "$STATE/images" && [ "$(grep -c "Xóa image lovespot-staging-.*:latest" "$T/out.txt")" = 3 ] && grep -q "XONG" "$T/out.txt"'
 check "Sao lưu giữ 7 bản (tính chung bản daily)" '[ "$(ls "$T"/home/backups/*.dump | wc -l)" = 7 ]'
+check "Deploy nhiều lần không tạo dòng cron trùng, không ghi lại crontab khi đã đúng" '[ "$(grep -c "lovespot-backup.sh" "$STATE/crontab")" = 1 ] && [ "$(wc -l < "$STATE/crontab-writes")" = 1 ] && ! grep -q "Đã cài cron" "$T/out.txt"'
+out=$( PATH="$T/bin:$ORIG_PATH" STATE="$STATE" bash "$T/home/bin/lovespot-backup.sh" daily 2>&1 ); rc=$?
+check "Cron chạy script ngoài repo (tiền tố daily) độc lập với repo, vẫn giữ 7 bản" '[ "$rc" = 0 ] && echo "$out" | grep -q "OK lovespot-.*-daily.dump" && [ "$(ls "$T"/home/backups/*.dump | wc -l)" = 7 ]'
+out=$( PATH="$T/bin:$ORIG_PATH" STATE="$STATE" bash "$T/home/bin/lovespot-backup.sh" "../x" 2>&1 ); rc=$?
+check "Tiền tố lạ (../x) bị từ chối" '[ "$rc" = 2 ] && echo "$out" | grep -q "tiền tố"'
 check "In RAM/swap cao nhất" 'grep -q "RAM cao nhất: 2900/3820 MB (available thấp nhất 650 MB); swap cao nhất: 300/2047 MB" "$T/out.txt"'
 rc=$(run "$C"); rc2=$(run "$D")
 check "Deploy C, D; chỉ giữ image của 3 lần gần nhất (B C D)" '[ "$rc$rc2" = 00 ] && [ "$(imgs)" = "$(printf "%s\n" "$B" "$C" "$D" | sort | tr "\n" " ")" ]'
@@ -173,10 +191,12 @@ check "Deploy lại D (image còn, không build) → giữ D E B, không xóa g�
 
 echo "--- Lần chạy tay đầu theo docs mục 4 (compose mới, image :manual) ---"
 setup B manual
+rm -f "$STATE/crontab"   # máy chưa có crontab nào
 rc=$(run "$C" UNHEALTHY_TAG="$C")
 check "Deploy đầu từ bản :manual lỗi → rollback dùng image :manual, không build lại" '[ "$rc" = 1 ] && head_is "$B" && [ "$(running)" = manual ] && ! built && grep -q "Rollback xong" "$T/out.txt"'
 rc=$(run "$C")
 check "Deploy đầu từ bản :manual thành công" '[ "$rc" = 0 ] && head_is "$C" && [ "$(env_sha)" = "$C" ] && [ "$(imgs)" = "$C " ]'
+check "Máy chưa có crontab → tạo đúng một dòng sao lưu" '[ "$(wc -l < "$STATE/crontab")" = 1 ] && grep -q "lovespot-backup.sh daily" "$STATE/crontab"'
 
 echo; echo "$pass đạt, $fail sai"
 [ "$fail" = 0 ]
