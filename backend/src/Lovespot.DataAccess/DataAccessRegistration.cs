@@ -52,7 +52,8 @@ public static class DataAccessRegistration
         services.AddScoped<IEmailSender, LoggingEmailSender>();
         services.AddScoped<ISmsSender, LoggingSmsSender>();
         // Dịch vụ AI (couple-ai-api): Ai:Client = Fake (giả lập, chỉ Development; lớp API kiểm tra môi trường),
-        // Http (gọi Ai:BaseUrl theo docs/couple-ai-api-contract.md); chưa cấu hình thì dùng bản báo lỗi.
+        // Http (gọi Ai:BaseUrl theo docs/couple-ai-api-contract.md), Ollama (model chạy nội bộ, mục 7 của hợp đồng);
+        // chưa cấu hình thì dùng bản báo lỗi.
         switch (configuration["Ai:Client"]?.ToLowerInvariant())
         {
             case "fake":
@@ -61,6 +62,15 @@ public static class DataAccessRegistration
             case "http":
                 services.AddHttpClient<IAiClient, HttpAiClient>(HttpAiClient.HttpClientName,
                     client => HttpAiClient.Configure(client, configuration));
+                break;
+            case "ollama":
+                if (string.IsNullOrWhiteSpace(configuration["Ai:Ollama:Model"]))
+                {
+                    throw new InvalidOperationException("Ai:Client = Ollama cần Ai:Ollama:Model (ví dụ lovespot-ai hoặc qwen3:8b).");
+                }
+
+                services.AddHttpClient<IAiClient, OllamaAiClient>(OllamaAiClient.HttpClientName,
+                    client => OllamaAiClient.Configure(client, configuration));
                 break;
             default:
                 services.AddSingleton<IAiClient, NotConfiguredAiClient>();

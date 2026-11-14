@@ -39,6 +39,9 @@ public static class SettingKeys
 
     /// <summary>BR-AI-19: số lượt AI mỗi ngày của Guest cho mỗi IP. Seed bởi migration AiGuestAndFreeMode.</summary>
     public const string GuestDailyQuota = "ai.guest_daily_quota";
+
+    /// <summary>BR-AI-22: số tin trợ lý chat trả lời mỗi ngày cho Guest mỗi IP; hết thì phải đăng nhập. Seed bởi migration AiGuestChatLimit.</summary>
+    public const string GuestChatDailyLimit = "ai.guest_chat_daily_limit";
 }
 
 /// <summary>Đọc tham số vận hành và đổi từ JSON sang kiểu .NET.</summary>

@@ -50,6 +50,21 @@ public sealed record AiPlanStop(Guid PlaceId, int Order, TimeOnly StartTime, str
 
 public sealed record AiPlanResult(string Title, IReadOnlyList<AiPlanStop> Stops, int? TokensUsed);
 
+/// <summary>Một địa điểm gửi cho trợ lý chat (BR-AI-20): chỉ các trường trợ lý được phép dùng để trả lời.</summary>
+public sealed record AiChatPlace(
+    Guid Id, string Name, string Category, string Address, int? PriceMin, int? PriceMax, IReadOnlyList<string> Tags);
+
+/// <param name="Role">"user" hoặc "assistant".</param>
+public sealed record AiChatTurn(string Role, string Content);
+
+/// <param name="History">Các tin trước trong cuộc trò chuyện, cũ đến mới.</param>
+/// <param name="Places">Địa điểm Lovespot liên quan câu hỏi; trợ lý chỉ được dùng dữ liệu này.</param>
+public sealed record AiChatRequest(IReadOnlyList<AiChatTurn> History, string Question, IReadOnlyList<AiChatPlace> Places);
+
+/// <param name="InScope">false: câu hỏi ngoài phạm vi hoặc dữ liệu không có thông tin (BR-AI-21).</param>
+/// <param name="PlaceIds">Địa điểm câu trả lời nhắc tới, chỉ gồm id trong <see cref="AiChatRequest.Places"/>.</param>
+public sealed record AiChatResult(bool InScope, string? Answer, IReadOnlyList<Guid> PlaceIds, int? TokensUsed);
+
 /// <summary>Dịch vụ AI không trả được kết quả (lỗi mạng, hết thời gian, trả lỗi, dữ liệu sai).</summary>
 public sealed class AiServiceException(string message, Exception? inner = null) : Exception(message, inner);
 
@@ -59,6 +74,9 @@ public interface IAiClient
     Task<AiPlaceSuggestionResult> SuggestPlacesAsync(AiPlaceSuggestionRequest request, CancellationToken ct);
 
     Task<AiPlanResult> GeneratePlanAsync(AiPlanRequest request, CancellationToken ct);
+
+    /// <summary>Trợ lý chat (BR-AI-20, BR-AI-21).</summary>
+    Task<AiChatResult> ChatAsync(AiChatRequest request, CancellationToken ct);
 }
 
 /// <summary>Chưa cấu hình dịch vụ AI: mọi lần gọi báo lỗi (Business trả AI_UNAVAILABLE, không tính lượt).</summary>
@@ -68,6 +86,9 @@ public sealed class NotConfiguredAiClient : IAiClient
         throw new AiServiceException("Chưa cấu hình dịch vụ AI.");
 
     public Task<AiPlanResult> GeneratePlanAsync(AiPlanRequest request, CancellationToken ct) =>
+        throw new AiServiceException("Chưa cấu hình dịch vụ AI.");
+
+    public Task<AiChatResult> ChatAsync(AiChatRequest request, CancellationToken ct) =>
         throw new AiServiceException("Chưa cấu hình dịch vụ AI.");
 }
 
@@ -90,6 +111,10 @@ public sealed class HttpAiClient(HttpClient http) : IAiClient
 
     public Task<AiPlanResult> GeneratePlanAsync(AiPlanRequest request, CancellationToken ct) =>
         PostAsync<AiPlanRequest, AiPlanResult>("v1/date-plans", request, ct);
+
+    /// <summary>Hợp đồng couple-ai-api chưa có trợ lý chat (mục 8): dùng Ai:Client = Ollama.</summary>
+    public Task<AiChatResult> ChatAsync(AiChatRequest request, CancellationToken ct) =>
+        throw new AiServiceException("couple-ai-api chưa hỗ trợ trợ lý chat.");
 
     private async Task<TOut> PostAsync<TIn, TOut>(string path, TIn body, CancellationToken ct)
     {
@@ -154,6 +179,28 @@ public sealed class FakeAiClient(IConfiguration configuration) : IAiClient
             .ToList();
         var title = $"Hẹn hò ngày {request.PlanDate:dd/MM/yyyy}";
         return Task.FromResult(new AiPlanResult(title, stops, null));
+    }
+
+    /// <summary>
+    /// Trợ lý giả lập: trong phạm vi khi câu hỏi nhắc tới tên, danh mục hoặc tag của một địa điểm được gửi; trả lời bằng
+    /// mẫu câu liệt kê tối đa 3 địa điểm đó. Không khớp gì thì coi là ngoài phạm vi (BR-AI-21).
+    /// </summary>
+    public Task<AiChatResult> ChatAsync(AiChatRequest request, CancellationToken ct)
+    {
+        FailIfAsked(request.Question);
+        var question = request.Question.ToLowerInvariant();
+        var matched = request.Places
+            .Where(p => new[] { p.Name, p.Category }.Concat(p.Tags).Any(k => question.Contains(k.ToLowerInvariant())))
+            .Take(3)
+            .ToList();
+        if (matched.Count == 0)
+        {
+            return Task.FromResult(new AiChatResult(false, null, [], null));
+        }
+
+        var lines = matched.Select(p => $"- {p.Name} ({p.Category}{(p.PriceMin is { } min ? $", từ {min:N0}đ" : "")}), {p.Address}");
+        var answer = "Theo dữ liệu Lovespot, bạn có thể xem:\n" + string.Join("\n", lines);
+        return Task.FromResult(new AiChatResult(true, answer, matched.Select(p => p.Id).ToList(), null));
     }
 
     private void FailIfAsked(string? note)

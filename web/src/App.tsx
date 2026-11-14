@@ -6,6 +6,7 @@ import { HeroSection } from './components/home/HeroSection';
 import { CuratedDiningSection } from './components/home/CuratedDiningSection';
 import { FeaturedGrid } from './components/home/FeaturedGrid';
 import { DetailModal } from './components/restaurant-details/DetailModal';
+import { ChatWidget } from './components/chat/ChatWidget';
 import { ItineraryPlanner } from './components/itinerary/ItineraryPlanner';
 import { RouteMapModal } from './components/itinerary/RouteMapModal';
 import { HeroMotionDemo } from './components/demo/HeroMotionDemo';
@@ -307,6 +308,9 @@ export function App() {
         itinerary={selectedItinerary}
         onClose={() => setSelectedItinerary(null)}
       />
+
+      {/* Trợ lý chat AI nổi góc phải (BR-AI-20..23) */}
+      <ChatWidget onSelectRestaurant={setSelectedRestaurant} onLogin={() => handleNavigate('auth')} />
 
       {/* Footer */}
       <Footer />

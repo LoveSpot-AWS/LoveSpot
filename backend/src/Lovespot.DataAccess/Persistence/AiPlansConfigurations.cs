@@ -24,6 +24,31 @@ public sealed class AiRequestConfiguration : IEntityTypeConfiguration<AiRequest>
     }
 }
 
+public sealed class AiChatConversationConfiguration : IEntityTypeConfiguration<AiChatConversation>
+{
+    public void Configure(EntityTypeBuilder<AiChatConversation> builder)
+    {
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Title).HasMaxLength(200).IsRequired();
+        builder.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
+        builder.HasIndex(x => new { x.UserId, x.CreatedAt });
+    }
+}
+
+public sealed class AiChatMessageConfiguration : IEntityTypeConfiguration<AiChatMessage>
+{
+    public void Configure(EntityTypeBuilder<AiChatMessage> builder)
+    {
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Content).HasMaxLength(4000).IsRequired();
+        builder.Property(x => x.PlaceIds).HasColumnType("uuid[]");
+        builder.HasOne<AiChatConversation>().WithMany().HasForeignKey(x => x.ConversationId);
+        builder.HasOne<AiRequest>().WithMany().HasForeignKey(x => x.AiRequestId);
+        builder.HasIndex(x => new { x.ConversationId, x.CreatedAt });
+        builder.HasIndex(x => x.AiRequestId);
+    }
+}
+
 public sealed class DatePlanConfiguration : IEntityTypeConfiguration<DatePlan>
 {
     public void Configure(EntityTypeBuilder<DatePlan> builder)

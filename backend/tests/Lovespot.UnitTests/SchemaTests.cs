@@ -26,6 +26,8 @@ public class SchemaTests
         "posts", "post_images", "reaction_types", "reactions", "comments", "saved_posts", "mentions",
         // AiPlans
         "ai_requests", "date_plans", "plan_items",
+        // Trợ lý chat AI (BR-AI-23): thêm ngoài ERD bản 12, ngày 13/11/2026
+        "ai_chat_conversations", "ai_chat_messages",
         // Billing
         "packages", "subscriptions", "payments",
         // Bookings

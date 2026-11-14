@@ -32,6 +32,39 @@ public sealed class AiController(IAiService ai) : ControllerBase
         ai.GeneratePlanAsync(request, ct);
 }
 
+/// <summary>
+/// Trợ lý chat AI (BR-AI-20..23): Member không giới hạn; Guest có giới hạn tin mỗi ngày, lịch sử chỉ trên trình duyệt; Member có lịch sử lưu
+/// trên hệ thống. Shop: AI_SHOP_NOT_ALLOWED (lớp Business).
+/// </summary>
+[ApiController]
+[Authorize(Policy = Policies.GuestOrActiveAccount)]
+public sealed class AiChatController(IAiService ai) : ControllerBase
+{
+    /// <summary>
+    /// Gửi một tin, không trừ lượt AI (BR-AI-22). Member không giới hạn; Guest hết số tin trong ngày thì 429
+    /// AI_CHAT_LOGIN_REQUIRED. Ngoài phạm vi thì inScope = false, câu từ chối cố định (BR-AI-21). AI lỗi: 503 AI_UNAVAILABLE.
+    /// </summary>
+    [HttpPost("api/ai/chat")]
+    public Task<ChatReplyDto> Send(ChatRequest request, CancellationToken ct) => ai.ChatAsync(request, ct);
+
+    [Authorize]
+    [HttpGet("api/ai/chat/conversations")]
+    public Task<PageResult<ChatConversationDto>> List([FromQuery] PageQuery page, CancellationToken ct) =>
+        ai.ListChatConversationsAsync(page, ct);
+
+    [Authorize]
+    [HttpGet("api/ai/chat/conversations/{id:guid}")]
+    public Task<ChatConversationDetailDto> Get(Guid id, CancellationToken ct) => ai.GetChatConversationAsync(id, ct);
+
+    [Authorize]
+    [HttpDelete("api/ai/chat/conversations/{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        await ai.DeleteChatConversationAsync(id, ct);
+        return NoContent();
+    }
+}
+
 /// <summary>UC-AI-03 Quản lý plan (BR-AI-06, BR-AI-16, BR-AI-17).</summary>
 [ApiController]
 [Authorize]

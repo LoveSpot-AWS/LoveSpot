@@ -1,6 +1,7 @@
 -- Chạy SAU khi `dotnet ef database update` đã tạo bảng. Chạy lại nhiều lần được.
 -- Thêm một dòng cho mỗi bảng nghiệp vụ mới (khóa uuid, số, chuỗi hay khóa ghép đều được).
--- BR-ADM-09: KHÔNG bật cho bảng vốn đã là nhật ký: swipes, reactions, messages, ai_requests, notifications.
+-- BR-ADM-09: KHÔNG bật cho bảng vốn đã là nhật ký: swipes, reactions, messages, ai_requests, notifications
+-- (và ai_chat_messages, cùng loại với messages).
 
 -- Accounts
 SELECT lovespot_enable_audit('users');
@@ -41,6 +42,8 @@ SELECT lovespot_enable_audit('mentions');
 -- AiPlans (ai_requests không bật: BR-ADM-09)
 SELECT lovespot_enable_audit('date_plans');
 SELECT lovespot_enable_audit('plan_items');
+-- Trợ lý chat (BR-AI-23); ai_chat_messages không bật: vốn là nhật ký như messages (BR-ADM-09)
+SELECT lovespot_enable_audit('ai_chat_conversations');
 
 -- Billing
 SELECT lovespot_enable_audit('packages');

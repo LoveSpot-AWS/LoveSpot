@@ -185,6 +185,10 @@ Mọi người dùng đều thuộc một gói, và gói quyết định số l�
 | BR-AI-17 | Plan chung của Couple do cả hai người cùng xem và cùng sửa; Couple kết thúc thì cả hai chỉ còn xem (BR-MAT-15). | Chốt |
 | BR-AI-18 | Giai đoạn hiện tại Lovespot miễn phí: không bán gói, mọi Member dùng gói Free với giới hạn lượt AI mỗi ngày (BR-AI-02, BR-AI-03). Việc bán gói bật lại bằng tham số vận hành do Admin chỉnh (BR-ADM-12); khi đó các quy tắc BR-AI-07 đến BR-AI-14 áp dụng trở lại. | Chốt |
 | BR-AI-19 | Người chưa đăng nhập được dùng AI gợi ý và tạo plan tối đa 3 lượt mỗi ngày cho mỗi địa chỉ IP, tính từ 0 giờ theo giờ Việt Nam; Admin chỉnh được con số này (BR-ADM-12). Chỉ lượt trả được kết quả mới bị tính (BR-AI-15). AI dùng sở thích người dùng nhập tay; kết quả chỉ để xem, không được lưu. | Chốt |
+| BR-AI-20 | Trợ lý chat AI (khung chat trên web) trả lời câu hỏi về địa điểm hẹn hò, chỉ dựa trên dữ liệu địa điểm đang hoạt động của Lovespot (tên, danh mục, tag, giá, địa chỉ); không dùng thông tin bên ngoài. Shop không dùng (BR-AI-11). | Chốt (13/11/2026) |
+| BR-AI-21 | Câu hỏi ngoài phạm vi, hoặc dữ liệu Lovespot không có thông tin để trả lời, thì trợ lý trả câu cố định: "Xin lỗi, câu này không nằm trong dữ liệu của Lovespot hoặc ngoài khả năng của mình." | Chốt (13/11/2026) |
+| BR-AI-22 | Member dùng trợ lý chat không giới hạn số tin. Guest được tối đa 10 tin trợ lý trả lời mỗi ngày cho mỗi địa chỉ IP, tính từ 0 giờ theo giờ Việt Nam; hết thì hệ thống yêu cầu đăng nhập để chat tiếp. Admin chỉnh được con số này (BR-ADM-12). Tin chat không tính vào lượt AI mỗi ngày của gợi ý địa điểm và tạo plan (BR-AI-02, BR-AI-19). Mọi lần gọi vẫn được lưu (BR-AI-05). | Chốt (13/11/2026) |
+| BR-AI-23 | Hệ thống lưu lịch sử chat của Member; Member xem lại và xóa cuộc trò chuyện của mình. Guest không được lưu lịch sử trên hệ thống (BR-AI-19). | Chốt (13/11/2026) |
 
 ## Đặt chỗ
 

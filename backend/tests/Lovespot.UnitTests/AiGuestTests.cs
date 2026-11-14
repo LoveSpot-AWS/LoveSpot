@@ -221,4 +221,17 @@ public class FreeModeSettingTests
     [InlineData("2.5", false)]
     public void Guest_daily_quota_is_0_to_100(string value, bool valid) =>
         Assert.Equal(valid, SettingRules.Check(SettingKeys.GuestDailyQuota, Json(value)) is null);
+
+    [Theory]
+    [InlineData("10", true)]
+    [InlineData("0", true)]
+    [InlineData("1000", true)]
+    [InlineData("1001", false)]
+    [InlineData("-1", false)]
+    [InlineData("\"10\"", false)]
+    public void BR_AI_22_guest_chat_daily_limit_is_0_to_1000_and_editable_by_admin(string value, bool valid)
+    {
+        Assert.True(SettingRules.IsEditable(SettingKeys.GuestChatDailyLimit));
+        Assert.Equal(valid, SettingRules.Check(SettingKeys.GuestChatDailyLimit, Json(value)) is null);
+    }
 }

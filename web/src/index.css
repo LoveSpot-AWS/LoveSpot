@@ -237,3 +237,25 @@ html.lenis, html.lenis body {
 .leaflet-control-attribution a:hover {
   text-decoration: underline !important;
 }
+
+/* Nút biểu tượng tròn trong khung chat trợ lý (ChatWidget). */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  color: #7A5E61;
+  transition: background-color 150ms, color 150ms;
+}
+
+.icon-btn:hover {
+  background-color: #F9EEEB;
+  color: #4D1F22;
+}
+
+.icon-btn:focus-visible {
+  outline: 2px solid #B83E4D;
+  outline-offset: 2px;
+}

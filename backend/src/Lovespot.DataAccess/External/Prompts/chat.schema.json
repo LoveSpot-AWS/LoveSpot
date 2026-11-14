@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "properties": {
+    "in_scope": { "type": "boolean" },
+    "answer": { "type": "string" },
+    "place_ids": {
+      "type": "array",
+      "maxItems": 5,
+      "items": { "type": "string" }
+    }
+  },
+  "required": ["in_scope", "answer", "place_ids"]
+}

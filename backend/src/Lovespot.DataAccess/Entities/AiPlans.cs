@@ -7,6 +7,44 @@ public enum AiRequestType
 {
     Place,
     Plan,
+
+    /// <summary>Một tin nhắn của trợ lý chat (BR-AI-20, BR-AI-22).</summary>
+    Chat,
+}
+
+public enum AiChatRole
+{
+    User,
+    Assistant,
+}
+
+/// <summary>
+/// Bảng ai_chat_conversations: cuộc trò chuyện của Member với trợ lý chat AI (BR-AI-23). Guest không có dòng ở đây.
+/// Xóa mềm khi Member xóa cuộc trò chuyện.
+/// </summary>
+public class AiChatConversation : Entity, ISoftDeletable, IHasUpdatedAt
+{
+    public Guid UserId { get; set; }
+
+    /// <summary>Tin nhắn đầu tiên, cắt còn 200 ký tự.</summary>
+    public required string Title { get; set; }
+
+    public DateTime? UpdatedAt { get; set; }
+    public DateTime? DeletedAt { get; set; }
+}
+
+/// <summary>Bảng ai_chat_messages: tin nhắn trong cuộc trò chuyện với trợ lý chat (BR-AI-23); vốn là nhật ký (BR-ADM-09).</summary>
+public class AiChatMessage : Entity
+{
+    public Guid ConversationId { get; set; }
+    public AiChatRole Role { get; set; }
+    public required string Content { get; set; }
+
+    /// <summary>Địa điểm trợ lý nhắc tới trong câu trả lời (uuid[]); rỗng với tin của người dùng và câu từ chối.</summary>
+    public List<Guid> PlaceIds { get; set; } = [];
+
+    /// <summary>Lần gọi AI sinh ra câu trả lời (ai_requests); null với tin của người dùng.</summary>
+    public Guid? AiRequestId { get; set; }
 }
 
 /// <summary>

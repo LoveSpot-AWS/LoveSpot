@@ -1,0 +1,53 @@
+# Trợ lý chat AI (BR-AI-20..23). Cần API ở Development, đã chạy dev_seed.sql và staging_seed.sql (có địa điểm, tài khoản demo).
+# Ai:Client = Fake: trả lời bằng mẫu câu khi câu hỏi nhắc tên, danh mục hoặc tag của quán; Ollama: model thật.
+# Không trừ lượt AI mỗi ngày (BR-AI-22): GET /api/ai/quota không đổi sau khi chat. Member không giới hạn; Guest 10 tin/ngày
+# mỗi IP (ai.guest_chat_daily_limit), hết thì 429 AI_CHAT_LOGIN_REQUIRED. Kết quả có guestChatsRemaining.
+
+@baseUrl = http://localhost:5080
+
+### Guest: hỏi trong phạm vi, kèm lịch sử trên trình duyệt (không lưu trên hệ thống, BR-AI-23)
+POST {{baseUrl}}/api/ai/chat
+Content-Type: application/json
+
+{ "message": "Quán cà phê nào yên tĩnh?", "history": [{ "role": "user", "content": "Chào" }, { "role": "assistant", "content": "Chào bạn" }] }
+
+### Ngoài phạm vi: inScope = false, câu từ chối cố định (BR-AI-21)
+POST {{baseUrl}}/api/ai/chat
+Content-Type: application/json
+
+{ "message": "Giá vàng hôm nay bao nhiêu?" }
+
+### ---------- Member: lịch sử lưu trên hệ thống ----------
+
+# @name an
+POST {{baseUrl}}/api/dev/token
+Content-Type: application/json
+
+{ "sub": "an.demo@lovespot.vn", "email": "an.demo@lovespot.vn" }
+
+### Cuộc trò chuyện mới
+# @name first
+POST {{baseUrl}}/api/ai/chat
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "message": "Có quán cà phê nào yên tĩnh để nói chuyện không?" }
+
+### Câu hỏi nối tiếp trong cùng cuộc trò chuyện
+POST {{baseUrl}}/api/ai/chat
+Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
+
+{ "message": "Quán đó giá bao nhiêu, ở đâu?", "conversationId": "{{first.response.body.conversationId}}" }
+
+### Danh sách cuộc trò chuyện
+GET {{baseUrl}}/api/ai/chat/conversations
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Xem lại
+GET {{baseUrl}}/api/ai/chat/conversations/{{first.response.body.conversationId}}
+Authorization: Bearer {{an.response.body.accessToken}}
+
+### Xóa (xóa mềm): 204, xem lại thì 404 AI_CHAT_NOT_FOUND
+DELETE {{baseUrl}}/api/ai/chat/conversations/{{first.response.body.conversationId}}
+Authorization: Bearer {{an.response.body.accessToken}}

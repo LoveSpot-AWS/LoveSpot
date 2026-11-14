@@ -1,0 +1,19 @@
+{
+  "type": "object",
+  "properties": {
+    "places": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "properties": {
+          "place_id": { "type": "string" },
+          "rank": { "type": "integer", "minimum": 1 },
+          "reason": { "type": "string" }
+        },
+        "required": ["place_id", "rank", "reason"]
+      }
+    }
+  },
+  "required": ["places"]
+}

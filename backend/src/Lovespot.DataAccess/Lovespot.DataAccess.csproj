@@ -13,4 +13,8 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Prompt và JSON schema của OllamaAiClient; script huấn luyện trong ai/ đọc cùng các file này. -->
+    <EmbeddedResource Include="External\Prompts\*.txt;External\Prompts\*.json" LogicalName="Lovespot.Prompts.%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

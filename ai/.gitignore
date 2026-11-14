@@ -1,0 +1,5 @@
+# Dữ liệu sinh ra và model: tạo lại bằng build_dataset.py, train.py; không commit (nặng, có thể chứa dữ liệu thật).
+data/
+out/
+.venv/
+__pycache__/

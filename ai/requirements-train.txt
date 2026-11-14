@@ -1,0 +1,4 @@
+# Cài trong WSL2 Ubuntu (Linux), không cài trên Windows. Unsloth tự kéo torch, transformers, trl, datasets hợp bản.
+unsloth>=2025.8.1
+# Chỉ cần khi build_dataset.py đọc địa điểm từ PostgreSQL (--dsn).
+psycopg[binary]>=3.2

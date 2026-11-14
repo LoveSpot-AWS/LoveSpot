@@ -61,6 +61,8 @@ public sealed class AppDbContext : DbContext, IUnitOfWork
     public DbSet<AiRequest> AiRequests => Set<AiRequest>();
     public DbSet<DatePlan> DatePlans => Set<DatePlan>();
     public DbSet<PlanItem> PlanItems => Set<PlanItem>();
+    public DbSet<AiChatConversation> AiChatConversations => Set<AiChatConversation>();
+    public DbSet<AiChatMessage> AiChatMessages => Set<AiChatMessage>();
 
     // Billing
     public DbSet<Package> Packages => Set<Package>();

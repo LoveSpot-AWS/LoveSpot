@@ -57,11 +57,17 @@ public interface IAiPlansRepository
 
     void AddRequest(AiRequest request);
 
-    /// <summary>Số lần gọi đã có kết quả (response khác null) của người dùng từ <paramref name="since"/> (BR-AI-02, BR-AI-15).</summary>
+    /// <summary>
+    /// Số lần gọi đã có kết quả (response khác null) của người dùng từ <paramref name="since"/> (BR-AI-02, BR-AI-15);
+    /// không đếm trợ lý chat (BR-AI-22).
+    /// </summary>
     Task<int> CountAnsweredSinceAsync(Guid userId, DateTime since, CancellationToken ct);
 
     /// <summary>Số lần gọi đã có kết quả của Guest (không đăng nhập) theo IP đã băm, từ <paramref name="since"/> (BR-AI-19).</summary>
     Task<int> CountGuestAnsweredSinceAsync(string clientIpHash, DateTime since, CancellationToken ct);
+
+    /// <summary>Số tin trợ lý chat đã trả lời cho Guest theo IP đã băm, từ <paramref name="since"/> (BR-AI-22).</summary>
+    Task<int> CountGuestChatsSinceAsync(string clientIpHash, DateTime since, CancellationToken ct);
 
     Task<AiRequest?> GetRequestAsync(Guid id, CancellationToken ct);
 
@@ -70,6 +76,21 @@ public interface IAiPlansRepository
 
     /// <summary>Địa điểm kèm danh mục và tag, kể cả đã xóa mềm (để plan cũ vẫn hiện).</summary>
     Task<IReadOnlyDictionary<Guid, PlaceWithTags>> GetPlacesAsync(IReadOnlyCollection<Guid> placeIds, CancellationToken ct);
+
+    // ---------- Trợ lý chat (BR-AI-20..23) ----------
+
+    void AddChatConversation(AiChatConversation conversation);
+
+    void AddChatMessage(AiChatMessage message);
+
+    /// <summary>Cuộc trò chuyện chưa xóa, đang theo dõi để sửa.</summary>
+    Task<AiChatConversation?> GetChatConversationForUpdateAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Cuộc trò chuyện chưa xóa của người dùng, mới cập nhật trước.</summary>
+    Task<IReadOnlyList<AiChatConversation>> ListChatConversationsAsync(Guid userId, int skip, int take, CancellationToken ct);
+
+    /// <summary><paramref name="take"/> tin mới nhất của cuộc trò chuyện, trả theo thứ tự cũ đến mới.</summary>
+    Task<IReadOnlyList<AiChatMessage>> GetLatestChatMessagesAsync(Guid conversationId, int take, CancellationToken ct);
 
     // ---------- Plan ----------
 
@@ -108,12 +129,20 @@ public sealed class AiPlansRepository(AppDbContext db) : IAiPlansRepository
 {
     public void AddRequest(AiRequest request) => db.AiRequests.Add(request);
 
+    // Lần gọi trợ lý chat không tính vào lượt (BR-AI-22).
     public Task<int> CountAnsweredSinceAsync(Guid userId, DateTime since, CancellationToken ct) =>
-        db.AiRequests.CountAsync(r => r.UserId == userId && r.CreatedAt >= since && r.Response != null, ct);
+        db.AiRequests.CountAsync(
+            r => r.UserId == userId && r.CreatedAt >= since && r.Response != null && r.Type != AiRequestType.Chat, ct);
 
     public Task<int> CountGuestAnsweredSinceAsync(string clientIpHash, DateTime since, CancellationToken ct) =>
         db.AiRequests.CountAsync(
-            r => r.UserId == null && r.ClientIpHash == clientIpHash && r.CreatedAt >= since && r.Response != null, ct);
+            r => r.UserId == null && r.ClientIpHash == clientIpHash && r.CreatedAt >= since && r.Response != null
+                 && r.Type != AiRequestType.Chat, ct);
+
+    public Task<int> CountGuestChatsSinceAsync(string clientIpHash, DateTime since, CancellationToken ct) =>
+        db.AiRequests.CountAsync(
+            r => r.UserId == null && r.ClientIpHash == clientIpHash && r.CreatedAt >= since && r.Response != null
+                 && r.Type == AiRequestType.Chat, ct);
 
     public Task<AiRequest?> GetRequestAsync(Guid id, CancellationToken ct) =>
         db.AiRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
@@ -159,6 +188,36 @@ public sealed class AiPlansRepository(AppDbContext db) : IAiPlansRepository
     {
         var places = await db.Places.IgnoreQueryFilters().AsNoTracking().Where(p => placeIds.Contains(p.Id)).ToListAsync(ct);
         return (await WithTagsAsync(places, ct)).ToDictionary(p => p.Place.Id);
+    }
+
+    public void AddChatConversation(AiChatConversation conversation) => db.AiChatConversations.Add(conversation);
+
+    public void AddChatMessage(AiChatMessage message) => db.AiChatMessages.Add(message);
+
+    public Task<AiChatConversation?> GetChatConversationForUpdateAsync(Guid id, CancellationToken ct) =>
+        db.AiChatConversations.FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    public async Task<IReadOnlyList<AiChatConversation>> ListChatConversationsAsync(
+        Guid userId, int skip, int take, CancellationToken ct) =>
+        await db.AiChatConversations.AsNoTracking()
+            .Where(c => c.UserId == userId)
+            .OrderByDescending(c => c.UpdatedAt ?? c.CreatedAt)
+            .ThenByDescending(c => c.Id)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<AiChatMessage>> GetLatestChatMessagesAsync(
+        Guid conversationId, int take, CancellationToken ct)
+    {
+        var latest = await db.AiChatMessages.AsNoTracking()
+            .Where(m => m.ConversationId == conversationId)
+            .OrderByDescending(m => m.CreatedAt)
+            .ThenByDescending(m => m.Id)
+            .Take(take)
+            .ToListAsync(ct);
+        latest.Reverse();
+        return latest;
     }
 
     public void AddPlan(DatePlan plan) => db.DatePlans.Add(plan);

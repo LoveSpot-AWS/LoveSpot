@@ -55,6 +55,7 @@ public static class SettingRules
         [SettingKeys.SalesEnabled] = new(v =>
             v.ValueKind is JsonValueKind.True or JsonValueKind.False ? null : "Phải là true hoặc false."),
         [SettingKeys.GuestDailyQuota] = Int(0, 100),
+        [SettingKeys.GuestChatDailyLimit] = Int(0, 1000),
     };
 
     public static bool IsEditable(string key) => Rules.ContainsKey(key);

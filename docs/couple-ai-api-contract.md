@@ -126,3 +126,22 @@ couple-ai-api trả mã `4xx` hoặc `5xx` kèm JSON `{ "error": "<mã>", "messa
 ## 6. Bản giả lập ở backend
 
 Môi trường Development dùng bản giả lập (`Ai:Client = Fake`), không gọi couple-ai-api. Bản này chấm điểm theo số tag và danh mục trùng sở thích, rồi theo mức giá so với ngân sách; lý do theo mẫu câu; các chặng cách nhau 90 phút. Ghi chú có chứa `[ai-fail]` thì giả lập dịch vụ lỗi. Backend không khởi động nếu bật bản giả lập ở môi trường khác Development.
+
+## 7. Model chạy nội bộ (Ollama)
+
+Thay cho couple-ai-api, backend có thể gọi thẳng model chạy nội bộ qua Ollama (`Ai:Client = Ollama`), không dùng dịch vụ AI bên ngoài. Hướng dẫn chạy, huấn luyện và đánh giá ở `ai/README.md`.
+
+- Đầu vào của model là JSON yêu cầu ở mục 3 và mục 4, giữ nguyên chữ tiếng Việt. Đầu ra như mục 3 và mục 4, trừ `tokens_used`: backend tự tính bằng `prompt_eval_count + eval_count` của Ollama.
+- Prompt và JSON schema đầu ra nằm ở `backend/src/Lovespot.DataAccess/External/Prompts`, được nhúng vào backend và dùng chung với script huấn luyện. Ollama ép đầu ra đúng schema.
+- Backend (`OllamaAiClient`) bỏ id lạ, id trùng và chặng thiếu lý do, rồi đánh lại `rank` và `order` từ 1. Plan có giờ không tăng dần, sớm hơn `start_time` hoặc sai định dạng `HH:mm:ss` thì coi là lỗi, không tự sửa giờ.
+- Lỗi xử lý như mục 5: mọi lỗi (Ollama không chạy, hết thời gian `Ai:TimeoutSeconds` (mặc định 60 giây), JSON sai, không còn kết quả hợp lệ) đều thành 503 `AI_UNAVAILABLE` và không trừ lượt (BR-AI-15).
+
+## 8. Trợ lý chat (BR-AI-20..23)
+
+Chỉ có ở `Ai:Client = Ollama` (và bản giả lập `Fake`); couple-ai-api chưa có, gọi thì backend trả 503 `AI_UNAVAILABLE`. Prompt và schema: `Prompts/chat.txt`, `Prompts/chat.schema.json`.
+
+- Backend chọn tối đa 30 địa điểm active liên quan câu hỏi: cụm 1–3 từ của câu hỏi (và câu hỏi trước) so với tên tag, danh mục như sở thích, rồi theo thứ tự `CandidateRanking`. Không có địa điểm nào thì trả câu từ chối, không gọi AI.
+- Đầu vào model: `{ "history": [{ "role", "content" }], "question", "places": [{ "id", "name", "category", "address", "price_min", "price_max", "tags" }] }`. Đầu ra: `{ "in_scope", "answer", "place_ids" }`.
+- `in_scope = false`: backend trả câu từ chối cố định (BR-AI-21), không lấy lời model. `place_ids` lạ bị bỏ.
+- Không trừ lượt AI mỗi ngày (BR-AI-22): phép đếm lượt bỏ qua `ai_requests` loại `chat`, nhưng mọi lần gọi vẫn được lưu (BR-AI-05). Member không giới hạn. Guest tối đa `ai.guest_chat_daily_limit` tin mỗi ngày cho mỗi IP (mặc định 10, migration `AiGuestChatLimit`, Admin chỉnh qua `PUT /api/admin/settings/ai.guest_chat_daily_limit`); hết thì 429 `AI_CHAT_LOGIN_REQUIRED` kèm `limit`, `used`, `resetsAt`, web mời đăng nhập. Kết quả trả `guestChatsRemaining` (null với Member).
+- API: `POST /api/ai/chat` (Guest và Member), `GET /api/ai/chat/conversations`, `GET`/`DELETE /api/ai/chat/conversations/{id}` (Member, BR-AI-23). Bảng `ai_chat_conversations`, `ai_chat_messages` (migration `AiChat`).

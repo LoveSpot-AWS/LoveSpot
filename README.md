@@ -7,6 +7,7 @@ Monorepo cho Lovespot phase 1 (chỉ làm web, chưa có app mobile). Tài liệ
 | `backend/` | API, ba lớp: Api → Business → DataAccess | ASP.NET Core 10, EF Core, PostgreSQL |
 | `web/` | Web người dùng cho Guest, Member, Shop (nguồn: frontend của nhóm, xem mục "Nguồn của web/") | React 19 + Vite, TypeScript, Tailwind CSS v4 |
 | `admin/` | Web quản trị cho Staff, Admin | React + Vite, TypeScript |
+| `ai/` | Model AI chạy nội bộ cho gợi ý địa điểm và tạo plan: sinh dữ liệu, fine-tune, đánh giá (xem `ai/README.md`) | Python, Unsloth, Ollama |
 
 ## Chạy local
 
@@ -72,7 +73,8 @@ Migration nằm trong `src/Lovespot.DataAccess/Migrations` và đã commit. Khô
 
 ### 3. Web
 
-> **Tạm thời `web/` và `admin/` không đăng nhập được** cho tới giai đoạn làm FE (sau khi xong cả 10 module backend): hai web vẫn gửi `{userId, role}` tới `/api/dev/token`, còn backend giờ nhận `{sub, email}`. Thử API bằng trang Scalar hoặc file `.http` ở mục dưới.
+> **`web/` đăng nhập được ở máy local**: nhập email, không cần mật khẩu (gửi `{sub, email}` tới `/api/dev/token`); email chưa có tài khoản thì qua bước hoàn tất hồ sơ. Tài khoản có sẵn sau khi chạy `staging_seed.sql`: `an.demo@lovespot.vn`, `binh.demo@lovespot.vn`. Khung chat trợ lý dùng chung đăng nhập này.
+> **Tạm thời `admin/` không đăng nhập được** cho tới giai đoạn làm FE: vẫn gửi `{userId, role}` tới `/api/dev/token`, còn backend giờ nhận `{sub, email}`. Thử API quản trị bằng trang Scalar hoặc file `.http` ở mục dưới.
 
 ```bash
 cd web && npm install && npm run dev             # Web người dùng, http://localhost:5174
