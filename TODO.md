@@ -100,7 +100,7 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
   Shop bị chặn ghép đôi, kết nối, Couple, follow, AI, plan, đặt chỗ, reaction, chấm sao; Shop vẫn chặn khách, đề xuất địa điểm,
   báo cáo, bình luận.
 - [ ] Chuyển script e2e chạy tay của từng module thành integration test, tên test ghi mã BR. Đã có (15/11/2026): Bookings, Messaging,
-  Social (follow, reaction), Moderation, AI Guest, Relationships (match, Couple, kết nối, follow, chặn, tìm người). Còn: Accounts, Places, Billing,
+  Social (follow, reaction), Moderation, AI Guest, Relationships (match, Couple, kết nối, follow, chặn, tìm người), Accounts, Places. Còn: Billing (chờ mở bán gói),
   Notifications, Admin (bảng truy vết còn 98 BR chưa có test).
 - [ ] Test đồng thời: đã có đặt cùng chặng plan, gửi tin (một thông báo chưa đọc), follow, reaction, lượt AI Guest, lượt AI Member,
   hai người thích nhau cùng lúc (một match), quẹt trùng, hai người mời Couple nhau cùng lúc. Còn: thanh toán (chờ mở bán gói).

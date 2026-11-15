@@ -12,10 +12,10 @@ public sealed class RelationshipTests(ApiFixture fixture)
     private static Task<int> Notifications(Who who, string type) =>
         ApiClient.Count("select count(*) from notifications where recipient_id = @u and type = @t", ("u", who.Id), ("t", type));
 
-    private static Task<string> MatchStatus(Guid matchId) =>
+    private static Task<string?> MatchStatus(Guid matchId) =>
         ApiFixture.ScalarAsync<string>("select status from matches where id = @id", ("id", matchId));
 
-    private static Task<string> CoupleStatus(Guid coupleId) =>
+    private static Task<string?> CoupleStatus(Guid coupleId) =>
         ApiFixture.ScalarAsync<string>("select status from couples where id = @id", ("id", coupleId));
 
     private static Task<int> Follows(Who from, Who to) => ApiClient.Count(
