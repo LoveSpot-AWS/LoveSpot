@@ -6,7 +6,7 @@ Oct 26, 2026 · @Dac
 
 Mở cuộc trò chuyện mới và dán link của **hai tài liệu** sau, kèm yêu cầu đọc trước khi làm tiếp:
 
-1. **Tài liệu này** (Bàn giao ngữ cảnh): tổng quan, quyết định thiết kế dữ liệu, mã nguồn ERD bản 12, trạng thái tài liệu.
+1. **Tài liệu này** (Bàn giao ngữ cảnh): tổng quan, quyết định thiết kế dữ liệu, mã nguồn ERD bản 13, trạng thái tài liệu.
 2. **[Lovespot – Business Rules](https://claude.ai/artifact/8GUHqxBay9Bzi8AsKpjYFy)**: toàn bộ quy tắc nghiệp vụ đã chốt và danh sách điểm chưa chốt. Đây là nguồn sự thật về quy tắc; khi hai tài liệu khác nhau thì theo Business Rules.
 
 Câu mở đầu gợi ý cho chat mới:
@@ -47,7 +47,7 @@ Business Rules đã xong; bước kế tiếp là cập nhật Use Case Diagram 
 | Tài liệu | Tình trạng |
 | --- | --- |
 | Business Rules | Xong, kèm 22 điểm chưa chốt và các quy tắc Đề xuất chờ duyệt |
-| ERD | Bản 12: mã nguồn và bảng enum ở phần dưới; file Figma "Lovespot-ERD-v11" đã cập nhật lên bản 12 (nên đổi tên file) |
+| ERD | Bản 13: mã nguồn và bảng enum ở phần dưới; file Figma "Lovespot-ERD-v11" đã cập nhật lên bản 12 (nên đổi tên file); hai bảng chat AI của bản 13 chưa vẽ trên Figma |
 | Use Case Diagram | Có bản tổng quan nhưng đã cũ: thiếu mạng xã hội, kết nối, chặn, nhắn tin với Shop; vẫn có cổng thanh toán trong đặt chỗ |
 | Swimlane flow | Có trên Figma; một số flow đã cũ (xem phần cuối) |
 | SRS, đặc tả Use Case, Data Dictionary | Chưa có |
@@ -90,7 +90,7 @@ Những quyết định dưới đây giải thích vì sao ERD có hình dạng
 | Đăng nhập | Amazon Cognito giữ mật khẩu và liên kết Google, Facebook; USERS có cognito\_sub (unique), bỏ password\_hash, không dùng bảng USER\_IDENTITIES. Vai trò và trạng thái tài khoản vẫn đọc từ USERS | Theo kiến trúc AWS đã duyệt; khóa tài khoản có hiệu lực ngay, không phụ thuộc token |
 | Tham số vận hành | Bảng SYSTEM\_SETTINGS dạng key–value (value là JSON) cho các tham số ở SRS mục 12: thời hạn thùng rác, ngưỡng no\_show, ngưỡng Shop hủy đơn, bậc xử phạt, thời hạn lưu nhật ký. Giá và số lượt AI của gói vẫn nằm ở PACKAGES. Bật ghi nhật ký cho bảng này | BR-ADM-12: Admin chỉnh trên web quản trị, không cần triển khai lại |
 | Tạo dòng USERS | Backend tạo dòng USERS ở lần gọi API hoàn tất hồ sơ đầu tiên (ngày sinh, giới tính), kiểm tra đủ 18 tuổi tại đây. Không dùng Lambda Post Confirmation | BR-ACC-14; bớt một Lambda phải quản lý |
-| Kiểm tra lượt AI | Backend (module AiPlans) đếm AI\_REQUESTS trong ngày và so với PACKAGES.ai\_quota trước khi gọi couple-ai-api; couple-ai-api chỉ chấm điểm, chọn quán và gọi Bedrock | BR-AI-02; khác bước 5 của PDF AWS |
+| Kiểm tra lượt AI | Backend (module AiPlans) đếm AI\_REQUESTS trong ngày và so với PACKAGES.ai\_quota trước khi gọi model; từ 15/11/2026 bỏ service couple-ai-api riêng, chính AiPlans lấy địa điểm ứng viên từ database, gọi model (Bedrock ở production) và loại place\_id ngoài danh sách | BR-AI-02; khác bước 5 của PDF AWS |
 | Phạm vi nhật ký | Không bật trigger nhật ký cho SWIPES, REACTIONS, MESSAGES, AI\_REQUESTS, NOTIFICATIONS | BR-ADM-09 |
 | Khóa bản ghi trong nhật ký | AUDIT\_LOGS.record\_id đổi từ uuid sang text: uuid và số ghi nguyên dạng chuỗi (ví dụ SYSTEM\_SETTINGS ghi key, CATEGORIES ghi "5"); khóa ghép ghi JSON các cột khóa theo thứ tự cột, ví dụ {"user\_id":"…","place\_id":"…"}. Trigger đọc khóa chính của bảng, không giả định cột id. Có index (table\_name, record\_id) | BR-ADM-02; các bảng khóa số, khóa chuỗi và khóa ghép vẫn tìm và khôi phục được; đổi lại là mất kiểm tra kiểu uuid |
 | Hồ sơ tài khoản Shop | USERS.gender\_id và birth\_date cho phép trống; CHECK: role = member thì bắt buộc có cả hai | BR-ACC-15 |
@@ -99,9 +99,10 @@ Những quyết định dưới đây giải thích vì sao ERD có hình dạng
 | Cờ tự động | REPORTS thêm cột source (user, system); reporter\_id cho phép trống; CHECK: source = user thì bắt buộc có reporter\_id. target\_type có sẵn user và booking | BR-MOD-14 |
 | Ràng buộc bổ sung (việc 3) | BOOKINGS: unique plan\_item\_id chỉ tính đơn chưa cancelled và chưa rejected. POSTS.rating CHECK 1–5 (số nguyên). SUBSCRIPTIONS: mỗi user tối đa một dòng active. GENDERS seed Nam, Nữ. SHOPS.owner\_user\_id unique, Shop bị từ chối nộp lại trên dòng cũ. CONVERSATIONS CHECK: type shop thì có shop\_id và user2\_id trống, type direct thì ngược lại. COUPLES: user1\_public và user2\_public thay is\_public, chỉ công khai khi cả hai true (BR-MAT-05) | BR-BKG-10, BR-SOC-02, BR-AI-02/03, BR-ACC-03, ERD USERS–SHOPS 1–0..1 |
 | Xóa tài khoản | SHOPS.status thêm closed (Shop tự xóa); unique place\_id chỉ tính pending và approved. BANNED\_IDENTIFIERS (type: email, phone; value\_hash là băm có khóa bí mật) chặn đăng ký lại của tài khoản bị ban đã xóa; không FK, không lưu dữ liệu gốc. ck\_users\_member\_profile cho phép trống ngày sinh, giới tính khi deleted\_at có giá trị | BR-ACC-09, BR-ACC-18, BR-ACC-19 |
+| Trợ lý chat AI | Thêm AI\_CHAT\_CONVERSATIONS (xóa mềm, có nhật ký) và AI\_CHAT\_MESSAGES (role user/assistant, place\_ids là mảng uuid các địa điểm AI gợi ý, ai\_request\_id trỏ về lần gọi AI; không ghi nhật ký như MESSAGES). Chỉ Member có dữ liệu; Guest không lưu. Xóa tài khoản thì xóa hẳn cả hai bảng của người đó. ERD bản 13. | BR-AI-20, BR-AI-21, BR-AI-22, BR-AI-23 |
 | AI cho Guest | AI\_REQUESTS.user\_id cho phép trống với lượt gọi của Guest; thêm client\_ip\_hash (HMAC của IP, không lưu IP gốc) để đếm giới hạn theo IP. CHECK: có user\_id hoặc có client\_ip\_hash. Miễn phí: tham số billing.sales\_enabled = false, ai.guest\_daily\_quota = 3 | BR-AI-01, BR-AI-18, BR-AI-19 |
 
-## Mã nguồn ERD bản 12
+## Mã nguồn ERD bản 13
 
 Đây là bản ERD mới nhất, dạng Mermaid; dán vào chat mới hoặc công cụ hỗ trợ Mermaid để vẽ lại. Các bảng `ENUM_` chỉ là ghi chú giá trị, không phải bảng thật.
 
@@ -171,6 +172,9 @@ erDiagram
   USERS ||--o{ SUBSCRIPTIONS : "dang ky"
   USERS ||--o{ PAYMENTS : "thanh toan"
   SUBSCRIPTIONS ||--o{ PAYMENTS : "duoc tra boi"
+  USERS ||--o{ AI_CHAT_CONVERSATIONS : "tro chuyen voi AI"
+  AI_CHAT_CONVERSATIONS ||--o{ AI_CHAT_MESSAGES : "chua"
+  AI_REQUESTS |o--o| AI_CHAT_MESSAGES : "sinh ra"
   USERS |o--o{ SYSTEM_SETTINGS : "cap nhat"
   AUDIT_LOGS { bigint id PK string table_name text record_id enum action json old_data json new_data enum actor_type uuid actor_id bigint restored_from_log_id text reason datetime created_at }
   USERS { uuid id PK string cognito_sub UK string email UK datetime email_verified_at string phone UK datetime phone_verified_at string full_name string avatar_url int gender_id FK date birth_date text bio enum role enum status datetime deactivated_at datetime created_at datetime updated_at datetime deleted_at }
@@ -214,6 +218,8 @@ erDiagram
   PAYMENTS { uuid id PK uuid user_id FK uuid subscription_id FK int amount string gateway string gateway_txn_id UK enum status datetime paid_at datetime refunded_at datetime created_at datetime updated_at }
   SYSTEM_SETTINGS { string key PK json value text description uuid updated_by FK datetime updated_at }
   BANNED_IDENTIFIERS { bigint id PK enum type string value_hash UK datetime created_at }
+  AI_CHAT_CONVERSATIONS { uuid id PK uuid user_id FK string title datetime created_at datetime updated_at datetime deleted_at }
+  AI_CHAT_MESSAGES { uuid id PK uuid conversation_id FK enum role text content uuid_array place_ids uuid ai_request_id FK datetime created_at }
 ```
 
 **Giá trị enum:**

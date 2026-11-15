@@ -185,6 +185,10 @@ Mọi người dùng đều thuộc một gói, và gói quyết định số l�
 | BR-AI-17 | Plan chung của Couple do cả hai người cùng xem và cùng sửa; Couple kết thúc thì cả hai chỉ còn xem (BR-MAT-15). | Chốt |
 | BR-AI-18 | Giai đoạn hiện tại Lovespot miễn phí: không bán gói, mọi Member dùng gói Free với giới hạn lượt AI mỗi ngày (BR-AI-02, BR-AI-03). Việc bán gói bật lại bằng tham số vận hành do Admin chỉnh (BR-ADM-12); khi đó các quy tắc BR-AI-07 đến BR-AI-14 áp dụng trở lại. | Chốt |
 | BR-AI-19 | Người chưa đăng nhập được dùng AI gợi ý và tạo plan tối đa 3 lượt mỗi ngày cho mỗi địa chỉ IP, tính từ 0 giờ theo giờ Việt Nam; Admin chỉnh được con số này (BR-ADM-12). Chỉ lượt trả được kết quả mới bị tính (BR-AI-15). AI dùng sở thích người dùng nhập tay; kết quả chỉ để xem, không được lưu. | Chốt |
+| BR-AI-20 | Trợ lý chat AI: Guest và Member dùng được; Shop không dùng (như BR-AI-11). Tin chat không trừ lượt AI gợi ý địa điểm và tạo plan (BR-AI-03, BR-AI-19). | Chốt |
+| BR-AI-21 | Guest chat tối đa 10 tin mỗi ngày (giờ Việt Nam) cho mỗi IP, tính theo client\_ip\_hash như BR-AI-19; chỉ đếm lần AI trả lời được. Tham số ai.guest\_chat\_daily\_limit, Admin chỉnh. Guest không có lịch sử chat trên server. | Chốt |
+| BR-AI-22 | Member chat không giới hạn theo ngày, nhưng tối đa 20 tin mỗi phút cho mỗi người để chặn spam. Tham số ai.member\_chat\_per\_minute\_limit, Admin chỉnh. | Chốt |
+| BR-AI-23 | Member có lịch sử chat, xem và xóa được từng cuộc trò chuyện. Khi xóa tài khoản (BR-ACC-09), mọi cuộc trò chuyện và tin chat bị xóa hẳn; ai\_requests vẫn giữ để đếm lượt (BR-AI-05). | Chốt |
 
 ## Đặt chỗ
 
