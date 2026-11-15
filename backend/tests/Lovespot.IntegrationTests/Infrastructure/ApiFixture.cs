@@ -28,9 +28,11 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+        // UseSetting có hiệu lực ngay khi Program.cs đọc cấu hình lúc đăng ký service; ConfigureAppConfiguration thì không
+        // (Program.cs sẽ lấy chuỗi kết nối của appsettings.Development.json, tức database dev).
+        builder.UseSetting("ConnectionStrings:Default", ConnectionString);
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["ConnectionStrings:Default"] = ConnectionString,
             ["Logging:LogLevel:Default"] = "Warning",
             ["Logging:LogLevel:Microsoft.EntityFrameworkCore"] = "Error",
         }));
@@ -49,7 +51,14 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         await ResetSchemaAsync();
         using (var scope = Services.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
+            var target = new NpgsqlConnectionStringBuilder(db.GetConnectionString()).Database;
+            if (target != new NpgsqlConnectionStringBuilder(ConnectionString).Database)
+            {
+                throw new InvalidOperationException($"API trong test đang trỏ tới database '{target}', không phải database test.");
+            }
+
+            await db.MigrateAsync();
         }
 
         foreach (var file in new[] { "001_audit_logs.sql", "002_enable_audit.sql", "dev_seed.sql" })

@@ -210,5 +210,5 @@ Kết luận rà soát (phần B3):
 | GET /api/me/mentions | Default | 401 | D | ✓ | ✓ | B | B | D | D | D | D |
 | DELETE /api/mentions/{id:guid} | Default | 401 | D | ✓ | ✓ | B | B | D | D | D | D |
 | POST /api/me/sign-in | SignedIn | 401 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| POST /api/me/consents/revoke | AccountReadableConsentPending | 401 | D | ✓ | ✓ | B | B | ✓ | ✓ | ✓ | ✓ |
-| POST /api/me/delete | AccountReadableConsentPending | 401 | D | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| POST /api/me/consents/revoke | AccountReadableConsentPending | 401 | D | ✓ | ✓ | B | B | ✓ | ✓ | D | ✓ |
+| POST /api/me/delete | AccountReadableConsentPending | 401 | D | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | D | ✓ |

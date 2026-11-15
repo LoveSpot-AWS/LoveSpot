@@ -6,6 +6,7 @@
     <Project Path="src/Lovespot.Tools/Lovespot.Tools.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Lovespot.IntegrationTests/Lovespot.IntegrationTests.csproj" />
     <Project Path="tests/Lovespot.UnitTests/Lovespot.UnitTests.csproj" />
   </Folder>
 </Solution>

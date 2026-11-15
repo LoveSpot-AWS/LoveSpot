@@ -128,7 +128,7 @@ public sealed class ApiClient(ApiFixture fixture)
         var email = $"{sub}@test.lovespot";
         var token = await Token(sub, email);
         var account = (await Post("/api/shop/account", token, new { fullName = $"T chủ {name}", policyVersion = "dev-1" })).Ok();
-        var owner = new Who(token, Guid.Parse(account.Id), sub, email);
+        var owner = new Who(token, Guid.Parse(account["userId"].GetString()!), sub, email);
         var place = await Place(owner, $"Quán {name}");
         var shopId = (await Post("/api/shop/registration", token, new { placeId = place, businessName = $"Quán {name}", licenseNo = "GP-1" })).Ok().Id;
         (await Post($"/api/admin/shops/{shopId}/approve", (await Admin()).Token)).Ok();

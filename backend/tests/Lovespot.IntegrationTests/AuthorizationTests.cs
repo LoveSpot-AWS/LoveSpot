@@ -68,11 +68,17 @@ public sealed class AuthorizationMatrixTests(ApiFixture fixture)
             ["itemId"] = "00000000-0000-0000-0000-0000000000b4",
         };
 
-        // Gọi sau cùng: đổi trạng thái chính người gọi.
-        static bool Last(Endpoint e) => e.Path is "/api/me/sign-in" or "/api/me/consents/revoke" or "/api/me/delete";
+        // Gọi sau cùng vì đổi trạng thái chính người gọi. sign-in cuối cùng: đăng nhập lại mở tài khoản tự khóa, gọi trước thì
+        // DE thành active và không còn kiểm được revoke, delete với tài khoản tự khóa.
+        static int Last(Endpoint e) => e.Path switch
+        {
+            "/api/me/consents/revoke" or "/api/me/delete" => 1,
+            "/api/me/sign-in" => 2,
+            _ => 0,
+        };
         var endpoints = Endpoints(fixture)
             .Where(e => !e.Path.StartsWith("/api/dev/") && e.Path != "/api/billing/gateway/ipn")
-            .OrderBy(e => Last(e) ? 1 : 0).ToList();
+            .OrderBy(Last).ToList();
         Assert.True(endpoints.Count > 170, $"Chỉ thấy {endpoints.Count} endpoint");
 
         var failures = new List<string>();
