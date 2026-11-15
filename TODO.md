@@ -110,8 +110,8 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
 - [x] Test khôi phục với 5 loại xung đột (đã bị sửa tiếp, trùng giá trị duy nhất, thiếu dữ liệu cha, đổi cấu trúc, mâu thuẫn nghiệp vụ)
   và kế hoạch cũ phải xem trước lại (`AdminTests`). Đổi cấu trúc mô phỏng bằng một dòng nhật ký chèn thêm.
 - [ ] GitHub Actions: build, unit, integration (service container PostgreSQL 16 và 18), khóa giả qua biến môi trường của workflow.
-- [x] Báo cáo độ phủ Business theo module: `docs/coverage-business.md`, sinh bằng `scripts/coverage-business.js` (15/11/2026: dòng 73.8%,
-  nhánh 57.7%). Thấp nhất: Jobs, Billing (chờ mở bán gói), AiPlans/PlanService, Admin/AdminUserService, Moderation.
+- [x] Báo cáo độ phủ Business theo module: `docs/coverage-business.md`, sinh bằng `scripts/coverage-business.js` (15/11/2026: dòng 79.2%,
+  nhánh 62.6%; Jobs 90%, Moderation 79%, AiPlans 95%). Thấp nhất: Billing (chờ mở bán gói), Admin/AdminUserService, Messaging.
 
 ## FE web/ (frontend nhóm, đã nối API 12/11/2026)
 
