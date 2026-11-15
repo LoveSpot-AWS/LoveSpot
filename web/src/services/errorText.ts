@@ -22,6 +22,7 @@ const MESSAGES: Record<string, string> = {
   MOD_APPEAL_LIMIT: 'Xử phạt này đã kháng nghị đủ 3 lần, không gửi thêm được.',
   MOD_SANCTION_NOT_FOUND: 'Không tìm thấy xử phạt.',
   MOD_SANCTION_NOT_ACTIVE: 'Xử phạt này không còn hiệu lực.',
+  MOD_ALREADY_LIFTED: 'Xử phạt này đã được gỡ.',
   // Plan
   AI_PLAN_NOT_FOUND: 'Không tìm thấy plan.',
   AI_PLAN_READ_ONLY: 'Couple đã kết thúc, plan chung chỉ còn xem.',

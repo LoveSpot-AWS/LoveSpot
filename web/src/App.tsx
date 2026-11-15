@@ -18,6 +18,7 @@ import { Restaurant, Itinerary } from './types';
 import { go, parseRoute, type Route, type View } from './routing';
 import { PlacesPage } from './components/places/PlacesPage';
 import { PlaceDetailPage } from './components/places/PlaceDetailPage';
+import { RestrictedPage } from './components/account/RestrictedPage';
 import { ArrowRight } from 'lucide-react';
 
 export function App() {
@@ -62,7 +63,7 @@ export function App() {
   }, []);
 
   // Phiên đăng nhập: chưa có hồ sơ hoặc chưa đồng ý chính sách mới thì hiện bước tương ứng.
-  const { needsProfile, needsConsent, isDemo } = useAuth();
+  const { needsProfile, needsConsent, isRestricted, isDemo } = useAuth();
 
   // Trang chủ: quán nổi bật (BR-PLC-20) và ba quán cho thẻ hero (GET /api/places).
   const [featuredPlaces, setFeaturedPlaces] = useState<Restaurant[]>([]);
@@ -111,6 +112,16 @@ export function App() {
       <>
         {isDemo && <DemoBanner />}
         <OnboardingPage mode={needsProfile ? 'profile' : 'consent'} onDone={() => handleNavigate('home')} />
+      </>
+    );
+  }
+
+  // BR-MOD-09: tài khoản bị khóa chỉ vào được màn hình giới hạn (lý do, thời hạn, kháng nghị).
+  if (isRestricted) {
+    return (
+      <>
+        {isDemo && <DemoBanner />}
+        <RestrictedPage />
       </>
     );
   }

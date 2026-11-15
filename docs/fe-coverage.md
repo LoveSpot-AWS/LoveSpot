@@ -27,9 +27,9 @@ không cần màn hình nên không đếm.
 | UC-MAT (12) | 0 | 0 | 12 | Chưa có ghép đôi, Couple, kết nối, follow, chặn, tìm người |
 | UC-MSG (4) | 0 | 0 | 4 | Chưa có nhắn tin, chưa nối SignalR |
 | UC-BKG (5, không tính UC-BKG-06 định kỳ) | 0 | 0 | 5 | Chưa có đặt chỗ |
-| UC-MOD (7, không tính UC-MOD-08 định kỳ) | 0 | 0 | 7 | Chưa có báo cáo, màn hình giới hạn, kháng nghị, phía Staff |
+| UC-MOD (7, không tính UC-MOD-08 định kỳ) | 1 | 0 | 6 | Có màn hình giới hạn và kháng nghị; chưa có báo cáo, phía Staff |
 | UC-ADM (4) | 0 | 0 | 4 | `admin/` mới có khung menu và danh sách địa điểm; chưa deploy |
-| **Tổng (66)** | **4** | **6** | **56** | |
+| **Tổng (66)** | **5** | **6** | **55** | |
 
 ## Bản đồ hiện có
 
@@ -55,7 +55,7 @@ Trong mỗi nhóm, use case xếp theo thứ tự nên làm.
 | UC | Tên | Trạng thái | Màn hình (route) | API đã nối | Còn thiếu |
 | --- | --- | --- | --- | --- | --- |
 | UC-ACC-01 | Đăng ký | Có | `#register` (`AuthPage`) → `OnboardingPage` | Cognito (Amplify) hoặc `POST /api/demo/token`, `/api/dev/token`; `POST /api/me/sign-in`; `GET /api/genders`, `/api/interests`, `/api/policy`; `POST /api/me/profile` | Google, Facebook (BR-ACC-13) |
-| UC-ACC-02 | Đăng nhập | Có | `#login` (`AuthPage`) | Như trên; `POST /api/me/consents` (đồng ý chính sách mới) | Google, Facebook; người bị khóa vào được app nhưng mọi API báo 403, chưa có màn hình giới hạn (xem UC-MOD-06) |
+| UC-ACC-02 | Đăng nhập | Có | `#login` (`AuthPage`) | Như trên; `POST /api/me/consents` (đồng ý chính sách mới) | Google, Facebook. Người bị khóa vào màn hình giới hạn (UC-MOD-06) |
 | UC-PLC-01 | Xem bản đồ và địa điểm | Có | `#places` (`PlacesPage`: bộ lọc `FilterBar`, danh sách, `PlaceMap`), `#place/<id>` (`PlaceDetailPage`) | `GET /api/places` (lọc `q`, danh mục, tag, giá, khung bản đồ), `/api/categories`, `/api/place-tags`, `/api/places/{id}`, `/api/places/{id}/posts` | e2e `e2e/places.spec.ts` |
 | UC-PLC-02 | Chỉ đường | Một phần | Nút "Chỉ đường" ở `#place/<id>`; `#itinerary`: `ManualRouteMapView`, `ItineraryMap` | Không (link Google Maps) | SRS ghi "Map Service trả lộ trình"; hiện mở chỉ đường của Google Maps tới tọa độ quán |
 | UC-PLC-03 | Lưu địa điểm | Có | Nút lưu ở `#place/<id>` và `#itinerary`; tab "Yêu thích" ở `#profile` | `GET`, `PUT`, `DELETE /api/me/saved-places` | Nút lưu trong `DetailModal` của trang chủ |
@@ -64,7 +64,7 @@ Trong mỗi nhóm, use case xếp theo thứ tự nên làm.
 | UC-AI-03 | Quản lý plan | Một phần | Tab "Lịch trình" ở `#profile` | `GET /api/plans?scope=mine`, `GET`, `DELETE /api/plans/{id}` | Sửa chặng, giờ, ghi chú, thứ tự (`PATCH`, `PUT .../items`); plan chung Couple (`scope=couple`); chia sẻ lên tường; đặt chỗ từ chặng |
 | UC-ACC-04 | Cập nhật hồ sơ | Một phần | `#profile` | `GET /api/me`, `PATCH /api/me/profile` | Chỉ sửa giới thiệu và ảnh đại diện (ô URL, biến tên là `editPhone`); thiếu sở thích, giới tính muốn tìm, số điện thoại; tải ảnh chờ S3 |
 | UC-ACC-03 | Quên mật khẩu | Một phần | `#login` → "Quên mật khẩu?" | Cognito (`resetPassword`) | Chỉ khi bật Cognito (Demo ẩn nút); chỉ qua email |
-| UC-MOD-06 | Gửi kháng nghị (màn hình giới hạn) | Chưa có | – | – | `SignInResultDto.restriction` có lý do, thời hạn nhưng web bỏ qua; cần màn hình giới hạn + `GET /api/me/sanctions`, `POST /api/me/sanctions/{id}/appeals` (BR-MOD-09) |
+| UC-MOD-06 | Gửi kháng nghị (màn hình giới hạn) | Có | Tự hiện khi tài khoản `suspended`, `banned` (`RestrictedPage`), mọi route khác bị thay | `POST /api/me/sign-in` (`restriction`), `GET /api/me/sanctions`, `POST /api/me/sanctions/{id}/appeals` | Bị khóa giữa lúc dùng: API trả `ACC_RESTRICTED` thì tự chuyển sang màn hình này. e2e `e2e/restricted.spec.ts` |
 | UC-ACC-06 | Tự khóa tài khoản | Chưa có | – | – | `POST /api/me/deactivate` (hỏi đồng ý hủy đơn sắp tới) |
 | UC-ACC-07 | Xóa tài khoản | Chưa có | – | – | `POST /api/me/delete` |
 | UC-ACC-05 | Rút lại đồng ý | Chưa có | – | – | `POST /api/me/consents/revoke` |

@@ -35,6 +35,12 @@ interface AuthContextType {
   needsProfile: boolean;
   /** Đã có hồ sơ nhưng phải đồng ý phiên bản chính sách hiện hành. */
   needsConsent: boolean;
+  /**
+   * Tài khoản đang bị khóa có thời hạn hoặc vĩnh viễn (BR-MOD-09): chỉ vào được màn hình giới hạn (lý do, thời hạn, kháng nghị).
+   * restriction là xử phạt khóa mới nhất đang hiệu lực, lấy từ kết quả sign-in.
+   */
+  isRestricted: boolean;
+  restriction: SignInResult['restriction'] | null;
   /** Staging bật chế độ Demo: hiện dải "DEMO – dữ liệu thử". */
   isDemo: boolean;
   /** Cách đăng nhập của môi trường: cognito (mật khẩu thật), demo (mã truy cập chung), dev (không mật khẩu). */
@@ -101,6 +107,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (event.type === 'LOGOUT') {
         setSession(null);
         setUser(null);
+      } else if (event.type === 'RESTRICTED') {
+        // Bị khóa trong lúc đang dùng: đọc lại trạng thái để chuyển sang màn hình giới hạn.
+        void refreshSession();
       }
     });
     return () => {
@@ -142,6 +151,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const needsProfile = Boolean(session && !session.profileCompleted);
   const needsConsent = Boolean(session?.profileCompleted && session.consentRequired);
+  const isRestricted = Boolean(session?.profileCompleted && (session.status === 'suspended' || session.status === 'banned'));
 
   return (
     <AuthContext.Provider
@@ -151,6 +161,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         needsProfile,
         needsConsent,
+        isRestricted,
+        restriction: session?.restriction ?? null,
         isDemo,
         authMode,
         login,

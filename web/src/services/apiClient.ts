@@ -59,7 +59,8 @@ export function clearAccessToken(): void {
   setAccessToken(null);
 }
 
-type AuthEvent = { type: 'LOGIN' | 'LOGOUT' | 'REFRESH'; token?: string | null };
+/** RESTRICTED: API báo tài khoản vừa bị khóa (ACC_RESTRICTED) khi đang dùng; AuthContext gọi sign-in lại để hiện màn hình giới hạn. */
+type AuthEvent = { type: 'LOGIN' | 'LOGOUT' | 'REFRESH' | 'RESTRICTED'; token?: string | null };
 type AuthEventListener = (event: AuthEvent) => void;
 const authListeners: Set<AuthEventListener> = new Set();
 
@@ -155,7 +156,11 @@ export async function fetchWithAuth<T = unknown>(url: string, options: RequestIn
     if (response.status === 401 && token) {
       clearAccessToken();
     }
-    throw await toApiError(response);
+    const error = await toApiError(response);
+    if (error.errorCode === 'ACC_RESTRICTED') {
+      notifyAuthListeners({ type: 'RESTRICTED' });
+    }
+    throw error;
   }
 
   if (response.status === 204) {
