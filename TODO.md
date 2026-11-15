@@ -64,7 +64,7 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
   gọi với username = `sub` (pool đăng nhập bằng email nên username là UUID trùng `sub`; kiểm tra bằng AdminGetUser, nếu khác thì
   cần thêm quyền ListUsers: báo trước). Credential lấy từ role của máy qua IMDSv2, quyền ở inline policy
   `lovespot-staging-cognito-admin`. Hiện Development dùng bản giả (`Identity:Admin = Fake`, không chạy được ở môi trường khác).
-- [ ] `scripts/link-cognito-user.sh`: liên kết Staff/Admin seed với tài khoản Cognito (AdminCreateUser hoặc AdminGetUser, rồi ghi
+- [x] `scripts/link-cognito-user.sh`: liên kết Staff/Admin seed với tài khoản Cognito (AdminCreateUser hoặc AdminGetUser, rồi ghi
   `cognito_sub`). Cần AWS CLI trên máy (`sudo snap install aws-cli --classic`).
 - [x] Web: đăng ký, xác nhận mã email (gửi lại mã), đăng nhập SRP, quên mật khẩu (chỉ qua email), đổi mật khẩu tạm lần đầu (Staff);
   lỗi báo chung chung. Chế độ lấy từ `GET /api/auth/config`; Dev, Demo giữ như cũ.

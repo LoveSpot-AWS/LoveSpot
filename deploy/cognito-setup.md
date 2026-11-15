@@ -260,9 +260,11 @@ Không chạy `aws configure`, không tạo access key: CLI tự lấy credentia
 
 ### F2. Liên kết và thử
 
-1. Liên kết Staff/Admin seed: `bash ~/lovespot/scripts/link-cognito-user.sh <email>` tạo tài khoản Cognito (gửi mật khẩu tạm qua
-   email) hoặc tìm tài khoản đã có, rồi ghi `cognito_sub` vào dòng `users` có email đó. Member seed giữ nguyên (đăng nhập Demo cũ
-   không còn; muốn dùng thì đăng ký bằng email thật).
+1. Liên kết Staff/Admin seed (và tài khoản demo nào muốn giữ): `bash ~/lovespot/scripts/link-cognito-user.sh <email>` tìm dòng
+   `users` có email đó, tìm tài khoản Cognito theo email (chưa có thì tạo, Cognito gửi mật khẩu tạm qua email), rồi ghi
+   `cognito_sub`; nhật ký ghi người thực hiện `import`. Email seed phải là email thật nhận được thư (đổi email của dòng seed trước
+   nếu cần). Chạy lại không đổi gì; `sub` đã gắn tài khoản khác thì dừng. Tài khoản không liên kết thì không đăng nhập được bằng
+   Cognito (muốn dùng thì đăng ký bằng email thật). Test của script: `bash deploy/tests/link-cognito-user.test.sh` (máy dev).
 2. Thử: đăng ký bằng email thật → nhận mã → xác nhận → hoàn tất hồ sơ; đăng xuất, đăng nhập lại; quên mật khẩu; Admin tạo Staff →
    Staff nhận mật khẩu tạm → đổi mật khẩu ở lần đầu.
 
