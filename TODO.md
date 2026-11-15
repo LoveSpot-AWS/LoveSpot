@@ -68,8 +68,11 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
   `cognito_sub`). Cần AWS CLI trên máy (`sudo snap install aws-cli --classic`).
 - [x] Web: đăng ký, xác nhận mã email (gửi lại mã), đăng nhập SRP, quên mật khẩu (chỉ qua email), đổi mật khẩu tạm lần đầu (Staff);
   lỗi báo chung chung. Chế độ lấy từ `GET /api/auth/config`; Dev, Demo giữ như cũ.
-- [ ] Web: đổi mật khẩu khi đã đăng nhập (màn hình tài khoản chưa có); Content-Security-Policy cho token trong `localStorage`
-  (rà Leaflet, font, ảnh trước khi bật để không hỏng staging); tách chunk Amplify (bundle 1 MB, cảnh báo của Vite).
+- [ ] Web: đổi mật khẩu khi đã đăng nhập (màn hình tài khoản chưa có).
+- [ ] Content-Security-Policy: đang gửi ở chế độ `Report-Only` từ Caddy (15/11/2026, `docs/deploy-staging.md` mục 11). Chuyển sang
+  chặn thật khi chủ dự án duyệt, sau khi console không còn vi phạm; có S3 thì thu hẹp `img-src` (đang là `https:`).
+- [ ] Tách Amplify khỏi bundle chính (bundle 1 MB, cảnh báo của Vite): nạp `services/cognitoAuth.ts` bằng `import()` động khi
+  `GET /api/auth/config` trả `cognito`, và `React.lazy` cho `AuthPage`; đã đề xuất, chưa làm.
 
 ## Khi chốt nơi lưu ảnh (S3)
 

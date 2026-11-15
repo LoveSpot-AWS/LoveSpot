@@ -379,3 +379,68 @@ Các lệnh dưới đây chạy trong `~/lovespot`; `dc` là viết tắt của
 | Sau reboot container không chạy | `systemctl status docker`; `dc ps -a`; `dc up -d --no-build` |
 | Ổ đầy | `df -h`; `docker system df`; `docker image prune -f`; xem `~/backups`, `~/deploy-logs` |
 | Còn image `lovespot-staging-*:latest` (hoặc tag SHA cũ hơn 3 lần deploy) | Document trên AWS còn phiên bản đọc bảng `docker image ls` (không xóa được gì với Docker 29): tạo phiên bản mới (`deploy/aws-setup.md` mục E). Xóa ngay bằng tay: `docker image rm lovespot-staging-migrate:latest lovespot-staging-api:latest lovespot-staging-web:latest` |
+
+## 11. Content-Security-Policy (đang ở chế độ chỉ báo cáo)
+
+Caddy (`deploy/Caddyfile`) gửi header **`Content-Security-Policy-Report-Only`** cho mọi trang: trình duyệt **không chặn gì**, chỉ ghi
+vi phạm vào console. Mục đích: token đăng nhập Cognito nằm trong `localStorage`, nên nếu trang bị chèn script lạ thì token bị lộ;
+CSP chặn script lạ và chặn gửi dữ liệu ra địa chỉ ngoài danh sách. Chính sách không có `'unsafe-inline'`, `'unsafe-eval'` cho script.
+
+### Nguồn được phép và lý do
+
+| Chỉ thị | Cho phép | Web dùng ở đâu |
+| --- | --- | --- |
+| `script-src` | `'self'` | Bản build của Vite: một file JS, không có script inline |
+| `style-src` | `'self'`, `fonts.googleapis.com` | CSS của bản build (Tailwind, Leaflet); Google Fonts trong `index.html` |
+| `style-src-attr` | `'unsafe-inline'` | Marker và popup bản đồ (`ItineraryMap.tsx`, `ManualRouteMapView.tsx`) dựng HTML có thuộc tính `style="..."`. Chỉ áp dụng cho thuộc tính style; thẻ `<style>` inline vẫn bị cấm. `style={{...}}` của React gán qua JS nên không tính |
+| `font-src` | `'self'`, `fonts.gstatic.com` | File font của Google Fonts |
+| `img-src` | `'self'`, `data:`, `blob:`, `https:` | Ảnh bài viết, ảnh đại diện là URL https bất kỳ do người dùng nhập (chưa có S3); ảnh Unsplash ở trang chủ; ô bản đồ `*.tile.openstreetmap.fr`, `server.arcgisonline.com`; poster video; favicon `data:` |
+| `media-src` | `'self'`, `assets.mixkit.co` | Video nền trang chủ (`HeroSection.tsx`) |
+| `connect-src` | `'self'`, `cognito-idp.<region>.amazonaws.com` | API và SignalR cùng origin; Amplify gọi Cognito user pool. Region ghi cứng `ap-southeast-1` trong Caddyfile (đổi pool sang region khác thì sửa). Không có `cognito-identity`: web không dùng identity pool |
+| `frame-ancestors`, `frame-src`, `object-src` | `'none'` | Không cho trang khác nhúng web, web không nhúng trang nào |
+| `base-uri`, `form-action`, `worker-src`, `default-src` | `'self'` | |
+
+Link mở Google Maps là chuyển trang, CSP không quản. Ảnh `http://` bị trình duyệt chặn sẵn vì trang chạy HTTPS (mixed content).
+
+### Đọc vi phạm
+
+1. Mở staging bằng Chrome hoặc Edge, bấm F12 → tab **Console** (Firefox: tab Console, bật mục "Errors/Warnings").
+2. Đi qua các màn hình: trang chủ, bản đồ và lịch trình (mở popup của marker), đăng ký, đăng nhập, quên mật khẩu, bảng tin có ảnh.
+3. Mỗi vi phạm là một dòng bắt đầu bằng `[Report Only]`, ví dụ:
+   `[Report Only] Refused to load the image 'https://…' because it violates the following Content Security Policy directive: "img-src …"`.
+   Dòng này cho biết **địa chỉ bị từ chối** và **chỉ thị** vi phạm. Vì đang ở chế độ báo cáo, trang vẫn chạy bình thường.
+4. Với mỗi dòng: nguồn là của web (thư viện, ảnh, font của nhóm) thì thêm đúng host đó vào đúng chỉ thị trong `deploy/Caddyfile`.
+   Nguồn do tiện ích trình duyệt chèn vào (thường có dạng `chrome-extension://…`) thì bỏ qua; mở cửa sổ ẩn danh (không có tiện
+   ích) để loại các dòng này. Địa chỉ không rõ nguồn gốc thì báo lại để rà.
+
+Kiểm header đang gửi: mở DevTools → tab **Network** → bấm request đầu tiên (trang `/`) → **Response Headers**, tìm
+`content-security-policy-report-only`.
+
+### Áp dụng thay đổi của Caddyfile (bắt buộc làm tay, kể cả lần đầu bật header này)
+
+Auto-deploy **không** khởi động lại Caddy khi chỉ `deploy/Caddyfile` đổi, và chỉ chờ `api`, `web` healthy, không kiểm Caddy. Caddyfile
+sai cú pháp mà khởi động lại thì web không vào được, nên luôn **kiểm cú pháp trước** bằng một container tạm (không đụng Caddy đang chạy):
+
+```bash
+cd ~/lovespot
+dc() { docker compose -f docker-compose.staging.yml --env-file .env.staging "$@"; }
+docker run --rm -e SITE_ADDRESS=:80 -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 \
+  caddy validate --config /etc/caddy/Caddyfile        # phải in "Valid configuration"
+dc restart caddy                                      # chỉ chạy khi dòng trên báo Valid
+dc ps caddy                                           # STATUS là Up, không phải Restarting
+```
+
+Báo lỗi ở bước validate: không restart, bản đang chạy vẫn dùng cấu hình cũ; sửa file (hoặc `git checkout` về bản trước) rồi kiểm lại.
+Lỡ restart mà Caddy `Restarting` liên tục: `git checkout <SHA trước> -- deploy/Caddyfile && dc restart caddy`.
+Lưu ý: máy khởi động lại hoặc `dc down`/`dc up` cũng nạp Caddyfile mới, nên sau mỗi lần deploy có sửa Caddyfile hãy chạy bước kiểm ở trên.
+
+### Chuyển sang chặn thật (chỉ làm khi đã được duyệt)
+
+1. Chạy ở chế độ báo cáo ít nhất vài ngày, cả khi đã bật Cognito; đi hết các màn hình ở bước "Đọc vi phạm" trên Chrome, Firefox và
+   Safari (điện thoại). Console không còn dòng `[Report Only]` nào của web.
+2. Trong `deploy/Caddyfile`, đổi tên header `Content-Security-Policy-Report-Only` thành `Content-Security-Policy` (giữ nguyên giá trị).
+3. Deploy, rồi kiểm cú pháp và `dc restart caddy` như mục trên; mở lại các màn hình: lúc này vi phạm hiện là `Refused to …` không có
+   `[Report Only]` và **bị chặn thật**.
+4. Có màn hình hỏng: đổi lại tên header về `-Report-Only`, kiểm cú pháp, restart Caddy (quay lại ngay, không cần rollback bản), sửa
+   chính sách, thử lại.
+5. Sau khi có S3: thu `img-src` từ `https:` về đúng bucket/CDN của nhóm cùng các host bản đồ, Unsplash.

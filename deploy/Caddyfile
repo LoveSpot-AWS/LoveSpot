@@ -26,5 +26,18 @@
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
+
+		# Content-Security-Policy ở chế độ CHỈ BÁO CÁO: trình duyệt không chặn gì, chỉ ghi vi phạm vào console.
+		# Cách đọc vi phạm và bước chuyển sang chặn thật: docs/deploy-staging.md mục 11. Chưa đổi tên header khi chưa được duyệt.
+		# - script-src 'self': bản build không có script inline; không dùng 'unsafe-inline', 'unsafe-eval'.
+		# - style-src: CSS của bản build và Google Fonts. style-src-attr 'unsafe-inline': popup, marker của bản đồ (Leaflet) dựng
+		#   HTML có thuộc tính style; chỉ cho thuộc tính style, thẻ <style> inline vẫn bị cấm.
+		# - img-src https:: ảnh bài viết, ảnh đại diện đang là URL https bất kỳ do người dùng nhập (chưa có S3), cùng ảnh
+		#   Unsplash, ô bản đồ (tile.openstreetmap.fr, server.arcgisonline.com), ảnh poster video. Có S3 thì thu hẹp lại.
+		# - media-src: video nền trang chủ (assets.mixkit.co).
+		# - connect-src: API, SignalR cùng origin và Cognito user pool ap-southeast-1 (Amplify, SRP); đổi region của pool thì sửa
+		#   ở đây. Không có cognito-identity: web không dùng identity pool.
+		# Deploy không tự khởi động lại Caddy: sau khi sửa file này phải kiểm cú pháp rồi restart (docs/deploy-staging.md mục 11).
+		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' https://assets.mixkit.co; connect-src 'self' https://cognito-idp.ap-southeast-1.amazonaws.com; worker-src 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
 	}
 }
