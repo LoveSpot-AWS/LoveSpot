@@ -112,6 +112,28 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
 - [ ] GitHub Actions: build, unit, integration (service container PostgreSQL 16 và 18), khóa giả qua biến môi trường của workflow.
 - [x] Báo cáo độ phủ Business theo module: `docs/coverage-business.md`, sinh bằng `scripts/coverage-business.js` (15/11/2026: dòng 79.2%,
   nhánh 62.6%; Jobs 90%, Moderation 79%, AiPlans 95%). Thấp nhất: Billing (chờ mở bán gói), Admin/AdminUserService, Messaging.
+- [ ] Tạm dừng Phần C (15/11/2026). 35 quy tắc ⚠️ trong `docs/BR-traceability.md` (có cài đặt, chưa có test nhắc mã BR), chia nhóm:
+  - **(a) Test được bằng integration test, chưa làm (26):**
+    - Tài khoản: BR-ACC-03 (danh mục giới tính mở rộng được), BR-ACC-04 (bốn trạng thái tài khoản).
+    - Nhắn tin: BR-MSG-04 (một cuộc trò chuyện mỗi khách mỗi Shop, tin của Shop mang tên quán), BR-MSG-05 (server từ chối tin khi
+      thiếu quyền), BR-MSG-06 (xóa mềm, tin đã báo cáo vẫn còn), BR-MSG-07 (Staff chỉ xem 5 tin trước, 5 tin sau), BR-MSG-08 (nhắn
+      Shop không cần đặt chỗ), BR-MSG-09 (Shop chỉ nhắn khách đã nhắn trước hoặc có đơn), BR-MSG-10 (Shop hoặc khách bị khóa thì chỉ
+      xem), BR-MSG-12 (API trả tin đã xóa đúng vị trí, ẩn nội dung).
+    - Địa điểm, bảng tin: BR-PLC-20 (quán nổi bật theo hoạt động 30 ngày), BR-SOC-01 (bài hiện ngay), BR-SOC-07 (thùng rác 30 ngày,
+      bài bị Staff ẩn không tự khôi phục), BR-SOC-10 (scope `all`, `following` của bảng tin), BR-SOC-11 (ai xóa được bình luận,
+      hai cấp, gốc đã xóa còn trả lời).
+    - AI: BR-AI-05 (mọi lần gọi được lưu); BR-AI-04, BR-AI-07, BR-AI-10 (thuộc module Billing: nhắc nâng cấp khi mở bán, gói không
+      xóa chỉ ngừng bán, sửa lượt AI áp dụng ngay) làm cùng Billing.
+    - Đặt chỗ: BR-BKG-01 (người đặt phải active), BR-BKG-03 (mức cọc chốt lúc đặt), BR-BKG-06 (Shop xác nhận không thời hạn),
+      BR-BKG-11 (done, no_show chỉ sau giờ hẹn), BR-BKG-12 (báo cáo đơn, Staff xem đơn kèm cuộc trò chuyện).
+    - Kiểm duyệt, quản trị: BR-MOD-02 (báo cáo địa điểm sai thì sửa hoặc ẩn, không phạt ai), BR-MOD-06 (số lần vi phạm cho Staff),
+      BR-MOD-11 (xử phạt từ tin, bài của Shop rơi vào tài khoản Shop), BR-MOD-15 (danh mục loại lỗi ban đầu), BR-ADM-01 (Admin có
+      mọi quyền của Staff).
+  - **(b) Chỉ test được ở giao diện hoặc e2e web (1):** BR-BKG-04 (không có chức năng thu, giữ, hoàn cọc; kiểm bằng rà màn hình).
+    Phần hiển thị của BR-MSG-05 (ẩn ô nhập), BR-MSG-12 (dòng "Tin nhắn đã bị xóa"), BR-SOC-10 (tab mặc định, Guest chỉ có tab "Tất
+    cả"), BR-SOC-11 (dòng "Bình luận đã bị xóa") cũng cần e2e web; phần API của chúng ở nhóm (a).
+  - **(c) Phụ thuộc dịch vụ chưa có (5):** BR-ACC-13 (đăng nhập Google, Facebook qua Cognito); BR-AI-08, BR-AI-09, BR-AI-12, BR-AI-14
+    (cổng thanh toán thật: thanh toán lại, không hoàn một phần, cộng dồn thời hạn, kiểm tra giao dịch chờ quá 30 phút).
 
 ## FE web/ (frontend nhóm, đã nối API 12/11/2026)
 
