@@ -109,12 +109,49 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
 
+  # Integration test trên PostgreSQL 16 (cùng bản với staging), chạy trong service container chỉ sống trong job này.
+  # Mật khẩu dưới đây là mật khẩu tạm của container đó, không dùng ở đâu khác; khóa giả lấy từ appsettings.Development.json.
+  integration-test:
+    name: Integration test
+    needs: [resolve, build-test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lovespot
+          POSTGRES_PASSWORD: ci-temp-only
+          POSTGRES_DB: lovespot_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lovespot -d lovespot_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      LOVESPOT_TEST_DB: Host=localhost;Port=5432;Database=lovespot_test;Username=lovespot;Password=ci-temp-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Backend integration test
+        working-directory: backend
+        run: |
+          dotnet build tests/Lovespot.IntegrationTests/Lovespot.IntegrationTests.csproj -c Release
+          dotnet test tests/Lovespot.IntegrationTests/Lovespot.IntegrationTests.csproj -c Release --no-build \
+            --logger "console;verbosity=normal"
+
   deploy:
     name: Deploy qua SSM
-    needs: [resolve, build-test]
+    needs: [resolve, build-test, integration-test]
+    # Có chạy test thì phải qua cả unit test và integration test; bỏ qua test (rollback) thì cả hai cùng skipped.
     if: >-
       always() && needs.resolve.result == 'success'
       && (needs.build-test.result == 'success' || needs.build-test.result == 'skipped')
+      && (needs.integration-test.result == 'success' || needs.integration-test.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
