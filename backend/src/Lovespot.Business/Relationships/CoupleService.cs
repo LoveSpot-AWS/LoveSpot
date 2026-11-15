@@ -69,6 +69,8 @@ public sealed class CoupleService(
     /// <summary>
     /// BR-MAT-04: chỉ mời người đang match, hoặc người từng là Couple với mình (BR-MAT-17).
     /// BR-MAT-12: một trong hai đã có Couple active thì không gửi được. BR-MAT-13: mỗi cặp một lời mời đang chờ.
+    /// Lấy cùng khóa theo từng người như AcceptInvitationAsync (thứ tự id tăng dần) rồi mới kiểm tra: lời mời mới gửi đúng lúc
+    /// một lời mời khác của một trong hai người đang được chấp nhận thì chạy sau, thấy Couple active và bị từ chối.
     /// </summary>
     public async Task<CoupleInvitationDto> InviteAsync(UserTargetRequest request, CancellationToken ct)
     {
@@ -80,40 +82,45 @@ public sealed class CoupleService(
         }
 
         var target = await guard.GetVisibleMemberAsync(me, request.UserId, ct);
-
-        var match = await relationships.GetMatchForPairForUpdateAsync(me, target.Id, ct);
-        if (match?.Status != MatchStatus.Active
-            && !await relationships.AnyCoupleBetweenAsync(me, target.Id, CoupleStatus.Ended, ct))
-        {
-            throw new ConflictException(
-                "MAT_COUPLE_NOT_ELIGIBLE", "Chỉ mời được người đang match hoặc người từng là Couple với bạn.");
-        }
-
-        if (await relationships.AnyCoupleOfUsersAsync([me, target.Id], CoupleStatus.Active, ct))
-        {
-            throw AlreadyInCouple();
-        }
-
-        if ((await relationships.GetCouplesBetweenForUpdateAsync(me, target.Id, [CoupleStatus.Pending], ct)).Count > 0)
-        {
-            throw InvitePending();
-        }
-
-        var couple = new Couple
-        {
-            User1Id = me,
-            User2Id = target.Id,
-            RequestedBy = me,
-            Status = CoupleStatus.Pending,
-            CreatedAt = clock.GetUtcNow().UtcDateTime,
-        };
-        relationships.AddCouple(couple);
-        await notifier.NotifyAsync(
-            target.Id, me, NotificationType.CoupleInvite, NotificationTargetType.Couple, couple.Id, ct);
+        var keys = new[] { me, target.Id }.Order().Select(UserLockKey).ToList();
+        Couple couple = null!;
 
         try
         {
-            await unitOfWork.SaveChangesAsync(ct);
+            await locks.RunAsync(keys[0], async c =>
+            {
+                await locks.LockAsync(keys[1], c);
+
+                var match = await relationships.GetMatchForPairForUpdateAsync(me, target.Id, c);
+                if (match?.Status != MatchStatus.Active
+                    && !await relationships.AnyCoupleBetweenAsync(me, target.Id, CoupleStatus.Ended, c))
+                {
+                    throw new ConflictException(
+                        "MAT_COUPLE_NOT_ELIGIBLE", "Chỉ mời được người đang match hoặc người từng là Couple với bạn.");
+                }
+
+                if (await relationships.AnyCoupleOfUsersAsync([me, target.Id], CoupleStatus.Active, c))
+                {
+                    throw AlreadyInCouple();
+                }
+
+                if ((await relationships.GetCouplesBetweenForUpdateAsync(me, target.Id, [CoupleStatus.Pending], c)).Count > 0)
+                {
+                    throw InvitePending();
+                }
+
+                couple = new Couple
+                {
+                    User1Id = me,
+                    User2Id = target.Id,
+                    RequestedBy = me,
+                    Status = CoupleStatus.Pending,
+                    CreatedAt = clock.GetUtcNow().UtcDateTime,
+                };
+                relationships.AddCouple(couple);
+                await notifier.NotifyAsync(
+                    target.Id, me, NotificationType.CoupleInvite, NotificationTargetType.Couple, couple.Id, c);
+            }, ct);
         }
         catch (Exception ex) when (DbErrors.UniqueViolation(ex) == "ux_couples_pending_pair")
         {

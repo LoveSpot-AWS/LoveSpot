@@ -110,6 +110,48 @@ public sealed class ConcurrencyTests(ApiFixture fixture)
         }
     }
 
+    /// <summary>
+    /// BR-MAT-12: lời mời mới gửi đúng lúc lời mời khác của cùng người đang được chấp nhận (D mời X, X mời E trong lúc X chấp nhận
+    /// B): sau cùng X có Couple active và không còn lời mời pending nào của X; lời mời mới hoặc bị từ chối MAT_ALREADY_IN_COUPLE,
+    /// hoặc tạo trước rồi hết hiệu lực (superseded).
+    /// </summary>
+    [Fact]
+    public async Task BR_MAT_12_invite_sent_while_another_is_accepted_leaves_no_pending()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            var x = await _api.Member($"cc-inv-acc-{i}-x", female: true);
+            var b = await _api.Member($"cc-inv-acc-{i}-b");
+            var d = await _api.Member($"cc-inv-acc-{i}-d");
+            var e = await _api.Member($"cc-inv-acc-{i}-e");
+            foreach (var p in new[] { b, d, e })
+            {
+                (await _api.Post("/api/matching/swipes", p.Token, new { toUserId = x.Id, action = "like" })).Ok();
+                (await _api.Post("/api/matching/swipes", x.Token, new { toUserId = p.Id, action = "like" })).Ok();
+            }
+
+            var invite = (await _api.Post("/api/couples/invitations", b.Token, new { userId = x.Id })).Ok().Id;
+
+            var r = await Task.WhenAll(
+                _api.Post($"/api/couples/invitations/{invite}/accept", x.Token),
+                _api.Post("/api/couples/invitations", d.Token, new { userId = x.Id }),
+                _api.Post("/api/couples/invitations", x.Token, new { userId = e.Id }));
+
+            r[0].Ok();
+            Assert.All(r[1..].Where(y => y.Status != 200), y => y.FailsWith("MAT_ALREADY_IN_COUPLE"));
+            Assert.Equal(1, await ApiClient.Count(
+                "select count(*) from couples where status = 'active' and (user1_id=@x or user2_id=@x)", ("x", x.Id)));
+            var pending = await ApiClient.Count(
+                "select count(*) from couples where status = 'pending' and (user1_id=@x or user2_id=@x)", ("x", x.Id));
+            Assert.True(pending == 0, $"Lần {i}: còn {pending} lời mời pending; kết quả {string.Join(", ", r.Select(y => $"{y.Status} {y.Code}"))}");
+            foreach (var created in r[1..].Where(y => y.Status == 200))
+            {
+                Assert.Equal("cancelled/superseded", await ApiFixture.ScalarAsync<string>(
+                    "select status || '/' || coalesce(end_reason, '-') from couples where id = @id", ("id", Guid.Parse(created.Id))));
+            }
+        }
+    }
+
     /// <summary>BR-AI-02, BR-AI-15: Member gọi AI đồng thời nhiều hơn lượt của gói: đúng số lượt có kết quả, phần còn lại 429 AI_QUOTA_EXCEEDED.</summary>
     [Fact]
     public async Task BR_AI_02_concurrent_member_calls_stop_at_package_quota()
