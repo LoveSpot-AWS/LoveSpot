@@ -100,17 +100,18 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
   Shop bị chặn ghép đôi, kết nối, Couple, follow, AI, plan, đặt chỗ, reaction, chấm sao; Shop vẫn chặn khách, đề xuất địa điểm,
   báo cáo, bình luận.
 - [ ] Chuyển script e2e chạy tay của từng module thành integration test, tên test ghi mã BR. Đã có (15/11/2026): Bookings, Messaging,
-  Social (follow, reaction), Moderation, AI Guest, Relationships (match, Couple, kết nối, follow, chặn, tìm người), Accounts, Places. Còn: Billing (chờ mở bán gói),
-  Notifications, Admin (bảng truy vết còn 98 BR chưa có test).
+  Social (follow, reaction), Moderation, AI Guest, Relationships (match, Couple, kết nối, follow, chặn, tìm người), Accounts, Places, Notifications, Admin (tham số, khôi phục). Còn: Billing (chờ mở bán gói).
 - [ ] Test đồng thời: đã có đặt cùng chặng plan, gửi tin (một thông báo chưa đọc), follow, reaction, lượt AI Guest, lượt AI Member,
   hai người thích nhau cùng lúc (một match), quẹt trùng, hai người mời Couple nhau cùng lúc. Còn: thanh toán (chờ mở bán gói).
 - [x] Lỗi nghiệp vụ do test lộ ra, đã sửa (15/11/2026): BR-MAT-12, chấp nhận hai lời mời Couple cùng lúc nay khóa theo cả hai người;
   BR-SOC-15, Shop repost được, review và recommend của Shop luôn 403 SOC_POST_TYPE_NOT_ALLOWED.
 - [x] Test trigger nhật ký (`AuditLogTests`): người thực hiện user và system, khóa bản ghi (uuid, key), lý do, chỉ ghi thêm, chỉ Admin
   xem; khôi phục ghi `action = restore`, `restored_from_log_id`, lý do.
-- [ ] Test khôi phục với 5 loại xung đột (đã bị sửa tiếp, trùng giá trị duy nhất, thiếu dữ liệu cha, đổi cấu trúc, mâu thuẫn nghiệp vụ).
+- [x] Test khôi phục với 5 loại xung đột (đã bị sửa tiếp, trùng giá trị duy nhất, thiếu dữ liệu cha, đổi cấu trúc, mâu thuẫn nghiệp vụ)
+  và kế hoạch cũ phải xem trước lại (`AdminTests`). Đổi cấu trúc mô phỏng bằng một dòng nhật ký chèn thêm.
 - [ ] GitHub Actions: build, unit, integration (service container PostgreSQL 16 và 18), khóa giả qua biến môi trường của workflow.
-- [ ] Báo cáo độ phủ (coverlet) theo module.
+- [x] Báo cáo độ phủ Business theo module: `docs/coverage-business.md`, sinh bằng `scripts/coverage-business.js` (15/11/2026: dòng 73.8%,
+  nhánh 57.7%). Thấp nhất: Jobs, Billing (chờ mở bán gói), AiPlans/PlanService, Admin/AdminUserService, Moderation.
 
 ## FE web/ (frontend nhóm, đã nối API 12/11/2026)
 
