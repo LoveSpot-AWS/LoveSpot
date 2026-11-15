@@ -51,8 +51,8 @@ public static class DataAccessRegistration
         // Dịch vụ ngoài: bản giả, thay khi chọn nhà cung cấp.
         services.AddScoped<IEmailSender, LoggingEmailSender>();
         services.AddScoped<ISmsSender, LoggingSmsSender>();
-        // Dịch vụ AI (couple-ai-api): Ai:Client = Fake (giả lập, chỉ Development; lớp API kiểm tra môi trường),
-        // Http (gọi Ai:BaseUrl theo docs/couple-ai-api-contract.md); chưa cấu hình thì dùng bản báo lỗi.
+        // Model AI (docs/ai-prompt-contract.md): Ai:Client = Fake (giả lập, chỉ Development; lớp API kiểm tra môi trường),
+        // Http (bản gọi service couple-ai-api cũ, chờ bỏ); chưa cấu hình thì dùng bản báo lỗi.
         switch (configuration["Ai:Client"]?.ToLowerInvariant())
         {
             case "fake":

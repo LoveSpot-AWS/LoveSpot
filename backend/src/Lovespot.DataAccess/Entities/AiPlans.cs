@@ -11,7 +11,7 @@ public enum AiRequestType
 
 /// <summary>
 /// Bảng ai_requests: mỗi lần gọi AI một dòng, để đếm lượt theo ngày giờ Việt Nam và phân tích (BR-AI-02, BR-AI-05).
-/// Backend (AiPlans) đếm bảng này trước khi gọi couple-ai-api. Lượt của Guest (BR-AI-19) không có user_id mà có
+/// Backend (AiPlans) đếm bảng này trước khi gọi model AI. Lượt của Guest (BR-AI-19) không có user_id mà có
 /// client_ip_hash; CHECK: có một trong hai.
 /// </summary>
 public class AiRequest : Entity

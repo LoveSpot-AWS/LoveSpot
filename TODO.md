@@ -25,11 +25,17 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 - [ ] Đặt `accounts.policy_version` trên môi trường thật bằng `PUT /api/admin/settings/accounts.policy_version` (chưa có dòng thì tạo mới);
   trước khi đặt, hoàn tất hồ sơ trả `SYS_SETTING_MISSING`.
 
-## Dịch vụ AI (couple-ai-api)
+## AI trong backend (module AiPlans)
+
+Không còn service `couple-ai-api` riêng (quyết định 15/11/2026): AiPlans tự lấy ứng viên, gọi model, bỏ `place_id` lạ. Prompt và
+JSON schema: `docs/ai-prompt-contract.md`. Development và staging dùng bản giả lập (`Ai:Client = Fake`).
 
 - [ ] Ứng viên AI so sở thích với tag và danh mục của quán theo tên. Nếu kết quả kém thì cân nhắc thêm bảng ánh xạ sở thích sang tag quán.
-- [ ] Đưa `docs/couple-ai-api-contract.md` cho nhóm làm dịch vụ AI; khi dịch vụ chạy thì đặt `Ai__Client=Http`, `Ai__BaseUrl`, `Ai__ApiKey`
-  trên AWS. Hiện Development dùng bản giả lập (`Ai:Client = Fake`, không chạy được ở môi trường khác).
+- [ ] Lọc ứng viên theo giờ mở cửa khi chốt cấu trúc `open_hours`.
+- [ ] `BedrockAiClient` cho production (`Ai:Client = Bedrock`): credential lấy từ IAM role của máy, quyền `bedrock:InvokeModel` trên
+  đúng model, không API key. Chọn model sau khi kiểm tra model có ở Singapore và giá.
+- [ ] Bỏ `HttpAiClient` (bản gọi `couple-ai-api` cũ, cấu hình `Ai:BaseUrl`, `Ai:ApiKey`, `Ai:TimeoutSeconds`). Chưa môi trường nào dùng. Làm sau khi merge PR `feature/ai-chat`, vì `OllamaAiClient` dùng
+  `HttpAiClient.Json`: chuyển tùy chọn JSON đó sang chỗ dùng chung rồi mới xóa.
 - [ ] Bảng `profiles`, `ai_suggestion_results` chưa có trong ERD bản 12 (cấu trúc chưa chốt); làm khi chốt dữ liệu phân tích người dùng.
 
 ## Khi chốt cấu trúc open_hours

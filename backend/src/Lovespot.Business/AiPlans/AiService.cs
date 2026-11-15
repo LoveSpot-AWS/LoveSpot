@@ -98,8 +98,8 @@ public interface IAiService
 }
 
 /// <summary>
-/// UC-AI-01 Gợi ý địa điểm, UC-AI-02 Tạo plan. Backend lọc sẵn tối đa 50 địa điểm active rồi gửi cho couple-ai-api
-/// (docs/couple-ai-api-contract.md). Hạn mức kiểm tra trước khi gọi, dưới khóa theo người dùng.
+/// UC-AI-01 Gợi ý địa điểm, UC-AI-02 Tạo plan. Backend lọc sẵn tối đa 50 địa điểm active rồi gửi cho model AI
+/// (docs/ai-prompt-contract.md). Hạn mức kiểm tra trước khi gọi, dưới khóa theo người dùng.
 /// </summary>
 public sealed class AiService(
     AiAccess access,

@@ -179,7 +179,7 @@ Những điểm dưới đây là đề xuất của tài liệu này; duyệt x
 - [ ] SignalR cho nhắn tin và thông báo thời gian thực.
 - [ ] Việc định kỳ chạy trong API với khóa advisory, chưa dùng Hangfire hay hàng đợi riêng.
 - [x] Đăng nhập bằng Amazon Cognito theo kiến trúc AWS: USERS thêm `cognito_sub`, bỏ `password_hash`, không dùng `USER_IDENTITIES` (ERD bản 12).
-- [x] Backend (module `AiPlans`) kiểm tra lượt AI mỗi ngày trước khi gọi `couple-ai-api`; `couple-ai-api` chỉ chấm điểm, chọn quán và gọi Bedrock (BR-AI-02).
+- [x] Backend (module `AiPlans`) kiểm tra lượt AI mỗi ngày trước khi gọi `couple-ai-api`; `couple-ai-api` chỉ chấm điểm, chọn quán và gọi Bedrock (BR-AI-02). Đã thay bằng quyết định 15/11/2026 bên dưới: bỏ service riêng.
 - [x] Backend tạo dòng `users` ở lần gọi API hoàn tất hồ sơ đầu tiên và kiểm tra đủ 18 tuổi tại đó (BR-ACC-14); không dùng Lambda Post Confirmation.
 - [x] Tham số vận hành lưu ở bảng `system_settings`, Admin chỉnh trên web quản trị (BR-ADM-12).
 - [x] Không bật trigger nhật ký cho `swipes`, `reactions`, `messages`, `ai_requests` (BR-ADM-09).
@@ -194,6 +194,7 @@ Những điểm dưới đây là đề xuất của tài liệu này; duyệt x
 - [x] Miễn phí (BR-AI-18): tắt bán gói bằng tham số `billing.sales_enabled = false`, code Billing giữ nguyên. Guest dùng AI theo giới hạn IP (BR-AI-19).
 - [x] Auto-deploy staging: GitHub Actions + SSM Run Command + OIDC, không SSH key, không access key. Trust policy theo nhánh main với `sub` dạng có ID (`repo:LoveSpot-AWS@355210741/LoveSpot@1444766730:ref:refs/heads/main`), không dùng GitHub Environment (gói Free). Image gắn tag theo commit SHA, giữ 3 bản, lỗi thì tự rollback. Sao lưu pg\_dump trước mỗi lần deploy và hằng ngày, giữ 7 bản, logic sao lưu nằm trong SSM document (chưa chép lên S3).
 - [x] Cognito user pool `lovespot-staging` (`ap-southeast-1_sVj4E2McQ`, gói Essentials, deletion protection bật), app client SPA `lovespot-web` chỉ bật SRP + refresh token. Đăng nhập bằng email; khôi phục tài khoản chỉ qua email. Đổi email giữ email cũ tới khi xác nhận (BR-ACC-20). Role EC2 `lovespot-staging-ec2` có SSM + 5 quyền Admin\* trên đúng pool này.
+- [x] AI gộp vào backend (15/11/2026): bỏ service `couple-ai-api` riêng. Module `AiPlans` tự làm đủ bốn bước: kiểm lượt → lấy địa điểm ứng viên từ database (active, đúng khu vực, tag, giá, giờ mở cửa) → gọi model với prompt chỉ cho phép chọn trong danh sách, trả JSON theo schema cố định → loại mọi `place_id` ngoài danh sách. Không fine-tune. Model qua `IAiClient`: `Fake` (staging hiện tại), `Ollama` (chỉ chạy thử local), `Bedrock` (production, xác thực bằng IAM role của máy với quyền `bedrock:InvokeModel`, không API key; chọn model sau khi kiểm tra model có ở Singapore và giá). Thay quyết định cũ về `couple-ai-api`; hợp đồng `couple-ai-api-contract.md` chuyển thành mô tả prompt và JSON schema nội bộ `docs/ai-prompt-contract.md`.
 - [ ] Hai web tách riêng: web người dùng chung cho Guest, Member, Shop (menu đổi theo vai trò) và web quản trị cho Staff, Admin.
 - [ ] Dịch vụ AWS ở mục 6: ECS Fargate, RDS for PostgreSQL, S3 + CloudFront, SES.
 - [ ] AWS region (đề xuất Singapore) sau khi kiểm tra yêu cầu lưu dữ liệu trong nước.

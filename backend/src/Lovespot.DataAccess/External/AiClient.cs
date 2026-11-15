@@ -5,7 +5,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace Lovespot.DataAccess.External;
 
-// Hợp đồng với couple-ai-api: docs/couple-ai-api-contract.md. Backend lọc sẵn địa điểm ứng viên, dịch vụ AI chỉ chọn,
+// Prompt và JSON schema: docs/ai-prompt-contract.md (không còn service AI riêng). Backend lọc sẵn địa điểm ứng viên, model chỉ chọn,
 // xếp thứ tự, gợi ý giờ và viết lý do. Đếm lượt, lưu ai_requests là việc của lớp Business (BR-AI-02, BR-AI-05).
 
 /// <summary>Một địa điểm ứng viên gửi cho AI. Giá theo VND.</summary>
@@ -72,7 +72,7 @@ public sealed class NotConfiguredAiClient : IAiClient
 }
 
 /// <summary>
-/// Gọi couple-ai-api qua HTTP theo docs/couple-ai-api-contract.md. Cấu hình: Ai:BaseUrl, Ai:ApiKey (header X-Api-Key),
+/// Bản cũ, chờ bỏ: gọi service couple-ai-api qua HTTP (bỏ service riêng từ 15/11/2026). Cấu hình: Ai:BaseUrl, Ai:ApiKey (header X-Api-Key),
 /// Ai:TimeoutSeconds (mặc định 30).
 /// </summary>
 public sealed class HttpAiClient(HttpClient http) : IAiClient
