@@ -72,7 +72,7 @@ public sealed record MentionItemDto(
 /// <summary>Người dùng và quán được nhắc tên; web gửi danh sách id, server không đọc ký tự @ trong nội dung.</summary>
 public sealed record MentionsRequest(IReadOnlyList<Guid>? UserIds, IReadOnlyList<Guid>? ShopIds);
 
-/// <param name="PostType">Member: "review", "recommend", "repost". Shop: "shop_intro".</param>
+/// <param name="PostType">Member: "review", "recommend", "repost". Shop: "shop_intro", "repost" (BR-SOC-15).</param>
 /// <param name="PlaceId">Bắt buộc với review, recommend; shop_intro tự gán quán của Shop.</param>
 /// <param name="OriginalPostId">Bắt buộc với repost.</param>
 public sealed record CreatePostRequest(
