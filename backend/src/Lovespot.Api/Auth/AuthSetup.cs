@@ -6,8 +6,8 @@ using Microsoft.IdentityModel.Tokens;
 namespace Lovespot.Api.Auth;
 
 /// <summary>
-/// Xác thực và phân quyền. Mode Dev: API tự ký token (chỉ ở Development). Mode Cognito: kiểm tra token của Cognito
-/// bằng khóa công khai lấy từ Authority. Hai mode cho ra cùng các claim sub, email, email_verified.
+/// Xác thực và phân quyền. Mode Dev: API tự ký token (Development, hoặc Staging bật Demo). Mode Cognito: chỉ nhận ID token của
+/// Cognito (xem <see cref="CognitoTokens"/>). Hai mode cho ra cùng các claim sub, email, email_verified.
 /// </summary>
 public static class AuthSetup
 {
@@ -34,28 +34,26 @@ public static class AuthSetup
             .AddJwtBearer(options =>
             {
                 options.MapInboundClaims = false;
-                options.TokenValidationParameters = new TokenValidationParameters
-                {
-                    NameClaimType = JwtClaims.Subject,
-                    RoleClaimType = JwtClaims.Role,
-                    ClockSkew = TimeSpan.FromSeconds(30),
-                };
-
                 if (auth.Mode == AuthMode.Dev)
                 {
-                    options.TokenValidationParameters.ValidIssuer = auth.Dev.Issuer;
-                    options.TokenValidationParameters.ValidAudience = auth.Dev.Audience;
-                    options.TokenValidationParameters.IssuerSigningKey = auth.Dev.CreateKey();
+                    options.TokenValidationParameters = new TokenValidationParameters
+                    {
+                        NameClaimType = JwtClaims.Subject,
+                        RoleClaimType = JwtClaims.Role,
+                        ClockSkew = TimeSpan.FromSeconds(30),
+                        ValidIssuer = auth.Dev.Issuer,
+                        ValidAudience = auth.Dev.Audience,
+                        IssuerSigningKey = auth.Dev.CreateKey(),
+                    };
                 }
                 else
                 {
-                    // Issuer của Cognito chính là Authority; khóa ký lấy từ {Authority}/.well-known/jwks.json.
+                    // Issuer của Cognito chính là Authority. Khóa ký: JwtBearer đọc {Authority}/.well-known/openid-configuration
+                    // rồi jwks.json, lưu cache (làm mới định kỳ 12 giờ, và ngay khi gặp kid lạ nhưng không quá 5 phút một lần).
                     options.Authority = auth.Authority;
-                    options.TokenValidationParameters.ValidIssuer = auth.Authority;
-
-                    // ID token có "aud", access token có "client_id" thay cho "aud" (chưa chốt dùng loại nào),
-                    // nên tự kiểm tra một trong hai khớp app client id.
-                    options.TokenValidationParameters.ValidateAudience = false;
+                    options.AutomaticRefreshInterval = TimeSpan.FromHours(12);
+                    options.RefreshInterval = TimeSpan.FromMinutes(5);
+                    options.TokenValidationParameters = CognitoTokens.ValidationParameters(auth);
                 }
 
                 options.Events = new JwtBearerEvents
@@ -73,14 +71,10 @@ public static class AuthSetup
                     },
                     OnTokenValidated = context =>
                     {
-                        if (auth.Mode == AuthMode.Cognito)
+                        // Chữ ký, issuer, aud, hạn đã kiểm ở TokenValidationParameters; còn lại loại token.
+                        if (auth.Mode == AuthMode.Cognito && CognitoTokens.TokenUseError(context.Principal!) is { } error)
                         {
-                            var principal = context.Principal!;
-                            var clientId = principal.FindFirst("client_id")?.Value ?? principal.FindFirst("aud")?.Value;
-                            if (clientId != auth.Audience)
-                            {
-                                context.Fail("Token không dành cho app client này.");
-                            }
+                            context.Fail(error);
                         }
 
                         return Task.CompletedTask;
@@ -140,9 +134,10 @@ public static class AuthSetup
                 throw new InvalidOperationException("Auth:Mode = Dev chỉ dùng ở Development hoặc Staging bật chế độ Demo.");
             case AuthMode.Dev when auth.Dev.SigningKey.Length < 32:
                 throw new InvalidOperationException("Auth:Dev:SigningKey phải dài ít nhất 32 ký tự.");
-            case AuthMode.Cognito when string.IsNullOrWhiteSpace(auth.Authority) || string.IsNullOrWhiteSpace(auth.Audience):
+            case AuthMode.Cognito when CognitoTokens.ParsePool(auth.Authority) is null || string.IsNullOrWhiteSpace(auth.Audience):
                 throw new InvalidOperationException(
-                    "Auth:Mode = Cognito cần Auth:Authority (issuer của user pool) và Auth:Audience (app client id).");
+                    "Auth:Mode = Cognito cần Auth:Authority = https://cognito-idp.{region}.amazonaws.com/{userPoolId} "
+                    + "và Auth:Audience (app client id).");
         }
     }
 }

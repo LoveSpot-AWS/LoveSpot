@@ -65,8 +65,8 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
 }
 
 /// <summary>
-/// Danh tính lấy từ claim của token. Dùng được với token dev và ID token của Cognito.
-/// Nếu chọn access token của Cognito (không có email) thì thay bằng bản gọi /oauth2/userInfo.
+/// Danh tính lấy từ claim của token dev hoặc ID token của Cognito (có sẵn email, email_verified; không gọi /oauth2/userInfo).
+/// Access token của Cognito bị từ chối ở bước xác thực (CognitoTokens).
 /// </summary>
 public sealed class TokenClaimsIdentityProvider(IHttpContextAccessor accessor) : IExternalIdentityProvider
 {

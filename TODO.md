@@ -53,10 +53,10 @@ JSON schema: `docs/ai-prompt-contract.md`. Development và staging dùng bản g
 Cấu hình trên AWS: `deploy/cognito-setup.md`. Đã chốt: web dùng Amplify v6 với form của nhóm (SRP), gửi **ID token** lên API,
 token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
 
-- [ ] Chỉ nhận **ID token**: kiểm `token_use = id` và `aud` khớp `Auth:Audience` (app client id); bỏ cách cũ dành cho access token
+- [x] Chỉ nhận **ID token**: kiểm `token_use = id` và `aud` khớp `Auth:Audience` (app client id); bỏ cách cũ dành cho access token
   (`ValidateAudience = false` rồi so `client_id`/`aud` trong `AuthSetup`). Email, `email_verified` đọc thẳng từ claim của ID token:
   giữ `TokenClaimsIdentityProvider`, không gọi `/oauth2/userInfo`.
-- [ ] `GET /api/auth/config` (chế độ đăng nhập, region, pool id, client id) để web cấu hình Amplify lúc chạy, không có biến build.
+- [x] `GET /api/auth/config` (chế độ đăng nhập, region, pool id, client id) để web cấu hình Amplify lúc chạy, không có biến build.
   Đăng nhập bằng mã Demo tắt khi `Auth:Mode = Cognito` (Demo vẫn bật cho thanh toán, AI giả và dải banner).
 - [ ] Compose staging dựng `Auth__Mode=Cognito`, `Auth__Authority`, `Auth__Audience`, `Identity__Admin=Cognito` từ `COGNITO_REGION`,
   `COGNITO_USER_POOL_ID`, `COGNITO_APP_CLIENT_ID` trong `.env.staging`.
