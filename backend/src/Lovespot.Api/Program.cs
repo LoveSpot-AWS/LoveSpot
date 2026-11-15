@@ -57,6 +57,14 @@ foreach (var (key, fake) in new[] { ("Ai:Client", "Fake"), ("Payments:Gateway", 
     }
 }
 
+// Đăng nhập bằng Cognito thì tài khoản Staff do Admin tạo cũng phải ở Cognito, nếu không Staff không đăng nhập được.
+if (!builder.Environment.IsDevelopment()
+    && string.Equals(builder.Configuration["Auth:Mode"], "Cognito", StringComparison.OrdinalIgnoreCase)
+    && !string.Equals(builder.Configuration["Identity:Admin"], "Cognito", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException("Auth:Mode = Cognito cần Identity:Admin = Cognito.");
+}
+
 var app = builder.Build();
 
 // IP thật của người gọi (BR-AI-19): chỉ tin X-Forwarded-For từ proxy đã khai báo. Xem Auth/ClientNetwork.cs.

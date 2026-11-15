@@ -1,3 +1,5 @@
+using Amazon;
+using Amazon.CognitoIdentityProvider;
 using Lovespot.DataAccess.External;
 using Lovespot.DataAccess.Locking;
 using Lovespot.DataAccess.Persistence;
@@ -79,11 +81,24 @@ public static class DataAccessRegistration
             services.AddScoped<IPaymentGateway, NotConfiguredPaymentGateway>();
         }
 
-        // Quản trị tài khoản đăng nhập (Cognito, BR-ADM-13): Identity:Admin = Fake (chỉ Development; lớp API kiểm tra
-        // môi trường). Chưa gắn Cognito thì dùng bản báo lỗi.
+        // Quản trị tài khoản đăng nhập (BR-ADM-13): Identity:Admin = Cognito (Identity:Cognito:Region, UserPoolId; credential từ
+        // role của máy), Fake (chỉ Development hoặc Staging bật Demo; lớp API kiểm tra môi trường). Chưa cấu hình thì bản báo lỗi.
         if (string.Equals(configuration["Identity:Admin"], "Fake", StringComparison.OrdinalIgnoreCase))
         {
             services.AddSingleton<IIdentityAdmin, FakeIdentityAdmin>();
+        }
+        else if (string.Equals(configuration["Identity:Admin"], "Cognito", StringComparison.OrdinalIgnoreCase))
+        {
+            var cognito = configuration.GetSection(CognitoIdentityOptions.Section).Get<CognitoIdentityOptions>() ?? new CognitoIdentityOptions();
+            if (string.IsNullOrWhiteSpace(cognito.Region) || string.IsNullOrWhiteSpace(cognito.UserPoolId))
+            {
+                throw new InvalidOperationException("Identity:Admin = Cognito cần Identity:Cognito:Region và Identity:Cognito:UserPoolId.");
+            }
+
+            services.AddSingleton(cognito);
+            services.AddSingleton<IAmazonCognitoIdentityProvider>(_ =>
+                new AmazonCognitoIdentityProviderClient(RegionEndpoint.GetBySystemName(cognito.Region)));
+            services.AddSingleton<IIdentityAdmin, CognitoIdentityAdmin>();
         }
         else
         {

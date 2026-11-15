@@ -9,9 +9,8 @@ public sealed class IdentityUserExistsException(string message) : Exception(mess
 
 /// <summary>
 /// Quản trị tài khoản đăng nhập ở nhà cung cấp danh tính (Amazon Cognito) – BR-ADM-13: Admin tạo Staff, hệ thống tạo tài
-/// khoản đăng nhập và gửi mật khẩu tạm, Staff đổi mật khẩu ở lần đầu. Bản Cognito thật dùng AdminCreateUser,
-/// AdminDisableUser, AdminEnableUser, AdminDeleteUser; chưa thêm vì chưa chốt user pool và region.
-/// Development dùng <see cref="FakeIdentityAdmin"/>.
+/// khoản đăng nhập và gửi mật khẩu tạm, Staff đổi mật khẩu ở lần đầu. Bản thật: <see cref="CognitoIdentityAdmin"/>
+/// (Identity:Admin = Cognito). Development và Staging bật Demo dùng <see cref="FakeIdentityAdmin"/>.
 /// </summary>
 public interface IIdentityAdmin
 {

@@ -60,7 +60,7 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
   Đăng nhập bằng mã Demo tắt khi `Auth:Mode = Cognito` (Demo vẫn bật cho thanh toán, AI giả và dải banner).
 - [ ] Compose staging dựng `Auth__Mode=Cognito`, `Auth__Authority`, `Auth__Audience`, `Identity__Admin=Cognito` từ `COGNITO_REGION`,
   `COGNITO_USER_POOL_ID`, `COGNITO_APP_CLIENT_ID` trong `.env.staging`.
-- [ ] Viết bản Cognito của `IIdentityAdmin` (AdminCreateUser gửi mật khẩu tạm, AdminDisableUser, AdminEnableUser, AdminDeleteUser),
+- [x] Viết bản Cognito của `IIdentityAdmin` (AdminCreateUser gửi mật khẩu tạm, AdminDisableUser, AdminEnableUser, AdminDeleteUser),
   gọi với username = `sub` (pool đăng nhập bằng email nên username là UUID trùng `sub`; kiểm tra bằng AdminGetUser, nếu khác thì
   cần thêm quyền ListUsers: báo trước). Credential lấy từ role của máy qua IMDSv2, quyền ở inline policy
   `lovespot-staging-cognito-admin`. Hiện Development dùng bản giả (`Identity:Admin = Fake`, không chạy được ở môi trường khác).
