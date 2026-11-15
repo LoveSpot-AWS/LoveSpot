@@ -15,6 +15,9 @@ import { OnboardingPage } from './components/auth/OnboardingPage';
 import { useAuth } from './contexts/AuthContext';
 import { getFeaturedPlaces, getPlaceDetail, listPlaces } from './services/placeApi';
 import { Restaurant, Itinerary } from './types';
+import { go, parseRoute, type Route, type View } from './routing';
+import { PlacesPage } from './components/places/PlacesPage';
+import { PlaceDetailPage } from './components/places/PlaceDetailPage';
 import { ArrowRight } from 'lucide-react';
 
 export function App() {
@@ -42,86 +45,19 @@ export function App() {
     return isRequestingDemo && isLocal;
   });
 
-  // Mode ban đầu cho trang Auth ('login' | 'register')
-  const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
+  // Điều hướng theo hash (routing.ts): một nguồn duy nhất cho view hiện tại.
+  const [route, setRoute] = useState<Route>(() => parseRoute());
+  const currentView = route.view;
+  const authInitialMode: 'login' | 'register' = route.register ? 'register' : 'login';
+  const handleNavigate = (view: View, id?: string) => go({ view, id });
 
-  // Navigation State: 'home' | 'itinerary' | 'profile' | 'auth'
-  // Hỗ trợ deep-link hash (#auth, #login, #register, #itinerary, #profile) & query param (?view=profile)
-  const [currentView, setCurrentView] = useState<'home' | 'itinerary' | 'profile' | 'auth'>(() => {
-    if (typeof window !== 'undefined') {
-      const hash = window.location.hash.toLowerCase();
-      const params = new URLSearchParams(window.location.search);
-      const v = params.get('view')?.toLowerCase();
-
-      // Nếu truy cập route cũ trắc nghiệm tính cách -> tự động điều hướng an toàn về home
-      if (hash.includes('personality') || hash.includes('quiz') || v === 'personality' || v === 'quiz') {
-        window.history.replaceState(null, '', window.location.pathname);
-        return 'home';
-      }
-
-      if (hash.includes('profile') || v === 'profile') {
-        return 'profile';
-      }
-      if (hash.includes('register') || params.get('mode') === 'register') {
-        setAuthInitialMode('register');
-        return 'auth';
-      }
-      if (hash.includes('auth') || hash.includes('login') || v === 'auth' || v === 'login') {
-        return 'auth';
-      }
-      if (hash.includes('itinerary') || hash.includes('recommend') || v === 'itinerary' || v === 'recommendation') {
-        return 'itinerary';
-      }
-    }
-    return 'home';
-  });
-
-  // Đồng bộ hash URL khi chuyển view qua lại giữa Home, Itinerary, Profile, Auth
-  const handleNavigate = (view: 'home' | 'itinerary' | 'profile' | 'auth') => {
-    setCurrentView(view);
-    if (view === 'profile') {
-      window.location.hash = 'profile';
-    } else if (view === 'auth') {
-      window.location.hash = 'auth';
-    } else if (view === 'itinerary') {
-      window.location.hash = 'itinerary';
-    } else {
-      if (window.location.hash) {
-        window.history.pushState(null, '', window.location.pathname + window.location.search);
-      }
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  // Lắng nghe thay đổi hash / popstate để hỗ trợ back/forward của trình duyệt
   useEffect(() => {
-    const handleHashOrPopState = () => {
-      const hash = window.location.hash.toLowerCase();
-      const params = new URLSearchParams(window.location.search);
-      const v = params.get('view')?.toLowerCase();
-
-      if (hash.includes('personality') || hash.includes('quiz') || v === 'personality' || v === 'quiz') {
-        setCurrentView('home');
-        window.history.replaceState(null, '', window.location.pathname);
-      } else if (hash.includes('profile') || v === 'profile') {
-        setCurrentView('profile');
-      } else if (hash.includes('register') || params.get('mode') === 'register') {
-        setAuthInitialMode('register');
-        setCurrentView('auth');
-      } else if (hash.includes('auth') || hash.includes('login') || v === 'auth' || v === 'login') {
-        setCurrentView('auth');
-      } else if (hash.includes('itinerary') || hash.includes('recommend') || v === 'itinerary') {
-        setCurrentView('itinerary');
-      } else if (!hash || hash === '#' || hash === '#home') {
-        setCurrentView('home');
-      }
-    };
-
-    window.addEventListener('hashchange', handleHashOrPopState);
-    window.addEventListener('popstate', handleHashOrPopState);
+    const sync = () => setRoute(parseRoute());
+    window.addEventListener('hashchange', sync);
+    window.addEventListener('popstate', sync);
     return () => {
-      window.removeEventListener('hashchange', handleHashOrPopState);
-      window.removeEventListener('popstate', handleHashOrPopState);
+      window.removeEventListener('hashchange', sync);
+      window.removeEventListener('popstate', sync);
     };
   }, []);
 
@@ -225,12 +161,10 @@ export function App() {
             <HeroSection
               onSearch={handleHeroSearch}
               onExplore={() => {
-                setCurrentView('itinerary');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                handleNavigate('itinerary');
               }}
               onOpenStudio={() => {
-                setCurrentView('itinerary');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                handleNavigate('itinerary');
               }}
               onSelectRestaurant={(res) => setSelectedRestaurant(res)}
               venues={heroPlaces}
@@ -239,8 +173,7 @@ export function App() {
             {/* Section 2: White Canvas & Curated Dining */}
             <CuratedDiningSection
               onExplore={() => {
-                setCurrentView('itinerary');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                handleNavigate('itinerary');
               }}
               onSelectRestaurant={(res) => setSelectedRestaurant(res)}
             />
@@ -250,8 +183,7 @@ export function App() {
               restaurants={featuredPlaces}
               onSelectRestaurant={(res) => setSelectedRestaurant(res)}
               onViewAll={() => {
-                setCurrentView('itinerary');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                handleNavigate('places');
               }}
             />
 
@@ -271,8 +203,7 @@ export function App() {
                 </p>
                 <button
                   onClick={() => {
-                    setCurrentView('itinerary');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    handleNavigate('itinerary');
                   }}
                   className="group bg-[#FFFDFC] hover:bg-[#F6EFE8] text-[#9E3C3C] hover:text-[#853030] text-xs font-semibold uppercase tracking-[0.15em] px-7 sm:px-9 py-3.5 sm:py-4 cursor-pointer inline-flex items-center gap-2.5 rounded-[6px] shadow-[0_4px_20px_rgba(0,0,0,0.15)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.22)] hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-300"
                 >
@@ -291,6 +222,16 @@ export function App() {
             onNavigateAuth={() => handleNavigate('auth')}
           />
         )}
+
+        {currentView === 'places' && <PlacesPage onOpenPlace={(id) => handleNavigate('place', id)} />}
+
+        {currentView === 'place' && route.id && (
+          <PlaceDetailPage
+            placeId={route.id}
+            onBack={() => (window.history.length > 1 ? window.history.back() : handleNavigate('places'))}
+            onNavigateAuth={() => handleNavigate('auth')}
+          />
+        )}
       </main>
 
       {/* Modals */}
@@ -299,7 +240,7 @@ export function App() {
         onClose={() => setSelectedRestaurant(null)}
         onAddToItinerary={() => {
           setSelectedRestaurant(null);
-          setCurrentView('itinerary');
+          handleNavigate('itinerary');
         }}
       />
 

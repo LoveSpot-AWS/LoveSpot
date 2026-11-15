@@ -1,22 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { Home, Calendar, MapPin, Menu, X, User, LogOut, LogIn } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import type { View } from '../../routing';
 
 interface NavbarProps {
-  currentView: 'home' | 'itinerary' | 'profile' | 'auth';
-  onNavigate: (view: 'home' | 'itinerary' | 'profile' | 'auth') => void;
+  currentView: View;
+  onNavigate: (view: View) => void;
   onOpenDemo?: () => void;
 }
 
 // Cấu trúc navigation mục tiêu mở rộng: Hồ sơ cá nhân luôn đứng cuối danh sách
 interface NavItem {
-  id: 'home' | 'itinerary' | 'profile';
+  id: 'home' | 'places' | 'itinerary' | 'profile';
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }
 
 const mainNavigationItems: NavItem[] = [
   { id: 'home', label: 'Trang Chủ', icon: Home },
+  { id: 'places', label: 'Bản Đồ', icon: MapPin },
   { id: 'itinerary', label: 'Lên Lịch Trình', icon: Calendar }
 ];
 
@@ -64,7 +66,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [mobileMenuOpen]);
 
-  const handleMobileNav = (view: 'home' | 'itinerary' | 'profile' | 'auth') => {
+  const handleMobileNav = (view: View) => {
     onNavigate(view);
     setMobileMenuOpen(false);
   };
@@ -115,6 +117,17 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
             }`}
           >
             Trang Chủ
+          </button>
+          <button
+            onClick={() => onNavigate('places')}
+            className={`text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 ${
+              currentView === 'places' || currentView === 'place'
+                ? 'bg-[#FDEEED] text-[#B83E4D] border border-[#F4CBC6] px-3.5 py-1.5 rounded-full font-semibold shadow-xs'
+                : 'text-[#7A5E61] hover:text-[#4D1F22] px-2 py-1'
+            }`}
+          >
+            <MapPin className="w-3.5 h-3.5 text-[#B83E4D]" />
+            <span>Bản Đồ</span>
           </button>
           <button
             onClick={() => onNavigate('itinerary')}

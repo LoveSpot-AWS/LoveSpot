@@ -6,9 +6,12 @@ Rà ngày 15/11/2026 trên `web/` (web người dùng) và `admin/` (web quản 
 **Trạng thái:** **Có** = có màn hình và đã nối API thật · **Một phần** = có màn hình nhưng thiếu bước hoặc chưa nối đủ API ·
 **Chưa có** = chưa có màn hình (API backend đã có, trừ khi ghi khác).
 
-**Điều hướng của `web/`:** không dùng router; `App.tsx` đổi màn hình theo hash: `#home` (mặc định), `#itinerary` (cũng
-`#recommend`), `#profile`, `#auth` hoặc `#login`, `#register`. Hoàn tất hồ sơ và đồng ý chính sách mới hiện tự động sau khi đăng
-nhập (`OnboardingPage`), không có route riêng.
+**Điều hướng của `web/`:** không dùng router; `src/routing.ts` đọc và ghi hash, `App.tsx` đổi màn hình theo đó: `#home` (mặc định),
+`#places`, `#place/<id>`, `#itinerary` (cũng `#recommend`), `#profile`, `#auth` hoặc `#login`, `#register`. Hoàn tất hồ sơ và đồng ý
+chính sách mới hiện tự động sau khi đăng nhập (`OnboardingPage`), không có route riêng.
+
+**E2E:** `web/e2e/*.spec.ts` (Playwright), chạy `npm run e2e` trong `web/`: tự bật API local (Development) và bản build qua
+`vite preview` có CSP của staging ở chế độ chặn; test fail khi có vi phạm CSP.
 
 ## Tóm tắt
 
@@ -18,7 +21,7 @@ không cần màn hình nên không đếm.
 | Nhóm | Có | Một phần | Chưa có | Ghi chú |
 | --- | --- | --- | --- | --- |
 | UC-ACC (7) | 2 | 2 | 3 | Thiếu rút đồng ý, tự khóa, xóa tài khoản |
-| UC-PLC (9) | 1 | 2 | 6 | Chưa có màn hình bản đồ địa điểm (UC-PLC-01); phía Shop và phía duyệt chưa có gì |
+| UC-PLC (9) | 2 | 1 | 6 | Phía Shop và phía duyệt chưa có gì |
 | UC-AI (7, không tính UC-AI-07 định kỳ) | 0 | 3 | 4 | AI gợi ý, tạo plan có; quản lý plan còn thiếu; gói, chat AI chưa |
 | UC-SOC (11) | 0 | 0 | 11 | Chưa có bảng tin; chỉ hiện review trong chi tiết quán |
 | UC-MAT (12) | 0 | 0 | 12 | Chưa có ghép đôi, Couple, kết nối, follow, chặn, tìm người |
@@ -26,7 +29,7 @@ không cần màn hình nên không đếm.
 | UC-BKG (5, không tính UC-BKG-06 định kỳ) | 0 | 0 | 5 | Chưa có đặt chỗ |
 | UC-MOD (7, không tính UC-MOD-08 định kỳ) | 0 | 0 | 7 | Chưa có báo cáo, màn hình giới hạn, kháng nghị, phía Staff |
 | UC-ADM (4) | 0 | 0 | 4 | `admin/` mới có khung menu và danh sách địa điểm; chưa deploy |
-| **Tổng (66)** | **3** | **7** | **56** | |
+| **Tổng (66)** | **4** | **6** | **56** | |
 
 ## Bản đồ hiện có
 
@@ -34,15 +37,13 @@ không cần màn hình nên không đếm.
   marker đánh số theo chặng, popup tên quán, giá, link Google Maps. Dữ liệu là kết quả `POST /api/ai/plans`.
 - **`components/itinerary/ManualRouteMapView.tsx`**: bản đồ Leaflet của **lộ trình tự chọn** trong `#itinerary` (giỏ quán người dùng
   chọn), có link mở chỉ đường trên Google Maps; mở dạng cửa sổ qua `RouteMapModal`.
-- Ô bản đồ lấy từ `tile.openstreetmap.fr` (dự phòng `server.arcgisonline.com`). Cả hai chỉ vẽ các quán đã có trong plan hoặc lộ trình.
-- **UC-PLC-01 "Xem bản đồ và địa điểm" chưa có màn hình.** Chưa có trang nào để Guest mở bản đồ toàn bộ địa điểm, lọc theo danh mục,
-  tag, giá rồi xem chi tiết. Hiện có:
-  - `placeApi.listPlaces` đã nhận bộ lọc (danh mục, `q`, tag, giá, khung bản đồ) nhưng chỉ được gọi ở trang chủ để lấy 3 quán
-    (`listPlaces({ pageSize: 3 })`).
-  - `FeaturedGrid` hiện quán nổi bật (`GET /api/places/featured`); `DetailModal` hiện chi tiết quán (`GET /api/places/{id}`) và review
-    (`GET /api/places/{id}/posts`).
-  - `components/recommendation/FilterBar.tsx` (bộ lọc) có sẵn nhưng **không được dùng ở đâu**.
-  - Danh mục, tag cho bộ lọc: `GET /api/categories`, `GET /api/place-tags` có ở backend, web chưa gọi.
+- **`components/places/PlaceMap.tsx`** (UC-PLC-01, 16/11/2026): bản đồ địa điểm dùng chung cho `#places` (mọi quán theo bộ lọc,
+  "Tìm trong khu vực này" lọc theo khung bản đồ) và `#place/<id>` (một quán). Marker là `circleMarker` (SVG), popup dựng bằng DOM:
+  không cần ảnh marker, không chèn HTML từ dữ liệu quán.
+- Ô bản đồ của cả ba lấy từ `server.arcgisonline.com` (Esri), lỗi thì chuyển sang `tile.openstreetmap.fr` (OSM HOT); CSP đã cho phép.
+- **UC-PLC-01 đã có màn hình** (`#places`, `#place/<id>`): Guest xem được; lọc theo từ khóa, danh mục, tag (quán có tất cả tag đã
+  chọn), khoảng giá; danh sách và bản đồ đồng bộ (điện thoại chuyển qua lại); chi tiết quán có ảnh, giờ mở, giá, tag, Shop, review,
+  nút lưu, nút chỉ đường. `FilterBar` viết lại theo dữ liệu từ `GET /api/categories`, `GET /api/place-tags`.
 
 ## Theo thứ tự ưu tiên đề xuất
 
@@ -55,9 +56,9 @@ Trong mỗi nhóm, use case xếp theo thứ tự nên làm.
 | --- | --- | --- | --- | --- | --- |
 | UC-ACC-01 | Đăng ký | Có | `#register` (`AuthPage`) → `OnboardingPage` | Cognito (Amplify) hoặc `POST /api/demo/token`, `/api/dev/token`; `POST /api/me/sign-in`; `GET /api/genders`, `/api/interests`, `/api/policy`; `POST /api/me/profile` | Google, Facebook (BR-ACC-13) |
 | UC-ACC-02 | Đăng nhập | Có | `#login` (`AuthPage`) | Như trên; `POST /api/me/consents` (đồng ý chính sách mới) | Google, Facebook; người bị khóa vào được app nhưng mọi API báo 403, chưa có màn hình giới hạn (xem UC-MOD-06) |
-| UC-PLC-01 | Xem bản đồ và địa điểm | Một phần | `#home`: `FeaturedGrid`, `DetailModal` | `GET /api/places/featured`, `/api/places`, `/api/places/{id}`, `/api/places/{id}/posts` | **Trang bản đồ + danh sách + bộ lọc** (danh mục, tag, giá) cho Guest; chưa gọi `/api/categories`, `/api/place-tags` |
-| UC-PLC-02 | Chỉ đường | Một phần | `#itinerary`: `ManualRouteMapView`, `ItineraryMap` | Không (link Google Maps) | Nút chỉ đường trong chi tiết quán; SRS ghi "Map Service trả lộ trình", hiện chỉ mở Google Maps |
-| UC-PLC-03 | Lưu địa điểm | Có | Nút lưu ở `#itinerary`; tab "Yêu thích" ở `#profile` | `GET`, `PUT`, `DELETE /api/me/saved-places` | Nút lưu trong `DetailModal` và trang bản đồ (khi có) |
+| UC-PLC-01 | Xem bản đồ và địa điểm | Có | `#places` (`PlacesPage`: bộ lọc `FilterBar`, danh sách, `PlaceMap`), `#place/<id>` (`PlaceDetailPage`) | `GET /api/places` (lọc `q`, danh mục, tag, giá, khung bản đồ), `/api/categories`, `/api/place-tags`, `/api/places/{id}`, `/api/places/{id}/posts` | e2e `e2e/places.spec.ts` |
+| UC-PLC-02 | Chỉ đường | Một phần | Nút "Chỉ đường" ở `#place/<id>`; `#itinerary`: `ManualRouteMapView`, `ItineraryMap` | Không (link Google Maps) | SRS ghi "Map Service trả lộ trình"; hiện mở chỉ đường của Google Maps tới tọa độ quán |
+| UC-PLC-03 | Lưu địa điểm | Có | Nút lưu ở `#place/<id>` và `#itinerary`; tab "Yêu thích" ở `#profile` | `GET`, `PUT`, `DELETE /api/me/saved-places` | Nút lưu trong `DetailModal` của trang chủ |
 | UC-AI-01 | AI gợi ý địa điểm | Một phần | `#itinerary` (`ItineraryPlanner`) | `POST /api/ai/place-suggestions`, `GET /api/ai/quota` | Khu vực chọn theo quận cố định (`data/hcmLocations.ts`), chưa chọn trên bản đồ |
 | UC-AI-02 | AI tạo plan hẹn hò | Một phần | `#itinerary` (`ItineraryPlanner`, `ItineraryMap`) | `POST /api/ai/plans`; lưu bằng `POST /api/plans` | Chọn plan cho Couple (`forCouple`) |
 | UC-AI-03 | Quản lý plan | Một phần | Tab "Lịch trình" ở `#profile` | `GET /api/plans?scope=mine`, `GET`, `DELETE /api/plans/{id}` | Sửa chặng, giờ, ghi chú, thứ tự (`PATCH`, `PUT .../items`); plan chung Couple (`scope=couple`); chia sẻ lên tường; đặt chỗ từ chặng |
@@ -155,8 +156,7 @@ Hiện trạng: React Router, menu theo vai trò (`app/navigation.ts`), đăng n
 
 ## Thành phần web có sẵn mà chưa dùng
 
-- `components/recommendation/FilterBar.tsx`, `FairnessStudio.tsx`: không được import ở đâu. `FilterBar` dùng được cho trang bản đồ
-  UC-PLC-01.
+- `components/recommendation/FairnessStudio.tsx`: không được import ở đâu. (`FilterBar` đã dùng cho `#places`.)
 - `profileApi.changePassword`, `uploadAvatar`: tắt (`PASSWORD_CHANGE_AVAILABLE`, `AVATAR_UPLOAD_AVAILABLE` = `false`), chờ màn hình
   đổi mật khẩu (Cognito `updatePassword`) và S3.
 - `components/demo/*`: phòng thử thiết kế, chỉ mở ở máy dev (`/demo`), không vào bản build staging.

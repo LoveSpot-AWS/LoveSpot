@@ -24,7 +24,8 @@ export default defineConfig({
     screenshot: 'only-on-failure'
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    // @mobile: chạy cả desktop và điện thoại. @mobile-only: chỉ điện thoại.
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, grepInvert: /@mobile-only/ },
     { name: 'mobile', use: { ...devices['Pixel 7'] }, grep: /@mobile/ }
   ],
   webServer: external

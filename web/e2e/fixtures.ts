@@ -77,6 +77,41 @@ export async function createMember(request: APIRequestContext, name: string, fem
   return { token, email, id: me.id, name: fullName };
 }
 
+/** Token Staff, Admin của dữ liệu nền: dev_seed (sub dev-staff, dev-admin) hoặc staging_seed (*.demo@lovespot.vn). */
+export async function staffToken(request: APIRequestContext, role: 'staff' | 'admin' = 'staff'): Promise<string> {
+  if ((await authMode(request)) === 'dev') {
+    const res = await request.post('/api/dev/token', {
+      data: { sub: `dev-${role}`, email: `${role}@lovespot.local` }
+    });
+    expect(res.ok()).toBeTruthy();
+    return (await res.json()).accessToken;
+  }
+  return tokenFor(request, `${role}.demo@lovespot.vn`);
+}
+
+export interface NewPlace {
+  name: string;
+  categoryId: number;
+  tagIds?: number[];
+  priceMin?: number;
+  priceMax?: number;
+  lat?: number;
+  lng?: number;
+  openHours?: Record<string, string>;
+}
+
+/** Địa điểm active: Member đề xuất, Staff duyệt. Trả id. */
+export async function createPlace(request: APIRequestContext, proposer: Account, place: NewPlace): Promise<string> {
+  const proposal = await call<{ id: string }>(request, 'POST', '/api/place-proposals', proposer.token, {
+    address: '12 Lê Lợi, Quận 1, TP.HCM',
+    lat: 10.7769,
+    lng: 106.7009,
+    ...place
+  });
+  await call(request, 'POST', `/api/admin/place-proposals/${proposal.id}/approve`, await staffToken(request));
+  return proposal.id;
+}
+
 /** Mở web như đã đăng nhập bằng tài khoản này (token Dev, Demo nằm ở sessionStorage của tab). */
 export async function signInAs(page: Page, account: Account): Promise<void> {
   await page.addInitScript((t) => sessionStorage.setItem('lovespot.accessToken', t), account.token);

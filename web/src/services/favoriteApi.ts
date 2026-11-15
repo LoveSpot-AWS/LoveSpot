@@ -50,6 +50,16 @@ export async function getFavorites(page = 1, size = 50): Promise<FavoriteRestaur
   }));
 }
 
+/** Quán đã nằm trong danh sách đã lưu chưa (đọc lần lượt các trang, tối đa 20 trang × 50). */
+export async function isPlaceSaved(placeId: string): Promise<boolean> {
+  for (let page = 1; page <= 20; page++) {
+    const res = await api<PageOfPlaces>('GET', `/api/me/saved-places?page=${page}&pageSize=50`);
+    if (res.items.some((p) => p.id === placeId)) return true;
+    if (!res.hasMore) return false;
+  }
+  return false;
+}
+
 /** Gọi lại khi đã lưu thì không lỗi. */
 export async function addFavorite(payload: AddFavoritePayload): Promise<FavoriteRestaurantItem> {
   await api('PUT', `/api/me/saved-places/${payload.restaurant_id}`);
