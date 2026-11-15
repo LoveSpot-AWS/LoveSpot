@@ -51,9 +51,13 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Staging
       ConnectionStrings__Default: Host=db;Port=5432;Database=lovespot;Username=lovespot;Password=${POSTGRES_PASSWORD}
-      # Đăng nhập Demo (chỉ Staging): token ký bằng khóa này, cấp qua POST /api/demo/token khi đúng mã truy cập.
-      Auth__Mode: Dev
+      # Đăng nhập: AUTH_MODE=Dev (mặc định) là đăng nhập Demo, token ký bằng AUTH_SIGNING_KEY, cấp qua POST /api/demo/token khi
+      # đúng mã truy cập. AUTH_MODE=Cognito cùng IDENTITY_ADMIN=Cognito và ba biến COGNITO_* là đăng nhập bằng Amazon Cognito
+      # (deploy/cognito-setup.md); đăng nhập Demo tự tắt, Demo vẫn bật cho thanh toán, AI giả và dải banner.
+      Auth__Mode: ${AUTH_MODE:-Dev}
       Auth__Dev__SigningKey: ${AUTH_SIGNING_KEY:?Đặt AUTH_SIGNING_KEY (tối thiểu 32 ký tự)}
+      Auth__Authority: https://cognito-idp.${COGNITO_REGION:-ap-southeast-1}.amazonaws.com/${COGNITO_USER_POOL_ID:-}
+      Auth__Audience: ${COGNITO_APP_CLIENT_ID:-}
       Demo__Enabled: "true"
       Demo__AccessCode: ${DEMO_ACCESS_CODE:?Đặt DEMO_ACCESS_CODE (tối thiểu 12 ký tự)}
       # Bản giả (chỉ chạy được khi Staging bật Demo).
@@ -61,7 +65,10 @@ services:
       Payments__Fake__Secret: ${FAKE_PAYMENT_SECRET:?Đặt FAKE_PAYMENT_SECRET}
       Payments__Fake__ReturnUrl: ${PUBLIC_URL:?Đặt PUBLIC_URL}/billing/return
       Ai__Client: Fake
-      Identity__Admin: Fake
+      # Tài khoản đăng nhập của Staff (BR-ADM-13): Fake (mặc định) hoặc Cognito (credential từ role của máy qua IMDSv2).
+      Identity__Admin: ${IDENTITY_ADMIN:-Fake}
+      Identity__Cognito__Region: ${COGNITO_REGION:-ap-southeast-1}
+      Identity__Cognito__UserPoolId: ${COGNITO_USER_POOL_ID:-}
       Security__IdentifierHashKey: ${IDENTIFIER_HASH_KEY:?Đặt IDENTIFIER_HASH_KEY (tối thiểu 32 ký tự)}
       # BR-AI-19: băm IP của Guest để đếm lượt AI, không lưu IP gốc.
       Security__ClientIpHashKey: ${CLIENT_IP_HASH_KEY:?Đặt CLIENT_IP_HASH_KEY (openssl rand -hex 32)}

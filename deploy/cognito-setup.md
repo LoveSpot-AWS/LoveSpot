@@ -195,37 +195,39 @@ Chấp nhận cho staging (một máy, chỉ nhóm truy cập); production tách
 
 ### E1. API: thêm vào `.env.staging` trên máy EC2
 
-Ba biến, không bí mật:
+Năm biến, không bí mật. **Chưa có các biến này thì staging chạy đăng nhập Demo như cũ**; thêm đủ 5 biến rồi deploy (hoặc khởi
+động lại API) là bật Cognito:
 
-| Biến | Giá trị |
-| --- | --- |
-| `COGNITO_REGION` | `ap-southeast-1` |
-| `COGNITO_USER_POOL_ID` | `ap-southeast-1_sVj4E2McQ` |
-| `COGNITO_APP_CLIENT_ID` | `1r63o1p4v788v0i02kuq2lomkg` |
+| Biến | Giá trị | Compose dựng thành |
+| --- | --- | --- |
+| `AUTH_MODE` | `Cognito` | `Auth__Mode` |
+| `IDENTITY_ADMIN` | `Cognito` | `Identity__Admin` (Admin tạo Staff ở Cognito) |
+| `COGNITO_REGION` | `ap-southeast-1` | `Auth__Authority`, `Identity__Cognito__Region` |
+| `COGNITO_USER_POOL_ID` | `ap-southeast-1_sVj4E2McQ` | `Auth__Authority`, `Identity__Cognito__UserPoolId` |
+| `COGNITO_APP_CLIENT_ID` | `1r63o1p4v788v0i02kuq2lomkg` | `Auth__Audience` |
 
-Compose của bản có Cognito sẽ dựng từ ba biến này: `Auth__Mode=Cognito`,
-`Auth__Authority=https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_sVj4E2McQ`, `Auth__Audience=<client ID>`,
-`Identity__Admin=Cognito` và user pool ID cho `IIdentityAdmin`. Không cần access key: SDK trong container tự lấy credential của role
-qua IMDSv2.
+Không cần access key: SDK trong container tự lấy credential của role qua IMDSv2. Thiếu hoặc sai một biến (ví dụ có `AUTH_MODE` mà
+không có `IDENTITY_ADMIN`) thì API từ chối khởi động, auto-deploy rollback về bản trước.
 
-Thêm **trước** lần deploy bản có Cognito (thêm ngay bây giờ cũng được, bản hiện tại bỏ qua các biến này). Thiếu biến thì auto-deploy
-dừng trước bước build, báo tên biến, bản cũ vẫn chạy. Trên máy (EC2 Instance Connect hoặc Session Manager), user `ubuntu`:
+**Chỉ thêm sau khi đã làm xong A–D và F1.** Trên máy (EC2 Instance Connect hoặc Session Manager), user `ubuntu`:
 
 ```bash
 cd ~/lovespot
-grep -q '^COGNITO_' .env.staging && echo "ĐÃ CÓ biến COGNITO_, sửa bằng nano thay vì thêm" || cat >> .env.staging <<'EOF'
+grep -qE '^(AUTH_MODE|IDENTITY_ADMIN|COGNITO_)' .env.staging && echo "ĐÃ CÓ biến Cognito, sửa bằng nano thay vì thêm" || cat >> .env.staging <<'EOF'
 
 # Cognito (deploy/cognito-setup.md)
+AUTH_MODE=Cognito
+IDENTITY_ADMIN=Cognito
 COGNITO_REGION=ap-southeast-1
 COGNITO_USER_POOL_ID=ap-southeast-1_sVj4E2McQ
 COGNITO_APP_CLIENT_ID=1r63o1p4v788v0i02kuq2lomkg
 EOF
 chmod 600 .env.staging
-grep '^COGNITO_' .env.staging          # in ra đúng 3 dòng
+grep -E '^(AUTH_MODE|IDENTITY_ADMIN|COGNITO_)' .env.staging   # in ra đúng 5 dòng
 ```
 
-`AUTH_SIGNING_KEY`, `DEMO_ACCESS_CODE` giữ nguyên lúc này (Demo vẫn bật cho thanh toán, AI giả và dải banner; đăng nhập bằng mã
-truy cập tự tắt khi `Auth:Mode=Cognito`).
+`AUTH_SIGNING_KEY`, `DEMO_ACCESS_CODE` giữ nguyên (Demo vẫn bật cho thanh toán, AI giả và dải banner; đăng nhập bằng mã truy cập
+tự tắt khi `Auth:Mode=Cognito`). Tắt Cognito, quay lại Demo: xóa 5 dòng trên rồi deploy lại.
 
 ### E2. Web: không có biến build
 

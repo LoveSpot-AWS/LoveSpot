@@ -58,8 +58,8 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
   giữ `TokenClaimsIdentityProvider`, không gọi `/oauth2/userInfo`.
 - [x] `GET /api/auth/config` (chế độ đăng nhập, region, pool id, client id) để web cấu hình Amplify lúc chạy, không có biến build.
   Đăng nhập bằng mã Demo tắt khi `Auth:Mode = Cognito` (Demo vẫn bật cho thanh toán, AI giả và dải banner).
-- [ ] Compose staging dựng `Auth__Mode=Cognito`, `Auth__Authority`, `Auth__Audience`, `Identity__Admin=Cognito` từ `COGNITO_REGION`,
-  `COGNITO_USER_POOL_ID`, `COGNITO_APP_CLIENT_ID` trong `.env.staging`.
+- [x] Compose staging dựng `Auth__Mode`, `Auth__Authority`, `Auth__Audience`, `Identity__Admin`, `Identity__Cognito__*` từ `AUTH_MODE`,
+  `IDENTITY_ADMIN`, `COGNITO_REGION`, `COGNITO_USER_POOL_ID`, `COGNITO_APP_CLIENT_ID` trong `.env.staging`; chưa có các biến này thì vẫn Demo.
 - [x] Viết bản Cognito của `IIdentityAdmin` (AdminCreateUser gửi mật khẩu tạm, AdminDisableUser, AdminEnableUser, AdminDeleteUser),
   gọi với username = `sub` (pool đăng nhập bằng email nên username là UUID trùng `sub`; kiểm tra bằng AdminGetUser, nếu khác thì
   cần thêm quyền ListUsers: báo trước). Credential lấy từ role của máy qua IMDSv2, quyền ở inline policy
