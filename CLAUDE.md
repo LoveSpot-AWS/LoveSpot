@@ -18,6 +18,8 @@
 - Lệnh có thể mất dữ liệu (xóa database, reset migration, `git push --force`) chỉ chạy khi được đồng ý.
 - Sau mỗi việc: `dotnet build` và `dotnet test` đều qua rồi mới commit và push.
 - Commit chỉ sửa file .md thì không bắt buộc build/test cục bộ.
+- Trước lần chạy test cuối cùng trước khi commit: build lại toàn bộ (`dotnet build --no-incremental` hoặc `dotnet clean` trước).
+  Chạy test và commit ở hai lệnh riêng; test hỏng thì không commit.
 
 ## Commit
 
