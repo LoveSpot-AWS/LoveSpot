@@ -1,8 +1,8 @@
 /**
  * API client dùng chung, nối với backend LoveSpot (/api/*).
  *
- * - Access token giữ trong sessionStorage của tab (chỉ dùng cho đăng nhập dev/Demo; sẽ đổi khi gắn Cognito).
- *   Không còn refresh token: hết hạn thì đăng nhập lại.
+ * - Đăng nhập dev/Demo: token giữ trong sessionStorage của tab, hết hạn thì đăng nhập lại.
+ * - Đăng nhập Cognito: ID token lấy từ Amplify ở mỗi request (setTokenProvider), Amplify tự làm mới.
  * - Lỗi backend trả theo ProblemDetails (RFC 9457) kèm "code"; lớp này đổi sang ApiError mà các component đang dùng:
  *   code → errorCode, title → message, errors (lỗi từng trường) → details.
  */
@@ -72,9 +72,24 @@ function notifyAuthListeners(event: AuthEvent) {
   authListeners.forEach((l) => l(event));
 }
 
-/** Không còn refresh token: trả token hiện có (nếu còn) để code khởi động phiên vẫn chạy. */
+/**
+ * Đăng nhập bằng Cognito: token lấy từ Amplify ở mỗi lần gọi (Amplify giữ trong localStorage và tự làm mới), không lưu ở
+ * sessionStorage. Dev, Demo: không đặt, dùng token trong sessionStorage như trên.
+ */
+let tokenProvider: (() => Promise<string | null>) | null = null;
+
+export function setTokenProvider(provider: (() => Promise<string | null>) | null): void {
+  tokenProvider = provider;
+}
+
+/** Token gửi kèm request: của Amplify (Cognito) hoặc của đăng nhập Dev, Demo. */
+export async function currentToken(): Promise<string | null> {
+  return tokenProvider ? tokenProvider() : memoryAccessToken;
+}
+
+/** Không còn refresh token riêng: trả token hiện có (nếu còn) để code khởi động phiên vẫn chạy. */
 export async function refreshAccessToken(): Promise<string | null> {
-  return memoryAccessToken;
+  return currentToken();
 }
 
 /** "FullName" → "fullName" để khớp tên trường của form. */
@@ -120,8 +135,9 @@ export async function fetchWithAuth<T = unknown>(url: string, options: RequestIn
   if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  if (memoryAccessToken) {
-    headers.set('Authorization', `Bearer ${memoryAccessToken}`);
+  const token = await currentToken();
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
   }
 
   let response: Response;
@@ -136,7 +152,7 @@ export async function fetchWithAuth<T = unknown>(url: string, options: RequestIn
   }
 
   if (!response.ok) {
-    if (response.status === 401 && memoryAccessToken) {
+    if (response.status === 401 && token) {
       clearAccessToken();
     }
     throw await toApiError(response);

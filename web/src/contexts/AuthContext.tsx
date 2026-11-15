@@ -4,14 +4,21 @@ import {
   register as apiRegister,
   logout as apiLogout,
   logoutAll as apiLogoutAll,
+  confirmRegistration as apiConfirmRegistration,
+  completeNewPassword as apiCompleteNewPassword,
   signIn,
-  isDemoMode,
+  getAuthConfig,
+  AuthMode,
+  LoginOutcome,
   LoginPayload,
   RegisterPayload,
   SignInResult
 } from '../services/authApi';
 import { getProfile, UserProfile } from '../services/profileApi';
-import { getAccessToken, onAuthEvent, clearAccessToken } from '../services/apiClient';
+import { currentToken, onAuthEvent, clearAccessToken } from '../services/apiClient';
+
+/** Bước còn lại sau khi gửi form: 'done' là đã vào; còn lại là bước của Cognito. */
+export type AuthStep = LoginOutcome['step'];
 
 /**
  * Phiên đăng nhập với backend LoveSpot.
@@ -28,10 +35,16 @@ interface AuthContextType {
   needsProfile: boolean;
   /** Đã có hồ sơ nhưng phải đồng ý phiên bản chính sách hiện hành. */
   needsConsent: boolean;
-  /** Staging bật chế độ Demo: hiện dải "DEMO – dữ liệu thử", ô mật khẩu là mã truy cập. */
+  /** Staging bật chế độ Demo: hiện dải "DEMO – dữ liệu thử". */
   isDemo: boolean;
-  login: (payload: LoginPayload) => Promise<void>;
-  register: (payload: RegisterPayload) => Promise<void>;
+  /** Cách đăng nhập của môi trường: cognito (mật khẩu thật), demo (mã truy cập chung), dev (không mật khẩu). */
+  authMode: AuthMode;
+  login: (payload: LoginPayload) => Promise<AuthStep>;
+  register: (payload: RegisterPayload) => Promise<AuthStep>;
+  /** Cognito: nhập mã xác nhận email sau khi đăng ký, rồi đăng nhập. */
+  confirmRegistration: (email: string, code: string, password: string) => Promise<AuthStep>;
+  /** Cognito: Staff đặt mật khẩu mới ở lần đăng nhập đầu. */
+  completeNewPassword: (newPassword: string) => Promise<AuthStep>;
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -46,6 +59,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [session, setSession] = useState<SignInResult | null>(null);
   const [isDemo, setIsDemo] = useState<boolean>(false);
+  const [authMode, setAuthMode] = useState<AuthMode>('dev');
 
   const applySignIn = useCallback(async (result: SignInResult | null) => {
     setSession(result);
@@ -61,7 +75,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const refreshSession = useCallback(async () => {
-    if (!getAccessToken()) {
+    // Cấu hình trước (Cognito: cấu hình Amplify), rồi mới đọc token.
+    await getAuthConfig();
+    if (!(await currentToken())) {
       await applySignIn(null);
       return;
     }
@@ -75,7 +91,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     let mounted = true;
-    isDemoMode().then((demo) => mounted && setIsDemo(demo));
+    getAuthConfig().then((c) => {
+      if (!mounted) return;
+      setIsDemo(c.demo);
+      setAuthMode(c.mode);
+    });
     refreshSession().finally(() => mounted && setIsLoading(false));
     const unsubscribe = onAuthEvent((event) => {
       if (event.type === 'LOGOUT') {
@@ -89,13 +109,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [refreshSession]);
 
-  const login = async (payload: LoginPayload) => {
-    await applySignIn(await apiLogin(payload));
+  const apply = async (outcome: LoginOutcome): Promise<AuthStep> => {
+    if (outcome.step === 'done') {
+      await applySignIn(outcome.result);
+    }
+    return outcome.step;
   };
 
-  const register = async (payload: RegisterPayload) => {
-    await applySignIn(await apiRegister(payload));
-  };
+  const login = async (payload: LoginPayload) => apply(await apiLogin(payload));
+  const register = async (payload: RegisterPayload) => apply(await apiRegister(payload));
+  const confirmRegistration = async (email: string, code: string, password: string) =>
+    apply(await apiConfirmRegistration(email, code, password));
+  const completeNewPassword = async (newPassword: string) => apply(await apiCompleteNewPassword(newPassword));
 
   const logout = async () => {
     await apiLogout();
@@ -127,8 +152,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         needsProfile,
         needsConsent,
         isDemo,
+        authMode,
         login,
         register,
+        confirmRegistration,
+        completeNewPassword,
         logout,
         logoutAll,
         refreshProfile,

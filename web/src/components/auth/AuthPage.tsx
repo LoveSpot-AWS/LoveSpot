@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { Mail, Lock, Eye, EyeOff, User, ArrowLeft, Info, CheckCircle2, Calendar, Heart, Loader2, AlertCircle } from 'lucide-react';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth, AuthStep } from '../../contexts/AuthContext';
+import { forgotPassword, confirmForgotPassword, resendConfirmationCode } from '../../services/authApi';
+import { passwordProblem, PASSWORD_RULE } from '../../services/cognitoAuth';
+
+/** Bước của Cognito hiện thay cho form: nhập mã xác nhận email, đặt mật khẩu mới (Staff), quên mật khẩu. */
+type Step = 'form' | 'confirmSignUp' | 'newPassword' | 'forgot' | 'forgotConfirm';
 
 interface AuthPageProps {
   initialMode?: 'login' | 'register';
@@ -13,11 +18,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   onNavigateHome,
   onNavigateItinerary
 }) => {
-  const { login, register, isDemo } = useAuth();
-  // Chưa gắn Cognito: Demo (Staging) dùng mã truy cập chung thay mật khẩu; máy dev không cần mật khẩu.
-  const passwordLabel = isDemo ? 'Mã truy cập' : 'Mật khẩu';
-  const usesPassword = isDemo;
+  const { login, register, authMode, confirmRegistration, completeNewPassword } = useAuth();
+  // Cognito: mật khẩu thật. Demo (Staging): mã truy cập chung thay mật khẩu. Máy dev: không cần mật khẩu.
+  const cognito = authMode === 'cognito';
+  const passwordLabel = cognito ? 'Mật khẩu' : 'Mã truy cập';
+  const usesPassword = cognito || authMode === 'demo';
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+  const [step, setStep] = useState<Step>('form');
+  const [code, setCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [newPasswordConfirm, setNewPasswordConfirm] = useState('');
+  const [stepInfo, setStepInfo] = useState<string | null>(null);
 
   // Form Fields
   const [displayName, setDisplayName] = useState('');
@@ -50,6 +61,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   // Switch between Login and Register with error reset
   const handleSwitchMode = (newMode: 'login' | 'register') => {
     setMode(newMode);
+    setStep('form');
+    setStepInfo(null);
     setErrors({});
     setServerError(null);
     setFeedbackNotice(null);
@@ -67,9 +80,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       newErrors.email = 'Địa chỉ email không hợp lệ (VD: name@example.com).';
     }
 
-    // Demo: cần mã truy cập chung của môi trường thử.
+    // Cognito: mật khẩu. Demo: mã truy cập chung của môi trường thử.
     if (usesPassword && !password) {
-      newErrors.password = 'Vui lòng nhập mã truy cập.';
+      newErrors.password = cognito ? 'Vui lòng nhập mật khẩu.' : 'Vui lòng nhập mã truy cập.';
     }
 
     // Register-specific validation
@@ -80,6 +93,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         newErrors.displayName = 'Tên hiển thị phải có ít nhất 2 ký tự.';
       }
 
+      if (cognito && password) {
+        const problem = passwordProblem(password);
+        if (problem) newErrors.password = problem;
+        if (confirmPassword !== password) newErrors.confirmPassword = 'Mật khẩu xác nhận không khớp.';
+      }
     }
 
     setErrors(newErrors);
@@ -94,11 +112,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       return;
     }
 
-    setIsSubmitting(true);
-    try {
+    await run(async () => {
       if (mode === 'login') {
-        await login({ email: email.trim(), password });
-        onNavigateHome();
+        afterStep(await login({ email: email.trim(), password }));
       } else {
         // Tên hiển thị được điền sẵn ở bước hoàn tất hồ sơ.
         try {
@@ -106,29 +122,101 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         } catch {
           // Bỏ qua khi trình duyệt chặn storage.
         }
-        await register({
-          email: email.trim(),
-          password,
-          fullName: displayName.trim()
-        });
-        onNavigateHome();
+        afterStep(await register({ email: email.trim(), password, fullName: displayName.trim() }));
       }
+    });
+  };
+
+  /** Chạy một thao tác của form, hiện lỗi chung. */
+  const run = async (work: () => Promise<void>) => {
+    setServerError(null);
+    setIsSubmitting(true);
+    try {
+      await work();
     } catch (err: any) {
-      const msg = err.message || 'Đã có lỗi xảy ra trong quá trình xác thực.';
-      setServerError(msg);
+      setServerError(err?.message || 'Đã có lỗi xảy ra trong quá trình xác thực.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const afterStep = (next: AuthStep) => {
+    setCode('');
+    switch (next) {
+      case 'done':
+        onNavigateHome();
+        break;
+      case 'confirmSignUp':
+        setStepInfo(`Mã xác nhận 6 số đã được gửi tới ${email.trim()}. Xem cả thư mục Spam/Quảng cáo.`);
+        setStep('confirmSignUp');
+        break;
+      case 'newPassword':
+        setStepInfo('Đây là lần đăng nhập đầu bằng mật khẩu tạm. Hãy đặt mật khẩu mới.');
+        setStep('newPassword');
+        break;
+      case 'resetPassword':
+        setStepInfo('Tài khoản cần đặt lại mật khẩu. Nhập email để nhận mã.');
+        setStep('forgot');
+        break;
+    }
+  };
+
+  const newPasswordErrors = (): string | null =>
+    passwordProblem(newPassword) ?? (newPassword !== newPasswordConfirm ? 'Mật khẩu xác nhận không khớp.' : null);
+
+  const submitStep = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (step === 'confirmSignUp') {
+      if (!/^\d{6}$/.test(code.trim())) return setServerError('Mã xác nhận gồm 6 chữ số.');
+      await run(async () => afterStep(await confirmRegistration(email.trim(), code, password)));
+    } else if (step === 'newPassword') {
+      const problem = newPasswordErrors();
+      if (problem) return setServerError(problem);
+      await run(async () => afterStep(await completeNewPassword(newPassword)));
+    } else if (step === 'forgot') {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setServerError('Địa chỉ email không hợp lệ.');
+      await run(async () => {
+        await forgotPassword(email);
+        // Không cho biết email có tài khoản hay không (Prevent user existence errors).
+        setStepInfo(`Nếu ${email.trim()} có tài khoản, mã đặt lại mật khẩu đã được gửi tới email này.`);
+        setStep('forgotConfirm');
+      });
+    } else if (step === 'forgotConfirm') {
+      const problem = !/^\d{6}$/.test(code.trim()) ? 'Mã xác nhận gồm 6 chữ số.' : newPasswordErrors();
+      if (problem) return setServerError(problem);
+      await run(async () => {
+        await confirmForgotPassword(email, code, newPassword);
+        backToLogin('Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.');
+      });
+    }
+  };
+
+  const backToLogin = (info: string | null = null) => {
+    setStep('form');
+    setMode('login');
+    setPassword('');
+    setCode('');
+    setNewPassword('');
+    setNewPasswordConfirm('');
+    setServerError(null);
+    setStepInfo(info);
+  };
+
   const handleForgotPassword = (e: React.MouseEvent) => {
     e.preventDefault();
-    setFeedbackNotice({
-      isOpen: true,
-      title: 'Tính năng đang chuẩn bị',
-      message:
-        'Tính năng khôi phục mật khẩu sẽ được hỗ trợ qua email sau khi hoàn thiện hạ tầng xác thực thực tế.'
-    });
+    setServerError(null);
+    setStepInfo(null);
+    setStep('forgot');
+  };
+
+  const inputClass =
+    'w-full pl-10 pr-4 py-3 bg-white/90 border border-[#E5DFD5] rounded-lg text-sm text-[#2B1E1E] placeholder-[#B5A8A6] focus:outline-none focus:bg-white focus:border-[#4D1F22] transition-all';
+  const labelClass = 'block text-xs font-medium uppercase tracking-wider text-[#4D1F22] mb-1.5 font-sans';
+  const stepTitle: Record<Exclude<Step, 'form'>, string> = {
+    confirmSignUp: 'Xác nhận email',
+    newPassword: 'Đặt mật khẩu mới',
+    forgot: 'Quên mật khẩu',
+    forgotConfirm: 'Đặt lại mật khẩu'
   };
 
   return (
@@ -220,7 +308,135 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               </div>
             )}
 
-            {/* Form */}
+            {/* Thông báo của bước Cognito (mã đã gửi, đặt lại mật khẩu xong...) */}
+            {stepInfo && (
+              <div className="mb-5 p-3.5 bg-[#F1F7EE] border border-[#CFE3C6] rounded-xl text-xs text-[#3E6B34] flex items-center gap-2.5">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{stepInfo}</span>
+              </div>
+            )}
+
+            {/* Bước của Cognito: thay cho form đăng nhập, đăng ký */}
+            {step !== 'form' ? (
+              <form onSubmit={submitStep} noValidate className="space-y-4 sm:space-y-5">
+                <h2 className="font-playfair text-xl font-bold text-[#2B1E1E]">{stepTitle[step]}</h2>
+
+                {(step === 'forgot' || step === 'forgotConfirm' || step === 'confirmSignUp') && (
+                  <div>
+                    <label htmlFor="stepEmail" className={labelClass}>Địa chỉ Email</label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-[#9C8B8E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="stepEmail"
+                        type="email"
+                        autoComplete="email"
+                        value={email}
+                        disabled={step !== 'forgot'}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {(step === 'confirmSignUp' || step === 'forgotConfirm') && (
+                  <div>
+                    <label htmlFor="code" className={labelClass}>Mã xác nhận</label>
+                    <div className="relative">
+                      <CheckCircle2 className="w-4 h-4 text-[#9C8B8E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="code"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        placeholder="6 chữ số trong email"
+                        value={code}
+                        onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {(step === 'newPassword' || step === 'forgotConfirm') && (
+                  <>
+                    <div>
+                      <label htmlFor="newPassword" className={labelClass}>Mật khẩu mới</label>
+                      <div className="relative">
+                        <Lock className="w-4 h-4 text-[#9C8B8E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          id="newPassword"
+                          type={showPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          placeholder={PASSWORD_RULE}
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="newPasswordConfirm" className={labelClass}>Xác nhận mật khẩu mới</label>
+                      <div className="relative">
+                        <Lock className="w-4 h-4 text-[#9C8B8E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          id="newPasswordConfirm"
+                          type={showPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          placeholder="Nhập lại mật khẩu mới"
+                          value={newPasswordConfirm}
+                          onChange={(e) => setNewPasswordConfirm(e.target.value)}
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                <div className="pt-2">
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="w-full bg-[#2B1E1E] hover:bg-[#1D1414] disabled:opacity-60 text-[#FAF7F2] font-semibold text-xs uppercase tracking-[0.14em] py-3.5 rounded-lg shadow-sm hover:shadow active:scale-[0.99] transition-all duration-200 cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-white" />
+                        <span>Đang xử lý...</span>
+                      </>
+                    ) : (
+                      <span>{step === 'forgot' ? 'Gửi mã' : 'Xác nhận'}</span>
+                    )}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-[#7A5E61] pt-1">
+                  <button
+                    type="button"
+                    onClick={() => backToLogin()}
+                    className="inline-flex items-center gap-1 hover:text-[#2B1E1E] cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Quay lại đăng nhập</span>
+                  </button>
+                  {step === 'confirmSignUp' && (
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() =>
+                        run(async () => {
+                          await resendConfirmationCode(email);
+                          setStepInfo(`Đã gửi lại mã tới ${email.trim()}.`);
+                        })
+                      }
+                      className="font-semibold text-[#2B1E1E] hover:text-[#B83E4D] underline cursor-pointer"
+                    >
+                      Gửi lại mã
+                    </button>
+                  )}
+                </div>
+              </form>
+            ) : (
             <form onSubmit={handleSubmit} noValidate className="space-y-4 sm:space-y-5">
               {/* Register: Display Name */}
               {mode === 'register' && (
@@ -312,7 +528,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     name="password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                    placeholder="Mã truy cập do nhóm cung cấp"
+                    placeholder={cognito ? (mode === 'register' ? PASSWORD_RULE : 'Mật khẩu của bạn') : 'Mã truy cập do nhóm cung cấp'}
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
@@ -342,8 +558,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               </div>
               )}
 
-              {/* Xác nhận mật khẩu: ẩn cho tới khi gắn Cognito */}
-              {mode === 'register' && usesPassword && false && (
+              {/* Xác nhận mật khẩu: chỉ khi đăng ký bằng Cognito */}
+              {mode === 'register' && cognito && (
                 <div>
                   <label
                     htmlFor="confirmPassword"
@@ -403,7 +619,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
                   <button
                     type="button"
-                    hidden
+                    hidden={!cognito}
                     onClick={handleForgotPassword}
                     className="text-[#7A5E61] hover:text-[#B83E4D] hover:underline cursor-pointer transition-colors"
                   >
@@ -457,6 +673,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 )}
               </div>
             </form>
+            )}
           </div>
 
           {/* Right Column: Visual Artwork (Desktop Only) */}

@@ -1,19 +1,32 @@
 /**
- * Đăng nhập với backend LoveSpot.
- *
- * Chưa gắn Cognito: có hai chế độ, chọn theo GET /api/demo/status.
- * - Demo (chỉ môi trường Staging): POST /api/demo/token { email, accessCode } — ô "mật khẩu" trên form là mã truy cập chung.
- * - Dev (máy local): POST /api/dev/token { sub: email, email } — không cần mật khẩu.
+ * Đăng nhập với backend LoveSpot. Chế độ chọn theo GET /api/auth/config:
+ * - cognito: Amazon Cognito qua Amplify (services/cognitoAuth.ts); API nhận ID token.
+ * - demo (chỉ Staging): POST /api/demo/token { email, accessCode } — ô "mật khẩu" trên form là mã truy cập chung.
+ * - dev (máy local): POST /api/dev/token { sub: email, email } — không cần mật khẩu.
  * Sau khi có token: POST /api/me/sign-in cho biết đã có hồ sơ chưa và có phải đồng ý chính sách mới không.
  */
-import { api, setAccessToken, clearAccessToken, fetchWithAuth, toApiError } from './apiClient';
+import { api, setAccessToken, clearAccessToken, fetchWithAuth, toApiError, setTokenProvider, onAuthEvent } from './apiClient';
+import {
+  configureCognito,
+  cognitoSignIn,
+  cognitoSignUp,
+  cognitoConfirmSignUp,
+  cognitoResendCode,
+  cognitoCompleteNewPassword,
+  cognitoForgotPassword,
+  cognitoConfirmForgotPassword,
+  cognitoSignOut,
+  cognitoIdToken,
+  type CognitoStep
+} from './cognitoAuth';
 import type { components } from '../api/schema';
 
 export type SignInResult = components['schemas']['SignInResultDto'];
+export type AuthMode = 'cognito' | 'demo' | 'dev';
 
 export interface LoginPayload {
   email: string;
-  /** Chế độ Demo: mã truy cập chung. Chế độ dev: bỏ qua. */
+  /** Cognito: mật khẩu. Demo: mã truy cập chung. Dev: bỏ qua. */
   password: string;
 }
 
@@ -23,19 +36,49 @@ export interface RegisterPayload {
   fullName: string;
 }
 
-let demoStatus: Promise<boolean> | null = null;
+/** Kết quả đăng nhập: xong (kèm sign-in) hoặc còn bước của Cognito (nhập mã xác nhận, đặt mật khẩu mới). */
+export type LoginOutcome = { step: 'done'; result: SignInResult } | { step: Exclude<CognitoStep, 'done'> };
 
-/** Staging bật Demo: đăng nhập cần mã truy cập và web hiện dải "DEMO – dữ liệu thử". */
-export function isDemoMode(): Promise<boolean> {
-  demoStatus ??= fetch('/api/demo/status', { headers: { Accept: 'application/json' } })
-    .then((r) => (r.ok ? r.json() : { enabled: false }))
-    .then((b) => Boolean(b?.enabled))
-    .catch(() => false);
-  return demoStatus;
+interface AuthConfig {
+  mode: AuthMode;
+  demo: boolean;
+  region?: string | null;
+  userPoolId?: string | null;
+  clientId?: string | null;
+}
+
+let authConfig: Promise<AuthConfig> | null = null;
+
+/** Cấu hình đăng nhập của môi trường; Cognito thì cấu hình Amplify và lấy token từ Amplify. */
+export function getAuthConfig(): Promise<AuthConfig> {
+  authConfig ??= fetch('/api/auth/config', { headers: { Accept: 'application/json' } })
+    .then((r) => (r.ok ? r.json() : { mode: 'dev', demo: false }))
+    .catch(() => ({ mode: 'dev', demo: false }))
+    .then((c: AuthConfig) => {
+      if (c.mode === 'cognito' && c.region && c.userPoolId && c.clientId) {
+        configureCognito({ region: c.region, userPoolId: c.userPoolId, clientId: c.clientId });
+        setTokenProvider(cognitoIdToken);
+        // API trả 401 (token bị từ chối) thì xóa luôn phiên Amplify.
+        onAuthEvent((e) => {
+          if (e.type === 'LOGOUT') void cognitoSignOut();
+        });
+      }
+      return c;
+    });
+  return authConfig;
+}
+
+/** Staging bật Demo: web hiện dải "DEMO – dữ liệu thử" (cả khi đăng nhập bằng Cognito). */
+export async function isDemoMode(): Promise<boolean> {
+  return (await getAuthConfig()).demo;
+}
+
+export async function getAuthMode(): Promise<AuthMode> {
+  return (await getAuthConfig()).mode;
 }
 
 async function issueToken(email: string, password: string): Promise<string> {
-  const demo = await isDemoMode();
+  const demo = (await getAuthMode()) === 'demo';
   const url = demo ? '/api/demo/token' : '/api/dev/token';
   const body = demo
     ? { email: email.trim(), accessCode: password }
@@ -55,28 +98,63 @@ async function issueToken(email: string, password: string): Promise<string> {
   return accessToken as string;
 }
 
-/** Đăng nhập rồi gọi sign-in; trả về trạng thái hồ sơ, đồng ý chính sách. */
-export async function login(payload: LoginPayload): Promise<SignInResult> {
-  setAccessToken(await issueToken(payload.email, payload.password));
-  return signIn();
+async function finish(step: CognitoStep): Promise<LoginOutcome> {
+  return step === 'done' ? { step, result: await signIn() } : { step };
 }
 
-/** Đăng ký: cùng bước đăng nhập; hồ sơ được tạo ở bước hoàn tất hồ sơ (POST /api/me/profile). */
-export async function register(payload: RegisterPayload): Promise<SignInResult> {
+/** Đăng nhập rồi gọi sign-in; trả về trạng thái hồ sơ, đồng ý chính sách, hoặc bước Cognito còn thiếu. */
+export async function login(payload: LoginPayload): Promise<LoginOutcome> {
+  if ((await getAuthMode()) === 'cognito') {
+    return finish(await cognitoSignIn(payload.email.trim().toLowerCase(), payload.password));
+  }
+  setAccessToken(await issueToken(payload.email, payload.password));
+  return { step: 'done', result: await signIn() };
+}
+
+/**
+ * Đăng ký. Cognito: tạo tài khoản đăng nhập, Cognito gửi mã xác nhận tới email (bước confirmSignUp). Dev, Demo: như đăng nhập.
+ * Hồ sơ Lovespot được tạo ở bước hoàn tất hồ sơ (POST /api/me/profile).
+ */
+export async function register(payload: RegisterPayload): Promise<LoginOutcome> {
+  if ((await getAuthMode()) === 'cognito') {
+    await cognitoSignUp(payload.email.trim().toLowerCase(), payload.password);
+    return { step: 'confirmSignUp' };
+  }
   return login({ email: payload.email, password: payload.password });
 }
+
+/** Nhập mã xác nhận email rồi đăng nhập luôn bằng mật khẩu vừa đặt. */
+export async function confirmRegistration(email: string, code: string, password: string): Promise<LoginOutcome> {
+  await cognitoConfirmSignUp(email.trim().toLowerCase(), code);
+  return login({ email, password });
+}
+
+export const resendConfirmationCode = (email: string) => cognitoResendCode(email.trim().toLowerCase());
+
+/** Staff đăng nhập lần đầu bằng mật khẩu tạm: đặt mật khẩu mới. */
+export async function completeNewPassword(newPassword: string): Promise<LoginOutcome> {
+  return finish(await cognitoCompleteNewPassword(newPassword));
+}
+
+/** Quên mật khẩu (chỉ Cognito, chỉ qua email). */
+export const forgotPassword = (email: string) => cognitoForgotPassword(email.trim().toLowerCase());
+export const confirmForgotPassword = (email: string, code: string, newPassword: string) =>
+  cognitoConfirmForgotPassword(email.trim().toLowerCase(), code, newPassword);
 
 export function signIn(): Promise<SignInResult> {
   return api<SignInResult>('POST', '/api/me/sign-in');
 }
 
 export async function logout(): Promise<void> {
+  if ((await getAuthMode()) === 'cognito') {
+    await cognitoSignOut();
+  }
   clearAccessToken();
 }
 
-/** Chưa có phiên trên máy chủ để thu hồi; đăng xuất ở tab này. */
+/** Dev, Demo: chưa có phiên trên máy chủ để thu hồi. Cognito: đăng xuất ở máy này (thu hồi refresh token của máy này). */
 export async function logoutAll(): Promise<void> {
-  clearAccessToken();
+  await logout();
 }
 
 export type Policy = components['schemas']['PolicyDto'];

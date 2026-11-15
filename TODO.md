@@ -66,8 +66,10 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
   `lovespot-staging-cognito-admin`. Hiện Development dùng bản giả (`Identity:Admin = Fake`, không chạy được ở môi trường khác).
 - [ ] `scripts/link-cognito-user.sh`: liên kết Staff/Admin seed với tài khoản Cognito (AdminCreateUser hoặc AdminGetUser, rồi ghi
   `cognito_sub`). Cần AWS CLI trên máy (`sudo snap install aws-cli --classic`).
-- [ ] Web: đăng ký, xác nhận mã email, đăng nhập, quên mật khẩu (chỉ qua email), đổi mật khẩu tạm lần đầu (Staff), đổi mật khẩu.
-  Lỗi đăng nhập báo chung chung (prevent user existence errors đang bật).
+- [x] Web: đăng ký, xác nhận mã email (gửi lại mã), đăng nhập SRP, quên mật khẩu (chỉ qua email), đổi mật khẩu tạm lần đầu (Staff);
+  lỗi báo chung chung. Chế độ lấy từ `GET /api/auth/config`; Dev, Demo giữ như cũ.
+- [ ] Web: đổi mật khẩu khi đã đăng nhập (màn hình tài khoản chưa có); Content-Security-Policy cho token trong `localStorage`
+  (rà Leaflet, font, ảnh trước khi bật để không hỏng staging); tách chunk Amplify (bundle 1 MB, cảnh báo của Vite).
 
 ## Khi chốt nơi lưu ảnh (S3)
 
@@ -143,6 +145,6 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
   bảng tin, bài viết, bình luận, reaction; đặt chỗ; gói và thanh toán; phía Shop; báo cáo, xử phạt, kháng nghị; tự khóa, rút đồng ý,
   xóa tài khoản; toàn bộ web quản trị `admin/`.
 - [ ] Đổi mật khẩu, quên mật khẩu, tải ảnh lên: đang ẩn; làm khi gắn Cognito và S3 (ảnh đại diện tạm nhận URL).
-- [ ] Đăng nhập thật bằng Cognito thay cho đăng nhập dev/Demo (token giữ trong sessionStorage chỉ dùng cho dev/Demo).
+- [x] Đăng nhập thật bằng Cognito (Amplify v6); token sessionStorage chỉ còn cho dev/Demo.
 - [ ] Sinh lại kiểu `web/src/api/schema.d.ts` (`npm run gen:api`, cần API chạy ở 5080) mỗi khi đổi API.
 - [ ] Thương hiệu trên giao diện vẫn là "Couple Assistant" (của frontend gốc): đổi khi nhóm chốt.
