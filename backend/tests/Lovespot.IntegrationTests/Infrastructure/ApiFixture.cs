@@ -1,5 +1,6 @@
 using Lovespot.Api.BackgroundJobs;
 using Lovespot.DataAccess.Persistence;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -43,7 +44,32 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
             {
                 services.Remove(d);
             }
+
+            services.AddSingleton<IStartupFilter, TestClientIpStartupFilter>();
         });
+    }
+
+    /// <summary>
+    /// TestServer không có IP người gọi. Header X-Test-Client-Ip (chỉ có trong test) đặt IP kết nối, chạy trước ForwardedHeaders,
+    /// để thử giới hạn theo IP của Guest (BR-AI-19). Không gửi header thì IP để trống như trước.
+    /// </summary>
+    private sealed class TestClientIpStartupFilter : IStartupFilter
+    {
+        public const string Header = "X-Test-Client-Ip";
+
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((context, nextMiddleware) =>
+            {
+                if (context.Request.Headers.TryGetValue(Header, out var ip) && System.Net.IPAddress.TryParse(ip, out var parsed))
+                {
+                    context.Connection.RemoteIpAddress = parsed;
+                }
+
+                return nextMiddleware(context);
+            });
+            next(app);
+        };
     }
 
     public async Task InitializeAsync()

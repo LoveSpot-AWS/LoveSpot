@@ -97,8 +97,11 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
   `userId`; ma trận gọi `sign-in` trước `revoke`, `delete` nên tài khoản tự khóa đã được mở lại). Project đã có trong `Lovespot.slnx`:
   `dotnet test` toàn bộ cần PostgreSQL local có `lovespot_test`.
 - [ ] Test vai trò ở Business bằng dữ liệu hợp lệ (Staff, Admin, Shop gọi chức năng Member).
-- [ ] Chuyển script e2e chạy tay của từng module thành integration test, tên test ghi mã BR (bảng truy vết đang có 109 BR chưa có test).
-- [ ] Test đồng thời: match, Couple, follow, reaction, đặt chỗ, thanh toán, hạn mức AI.
+- [ ] Chuyển script e2e chạy tay của từng module thành integration test, tên test ghi mã BR. Đã có (15/11/2026): Bookings, Messaging,
+  Social (follow, reaction), Moderation, AI Guest. Còn: Accounts, Places, Relationships (match, Couple, kết nối, chặn), Billing,
+  Notifications, Admin (bảng truy vết còn 98 BR chưa có test).
+- [ ] Test đồng thời: đã có đặt cùng chặng plan, gửi tin (một thông báo chưa đọc), follow, reaction, lượt AI Guest. Còn: match, Couple,
+  thanh toán, lượt AI Member.
 - [ ] Test trigger nhật ký (người thực hiện, lý do, chỉ ghi thêm) và khôi phục (5 loại xung đột).
 - [ ] GitHub Actions: build, unit, integration (service container PostgreSQL 16 và 18), khóa giả qua biến môi trường của workflow.
 - [ ] Báo cáo độ phủ (coverlet) theo module.

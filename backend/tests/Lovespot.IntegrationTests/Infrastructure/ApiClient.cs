@@ -20,6 +20,13 @@ public sealed record Res(int Status, JsonElement Body)
         return this;
     }
 
+    /// <summary>Lỗi 4xx với đúng mã nghiệp vụ.</summary>
+    public Res FailsWith(string code)
+    {
+        Assert.True(Status is >= 400 and < 500 && Code == code, $"Mong đợi 4xx {code}, nhận {Status} {Code}: {Body}");
+        return this;
+    }
+
     /// <summary>Lỗi đúng mã HTTP và mã nghiệp vụ.</summary>
     public Res Fails(int status, string? code = null)
     {
@@ -42,9 +49,17 @@ public sealed class ApiClient(ApiFixture fixture)
 
     public ApiFixture Fixture => fixture;
 
+    /// <summary>IP giả của người gọi (header X-Test-Client-Ip), dùng cho Guest (BR-AI-19). Null: không có IP.</summary>
+    public string? ClientIp { get; init; }
+
     public async Task<Res> Send(HttpMethod method, string path, string? token = null, object? body = null, string? rawJson = null)
     {
         using var req = new HttpRequestMessage(method, path);
+        if (ClientIp is not null)
+        {
+            req.Headers.Add("X-Test-Client-Ip", ClientIp);
+        }
+
         if (token is not null)
         {
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
