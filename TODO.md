@@ -96,7 +96,9 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
   dev vì chuỗi kết nối truyền quá muộn, nay dùng `UseSetting` và kiểm tên database trước khi migrate; helper Shop đọc `id` thay cho
   `userId`; ma trận gọi `sign-in` trước `revoke`, `delete` nên tài khoản tự khóa đã được mở lại). Project đã có trong `Lovespot.slnx`:
   `dotnet test` toàn bộ cần PostgreSQL local có `lovespot_test`.
-- [ ] Test vai trò ở Business bằng dữ liệu hợp lệ (Staff, Admin, Shop gọi chức năng Member).
+- [x] Test vai trò ở Business bằng dữ liệu hợp lệ (`BusinessRoleTests`): Staff, Admin gọi 19 chức năng Member đều nhận 403 mã module;
+  Shop bị chặn ghép đôi, kết nối, Couple, follow, AI, plan, đặt chỗ, reaction, chấm sao; Shop vẫn chặn khách, đề xuất địa điểm,
+  báo cáo, bình luận.
 - [ ] Chuyển script e2e chạy tay của từng module thành integration test, tên test ghi mã BR. Đã có (15/11/2026): Bookings, Messaging,
   Social (follow, reaction), Moderation, AI Guest. Còn: Accounts, Places, Relationships (match, Couple, kết nối, chặn), Billing,
   Notifications, Admin (bảng truy vết còn 98 BR chưa có test).
