@@ -113,7 +113,7 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
 - [x] Báo cáo độ phủ Business theo module: `docs/coverage-business.md`, sinh bằng `scripts/coverage-business.js` (15/11/2026: dòng 79.2%,
   nhánh 62.6%; Jobs 90%, Moderation 79%, AiPlans 95%). Thấp nhất: Billing (chờ mở bán gói), Admin/AdminUserService, Messaging.
 - [ ] Tạm dừng Phần C (15/11/2026). 35 quy tắc ⚠️ trong `docs/BR-traceability.md` (có cài đặt, chưa có test nhắc mã BR), chia nhóm:
-  - **(a) Test được bằng integration test, chưa làm (26):**
+  - **(a) Test được bằng integration test, chưa làm (29):**
     - Tài khoản: BR-ACC-03 (danh mục giới tính mở rộng được), BR-ACC-04 (bốn trạng thái tài khoản).
     - Nhắn tin: BR-MSG-04 (một cuộc trò chuyện mỗi khách mỗi Shop, tin của Shop mang tên quán), BR-MSG-05 (server từ chối tin khi
       thiếu quyền), BR-MSG-06 (xóa mềm, tin đã báo cáo vẫn còn), BR-MSG-07 (Staff chỉ xem 5 tin trước, 5 tin sau), BR-MSG-08 (nhắn
