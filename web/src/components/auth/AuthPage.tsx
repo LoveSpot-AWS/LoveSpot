@@ -527,7 +527,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     id="password"
                     name="password"
                     type={showPassword ? 'text' : 'password'}
-                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    // Demo: mã truy cập chung, không để trình duyệt lưu và tự điền mã cũ (gây 401). Cognito: mật khẩu thật.
+                    autoComplete={!cognito ? 'off' : mode === 'login' ? 'current-password' : 'new-password'}
                     placeholder={cognito ? (mode === 'register' ? PASSWORD_RULE : 'Mật khẩu của bạn') : 'Mã truy cập do nhóm cung cấp'}
                     value={password}
                     onChange={(e) => {
