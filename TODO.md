@@ -102,8 +102,10 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
 - [ ] Chuyển script e2e chạy tay của từng module thành integration test, tên test ghi mã BR. Đã có (15/11/2026): Bookings, Messaging,
   Social (follow, reaction), Moderation, AI Guest. Còn: Accounts, Places, Relationships (match, Couple, kết nối, chặn), Billing,
   Notifications, Admin (bảng truy vết còn 98 BR chưa có test).
-- [ ] Test đồng thời: đã có đặt cùng chặng plan, gửi tin (một thông báo chưa đọc), follow, reaction, lượt AI Guest. Còn: match, Couple,
-  thanh toán, lượt AI Member.
+- [ ] Test đồng thời: đã có đặt cùng chặng plan, gửi tin (một thông báo chưa đọc), follow, reaction, lượt AI Guest, lượt AI Member,
+  hai người thích nhau cùng lúc (một match), quẹt trùng, hai người mời Couple nhau cùng lúc. Còn: thanh toán (chờ mở bán gói).
+- [ ] **Lỗi nghiệp vụ chờ chủ dự án quyết** (test để Skip, chưa sửa code): BR-MAT-12, chấp nhận hai lời mời Couple cùng lúc đều trả 200,
+  một lời mời thành cancelled, lời mời active còn end_reason superseded; BR-SOC-15, Shop không repost được (SOC_POST_TYPE_NOT_ALLOWED).
 - [x] Test trigger nhật ký (`AuditLogTests`): người thực hiện user và system, khóa bản ghi (uuid, key), lý do, chỉ ghi thêm, chỉ Admin
   xem; khôi phục ghi `action = restore`, `restored_from_log_id`, lý do.
 - [ ] Test khôi phục với 5 loại xung đột (đã bị sửa tiếp, trùng giá trị duy nhất, thiếu dữ liệu cha, đổi cấu trúc, mâu thuẫn nghiệp vụ).
