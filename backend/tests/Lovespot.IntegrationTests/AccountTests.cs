@@ -71,12 +71,30 @@ public sealed class AccountTests(ApiFixture fixture)
 
         Assert.Equal("deactivated", await Status(a));
         (await _api.Get($"/api/users/{a.Id}", viewer.Token)).FailsWith("MAT_USER_NOT_FOUND");
-        Assert.Equal(a.Id.ToString(), (await _api.Get("/api/couple", partner.Token)).Ok()["partner"].GetProperty("id").GetString());
+        var couple = (await _api.Get("/api/couple", partner.Token)).Ok();
+        Assert.Equal(a.Id.ToString(), couple["partner"].GetProperty("id").GetString());
+        Assert.True(couple["partnerDeactivated"].GetBoolean());
         (await _api.Get("/api/matches", a.Token)).Fails(403, "ACC_DEACTIVATED");
 
         Assert.True((await _api.Post("/api/me/sign-in", a.Token)).Ok()["reactivated"].GetBoolean());
         Assert.Equal("active", await Status(a));
         (await _api.Get($"/api/users/{a.Id}", viewer.Token)).Ok();
+        Assert.False((await _api.Get("/api/couple", partner.Token)).Ok()["partnerDeactivated"].GetBoolean());
+    }
+
+    /// <summary>BR-ACC-07: Couple chỉ thấy cờ tự khóa; người kia bị khóa có thời hạn thì không lộ (partnerDeactivated = false).</summary>
+    [Fact]
+    public async Task BR_ACC_07_couple_does_not_reveal_suspension()
+    {
+        var (a, partner, _) = await _api.Couple("acc07-sus");
+        var violation = await ApiFixture.ScalarAsync<int>("select id from violation_types order by id limit 1");
+        (await _api.Post($"/api/admin/users/{a.Id}/sanctions", (await _api.Staff()).Token,
+            new { violationTypeId = violation, type = "suspend", durationDays = 7, reason = "Quấy rối" })).Ok();
+
+        Assert.Equal("suspended", await Status(a));
+        var couple = (await _api.Get("/api/couple", partner.Token)).Ok();
+        Assert.False(couple["partnerDeactivated"].GetBoolean());
+        Assert.DoesNotContain("suspend", couple.Body.ToString());
     }
 
     /// <summary>

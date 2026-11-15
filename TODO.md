@@ -104,8 +104,8 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
   Notifications, Admin (bảng truy vết còn 98 BR chưa có test).
 - [ ] Test đồng thời: đã có đặt cùng chặng plan, gửi tin (một thông báo chưa đọc), follow, reaction, lượt AI Guest, lượt AI Member,
   hai người thích nhau cùng lúc (một match), quẹt trùng, hai người mời Couple nhau cùng lúc. Còn: thanh toán (chờ mở bán gói).
-- [ ] **Lỗi nghiệp vụ chờ chủ dự án quyết** (test để Skip, chưa sửa code): BR-MAT-12, chấp nhận hai lời mời Couple cùng lúc đều trả 200,
-  một lời mời thành cancelled, lời mời active còn end_reason superseded; BR-SOC-15, Shop không repost được (SOC_POST_TYPE_NOT_ALLOWED).
+- [x] Lỗi nghiệp vụ do test lộ ra, đã sửa (15/11/2026): BR-MAT-12, chấp nhận hai lời mời Couple cùng lúc nay khóa theo cả hai người;
+  BR-SOC-15, Shop repost được, review và recommend của Shop luôn 403 SOC_POST_TYPE_NOT_ALLOWED.
 - [x] Test trigger nhật ký (`AuditLogTests`): người thực hiện user và system, khóa bản ghi (uuid, key), lý do, chỉ ghi thêm, chỉ Admin
   xem; khôi phục ghi `action = restore`, `restored_from_log_id`, lý do.
 - [ ] Test khôi phục với 5 loại xung đột (đã bị sửa tiếp, trùng giá trị duy nhất, thiếu dữ liệu cha, đổi cấu trúc, mâu thuẫn nghiệp vụ).
@@ -114,6 +114,8 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
 
 ## FE web/ (frontend nhóm, đã nối API 12/11/2026)
 
+- [ ] Màn hình Couple (khi làm): hiện nhãn "Tạm khóa" cạnh người kia khi `GET /api/couple` trả `partnerDeactivated = true` (BR-ACC-07);
+  bị khóa có thời hạn hay vĩnh viễn thì API không lộ, hiện như bình thường.
 - [ ] Màn hình chưa có, làm sau: ghép đôi, Couple, kết nối, follow, chặn, tìm người dùng; nhắn tin và thông báo (SignalR);
   bảng tin, bài viết, bình luận, reaction; đặt chỗ; gói và thanh toán; phía Shop; báo cáo, xử phạt, kháng nghị; tự khóa, rút đồng ý,
   xóa tài khoản; toàn bộ web quản trị `admin/`.

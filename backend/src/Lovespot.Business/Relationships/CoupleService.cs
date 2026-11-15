@@ -17,8 +17,12 @@ public sealed record CoupleInvitationsDto(
 /// <param name="MyPublic">Phần công khai của tôi.</param>
 /// <param name="PartnerPublic">Phần công khai của người kia.</param>
 /// <param name="IsPublic">Couple hiện trên hồ sơ: cả hai cùng bật (BR-MAT-05).</param>
+/// <param name="PartnerDeactivated">
+/// Người kia đang tự khóa (hoặc đã rút đồng ý chính sách, ẩn như tự khóa theo BR-ACC-17): web hiện "Tạm khóa" (BR-ACC-07).
+/// Bị khóa có thời hạn hoặc vĩnh viễn thì không lộ ở đây, trả false.
+/// </param>
 public sealed record CoupleDto(
-    Guid Id, UserLiteDto Partner, DateTime StartedAt, bool MyPublic, bool PartnerPublic, bool IsPublic);
+    Guid Id, UserLiteDto Partner, DateTime StartedAt, bool MyPublic, bool PartnerPublic, bool IsPublic, bool PartnerDeactivated);
 
 public sealed record SetCouplePublicRequest(bool IsPublic);
 
@@ -280,7 +284,8 @@ public sealed class CoupleService(
         c.StartedAt ?? c.CreatedAt,
         CoupleRules.MyPublic(c, me),
         CoupleRules.MyPublic(c, partner.Id),
-        CoupleRules.IsPublic(c));
+        CoupleRules.IsPublic(c),
+        PartnerDeactivated: partner.Status == UserStatus.Deactivated); // BR-ACC-07: chỉ lộ tự khóa, không lộ suspended, banned.
 
     private static CoupleInvitationDto ToInvitationDto(Couple c, Guid me, User other) =>
         new(c.Id, ProfileCardBuilder.ToLite(other), c.RequestedBy == me, c.CreatedAt);

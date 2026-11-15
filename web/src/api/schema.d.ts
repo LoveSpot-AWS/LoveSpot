@@ -7643,6 +7643,7 @@ export interface components {
             myPublic: boolean;
             partnerPublic: boolean;
             isPublic: boolean;
+            partnerDeactivated: boolean;
         };
         CoupleInvitationDto: {
             /** Format: uuid */
