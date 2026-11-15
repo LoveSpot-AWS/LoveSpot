@@ -22,3 +22,8 @@ web-build/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Playwright
+web/test-results/
+web/playwright-report/
+web/blob-report/
