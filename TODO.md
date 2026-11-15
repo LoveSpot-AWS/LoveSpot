@@ -102,7 +102,9 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
   Notifications, Admin (bảng truy vết còn 98 BR chưa có test).
 - [ ] Test đồng thời: đã có đặt cùng chặng plan, gửi tin (một thông báo chưa đọc), follow, reaction, lượt AI Guest. Còn: match, Couple,
   thanh toán, lượt AI Member.
-- [ ] Test trigger nhật ký (người thực hiện, lý do, chỉ ghi thêm) và khôi phục (5 loại xung đột).
+- [x] Test trigger nhật ký (`AuditLogTests`): người thực hiện user và system, khóa bản ghi (uuid, key), lý do, chỉ ghi thêm, chỉ Admin
+  xem; khôi phục ghi `action = restore`, `restored_from_log_id`, lý do.
+- [ ] Test khôi phục với 5 loại xung đột (đã bị sửa tiếp, trùng giá trị duy nhất, thiếu dữ liệu cha, đổi cấu trúc, mâu thuẫn nghiệp vụ).
 - [ ] GitHub Actions: build, unit, integration (service container PostgreSQL 16 và 18), khóa giả qua biến môi trường của workflow.
 - [ ] Báo cáo độ phủ (coverlet) theo module.
 
