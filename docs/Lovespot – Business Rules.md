@@ -159,6 +159,7 @@ Mạng xã hội theo hướng LinkedIn, chuyên về giới thiệu và recomme
 | BR-SOC-12 | Bài và bình luận của tài khoản bị khóa có thời hạn vẫn hiện; của tài khoản bị ban vĩnh viễn hoặc tự khóa (BR-ACC-07) thì ẩn khỏi mọi danh sách. | Chốt |
 | BR-SOC-13 | Tác giả bài gốc nhận thông báo khi bài được chia sẻ lại. Bài gốc bị xóa hoặc bị ẩn thì bài chia sẻ lại vẫn hiện, phần bài gốc ghi "Bài viết không còn". | Chốt |
 | BR-SOC-14 | Các loại reaction ban đầu: Thích, Yêu thích, Ngon, Muốn thử, Haha. Admin quản lý danh sách này. | Chốt |
+| BR-SOC-15 | Shop chỉ đăng được bài shop\_intro (giới thiệu quán của mình) và repost; không đăng review hay recommend, kể cả về quán khác, để tránh quảng cáo cạnh tranh và chê đối thủ. | Chốt |
 
 ## AI gợi ý và gói dịch vụ
 

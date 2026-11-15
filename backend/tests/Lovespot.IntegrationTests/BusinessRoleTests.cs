@@ -90,14 +90,48 @@ public sealed class BusinessRoleTests(ApiFixture fixture)
         (await _api.Post("/api/conversations/direct", shop.Token, new { userId = c.Target.Id })).Fails(403, "MSG_MEMBER_ONLY");
     }
 
-    /// <summary>Shop không chấm sao (BR-SOC-02).</summary>
+    /// <summary>
+    /// BR-SOC-15: Shop chỉ đăng shop_intro và repost; không review (kể cả không chấm sao, BR-SOC-02), không recommend, kể cả về quán
+    /// khác hay quán của mình.
+    /// </summary>
     [Fact]
-    public async Task BR_SOC_02_shop_cannot_post_rated_review()
+    public async Task BR_SOC_15_shop_cannot_post_review_or_recommend()
     {
         var c = await SetUp("role-rate");
-        var (shop, _, _) = await _api.Shop("role-rate-x");
+        var (shop, _, ownPlace) = await _api.Shop("role-rate-x");
+        var before = await ApiClient.Count("select count(*) from posts where user_id = @u", ("u", shop.Id));
 
-        (await _api.Post("/api/posts", shop.Token, new { postType = "review", rating = 5, placeId = c.PlaceId, content = "x" })).Fails(403, "SOC_POST_TYPE_NOT_ALLOWED");
+        foreach (var place in new[] { c.PlaceId, ownPlace })
+        {
+            (await _api.Post("/api/posts", shop.Token, new { postType = "review", rating = 5, placeId = place, content = "x" })).Fails(403, "SOC_POST_TYPE_NOT_ALLOWED");
+            (await _api.Post("/api/posts", shop.Token, new { postType = "recommend", placeId = place, content = "x" })).Fails(403, "SOC_POST_TYPE_NOT_ALLOWED");
+            // Review không chấm sao bị chặn ở bước kiểm dữ liệu (thiếu Rating) trước bước kiểm loại bài theo vai trò.
+            var noStar = await _api.Post("/api/posts", shop.Token, new { postType = "review", placeId = place, content = "x" });
+            Assert.True(noStar.Code is "SOC_POST_TYPE_NOT_ALLOWED" or "VALIDATION_FAILED", $"{noStar.Status} {noStar.Code}");
+        }
+
+        Assert.Equal(before, await ApiClient.Count("select count(*) from posts where user_id = @u", ("u", shop.Id)));
+    }
+
+    /// <summary>BR-SOC-15: Shop đăng được shop_intro, gắn quán của mình (BR-PLC-06).</summary>
+    [Fact]
+    public async Task BR_SOC_15_shop_can_post_shop_intro()
+    {
+        var (shop, shopId, ownPlace) = await _api.Shop("role-intro-x");
+
+        var intro = Guid.Parse((await _api.Post("/api/posts", shop.Token, new { postType = "shop_intro", content = "Quán mới mở" })).Ok().Id);
+        Assert.Equal(ownPlace, await ApiFixture.ScalarAsync<Guid>("select place_id from posts where id = @p", ("p", intro)));
+        Assert.Equal(shopId, await ApiFixture.ScalarAsync<Guid>("select shop_id from posts where id = @p", ("p", intro)));
+    }
+
+    /// <summary>BR-SOC-15: Shop đăng được repost.</summary>
+    [Fact(Skip = "Lỗi nghiệp vụ BR-SOC-15 chờ chủ dự án quyết: PostService.CreateAsync chặn Shop repost (SOC_POST_TYPE_NOT_ALLOWED).")]
+    public async Task BR_SOC_15_shop_can_repost()
+    {
+        var c = await SetUp("role-repost");
+        var (shop, _, _) = await _api.Shop("role-repost-x");
+
+        (await _api.Post("/api/posts", shop.Token, new { postType = "repost", originalPostId = c.Post, content = "Cảm ơn bạn" })).Ok();
     }
 
     /// <summary>Việc Shop được làm: chặn khách (BR-MAT-24), đề xuất địa điểm (BR-PLC-08), báo cáo, bình luận.</summary>
