@@ -95,15 +95,26 @@ public sealed class PostService(
     // ---------- Đăng, sửa, xóa ----------
 
     /// <summary>
-    /// BR-SOC-01: hiện ngay. BR-SOC-02: Member đăng review (địa điểm, 1–5 sao), recommend (địa điểm), repost;
-    /// Shop đăng shop_intro dưới danh nghĩa quán, gắn địa điểm của quán (BR-PLC-06), không chấm sao.
+    /// BR-SOC-01: hiện ngay. BR-SOC-02: Member đăng review (địa điểm, 1–5 sao), recommend (địa điểm), repost.
+    /// BR-SOC-15: Shop chỉ đăng shop_intro (dưới danh nghĩa quán, gắn địa điểm của quán, BR-PLC-06) và repost; không review,
+    /// recommend, kể cả về quán khác. Loại bài theo vai trò kiểm trước bước kiểm dữ liệu, nên Shop gửi review (có hay không có
+    /// sao) đều nhận SOC_POST_TYPE_NOT_ALLOWED.
     /// BR-SOC-04, BR-SOC-13: repost trỏ về bài gốc đầu tiên; tác giả bài gốc nhận thông báo "repost".
     /// BR-SOC-05: người, quán được nhắc nhận thông báo.
     /// </summary>
     public async Task<PostDto> CreateAsync(CreatePostRequest request, CancellationToken ct)
     {
-        await createValidator.ValidateAndThrowAsync(request, ct);
         var (me, shop) = await access.RequireWriterAsync(ct);
+        var allowed = shop is null
+            ? request.PostType is "review" or "recommend" or "repost"
+            : request.PostType is "shop_intro" or "repost";
+        if (!allowed && request.PostType is "review" or "recommend" or "shop_intro")
+        {
+            throw new ForbiddenException(
+                "SOC_POST_TYPE_NOT_ALLOWED", "Member đăng review, recommend, repost; Shop đăng shop_intro, repost.");
+        }
+
+        await createValidator.ValidateAndThrowAsync(request, ct);
         var type = request.PostType switch
         {
             "review" => PostType.Review,
@@ -111,12 +122,6 @@ public sealed class PostService(
             "shop_intro" => PostType.ShopIntro,
             _ => PostType.Repost,
         };
-
-        if ((shop is null) == (type == PostType.ShopIntro))
-        {
-            throw new ForbiddenException(
-                "SOC_POST_TYPE_NOT_ALLOWED", "Member đăng review, recommend, repost; Shop đăng shop_intro.");
-        }
 
         var now = clock.GetUtcNow().UtcDateTime;
         var post = new Post
