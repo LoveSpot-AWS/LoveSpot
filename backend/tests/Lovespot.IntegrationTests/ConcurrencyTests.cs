@@ -72,12 +72,12 @@ public sealed class ConcurrencyTests(ApiFixture fixture)
 
     /// <summary>
     /// BR-MAT-12: X nhận lời mời của B và C, chấp nhận cả hai cùng lúc: đúng một Couple active, lần còn lại bị từ chối
-    /// (MAT_ALREADY_IN_COUPLE hoặc lời mời đã hết hiệu lực), lời mời còn lại không còn pending.
+    /// (MAT_ALREADY_IN_COUPLE hoặc lời mời đã hết hiệu lực); Couple active không có end_reason, lời mời còn lại cancelled vì superseded.
     /// </summary>
-    [Fact(Skip = "Lỗi nghiệp vụ BR-MAT-12 chờ chủ dự án quyết: hai lần chấp nhận cùng lúc đều trả 200; một lời mời thành cancelled, lời mời active còn end_reason superseded (CoupleService.AcceptInvitationAsync ghi đè lẫn nhau).")]
+    [Fact]
     public async Task BR_MAT_12_accepting_two_invitations_at_same_time_forms_one_couple()
     {
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < 5; i++)
         {
             var x = await _api.Member($"cc-acc-{i}-x", female: true);
             var b = await _api.Member($"cc-acc-{i}-b");
@@ -101,6 +101,12 @@ public sealed class ConcurrencyTests(ApiFixture fixture)
                 "select count(*) from couples where status = 'active' and (user1_id=@x or user2_id=@x)", ("x", x.Id)));
             Assert.Equal(0, await ApiClient.Count(
                 "select count(*) from couples where status = 'pending' and (user1_id=@x or user2_id=@x)", ("x", x.Id)));
+            var won = invites[Array.FindIndex(r, y => y.Status == 200)];
+            var lost = invites.Single(id => id != won);
+            Assert.Equal("active/-", await ApiFixture.ScalarAsync<string>(
+                "select status || '/' || coalesce(end_reason, '-') from couples where id = @id", ("id", Guid.Parse(won))));
+            Assert.Equal("cancelled/superseded", await ApiFixture.ScalarAsync<string>(
+                "select status || '/' || coalesce(end_reason, '-') from couples where id = @id", ("id", Guid.Parse(lost))));
         }
     }
 

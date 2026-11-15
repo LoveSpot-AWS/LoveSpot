@@ -2,6 +2,7 @@ using FluentValidation;
 using Lovespot.Business.Notifications;
 using Lovespot.Business.Common;
 using Lovespot.DataAccess.Entities;
+using Lovespot.DataAccess.Locking;
 using Lovespot.DataAccess.Persistence;
 using Lovespot.DataAccess.Repositories;
 
@@ -39,6 +40,7 @@ public sealed class CoupleService(
     IRelationshipRepository relationships,
     IUserRepository users,
     INotifier notifier,
+    IExclusiveLock locks,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     IValidator<UserTargetRequest> targetValidator) : ICoupleService
@@ -143,39 +145,52 @@ public sealed class CoupleService(
     /// BR-MAT-04: Couple hình thành khi người nhận chấp nhận. BR-MAT-12: mọi lời mời đang chờ khác của hai người
     /// tự hết hiệu lực (superseded); trigger couples_one_active_per_user chặn hai lời mời được chấp nhận cùng lúc.
     /// BR-MAT-17: Couple cũ mời lại thì match cũ trở lại active.
+    /// Khóa theo từng người của cặp (lấy theo thứ tự id tăng dần để không deadlock) rồi mới đọc lại lời mời: hai lần chấp nhận
+    /// cùng lúc có chung một người chạy lần lượt, lần sau thấy lời mời đã hết hiệu lực hoặc đã có Couple.
     /// </summary>
     public async Task<CoupleDto> AcceptInvitationAsync(Guid id, CancellationToken ct)
     {
         var me = guard.RequireMember();
-        var invite = await GetPendingInviteAsync(id, me, asSender: false, ct);
-        var requester = await guard.GetVisibleMemberAsync(me, invite.RequestedBy, ct);
-
-        if (await relationships.AnyCoupleOfUsersAsync([me, requester.Id], CoupleStatus.Active, ct))
+        var snapshot = await relationships.GetCoupleAsync(id, ct);
+        if (snapshot is null || !CoupleRules.Involves(snapshot, me) || snapshot.RequestedBy == me)
         {
-            throw AlreadyInCouple();
+            throw InviteNotFound();
         }
 
-        var now = clock.GetUtcNow().UtcDateTime;
-        invite.Status = CoupleStatus.Active;
-        invite.StartedAt = now;
-
-        var otherInvites = await relationships.GetCouplesOfUsersForUpdateAsync(
-            [me, requester.Id], CoupleStatus.Pending, ct);
-        foreach (var other in otherInvites.Where(c => c.Id != invite.Id))
-        {
-            CoupleRules.CancelInvite(other, CoupleEndReason.Superseded, endedBy: null, now);
-        }
-
-        var match = await relationships.GetMatchForPairForUpdateAsync(me, requester.Id, ct);
-        if (match is { Status: MatchStatus.Unmatched })
-        {
-            match.Status = MatchStatus.Active;
-            match.UnmatchedAt = null;
-        }
-
+        var keys = new[] { me, snapshot.RequestedBy }.Order().Select(UserLockKey).ToList();
+        Couple invite = null!;
+        User requester = null!;
         try
         {
-            await unitOfWork.SaveChangesAsync(ct);
+            await locks.RunAsync(keys[0], async c =>
+            {
+                await locks.LockAsync(keys[1], c);
+                invite = await GetPendingInviteAsync(id, me, asSender: false, c);
+                requester = await guard.GetVisibleMemberAsync(me, invite.RequestedBy, c);
+
+                if (await relationships.AnyCoupleOfUsersAsync([me, requester.Id], CoupleStatus.Active, c))
+                {
+                    throw AlreadyInCouple();
+                }
+
+                var now = clock.GetUtcNow().UtcDateTime;
+                invite.Status = CoupleStatus.Active;
+                invite.StartedAt = now;
+
+                var otherInvites = await relationships.GetCouplesOfUsersForUpdateAsync(
+                    [me, requester.Id], CoupleStatus.Pending, c);
+                foreach (var other in otherInvites.Where(x => x.Id != invite.Id))
+                {
+                    CoupleRules.CancelInvite(other, CoupleEndReason.Superseded, endedBy: null, now);
+                }
+
+                var match = await relationships.GetMatchForPairForUpdateAsync(me, requester.Id, c);
+                if (match is { Status: MatchStatus.Unmatched })
+                {
+                    match.Status = MatchStatus.Active;
+                    match.UnmatchedAt = null;
+                }
+            }, ct);
         }
         catch (Exception ex) when (DbErrors.UniqueViolation(ex) == "uq_couples_one_active_per_user")
         {
@@ -184,6 +199,9 @@ public sealed class CoupleService(
 
         return ToCoupleDto(invite, me, requester);
     }
+
+    /// <summary>Khóa advisory theo một người dùng cho các thao tác tạo Couple (BR-MAT-12).</summary>
+    public static long UserLockKey(Guid userId) => PairLock.Key("couple-user", userId, userId);
 
     public async Task<CoupleDto> GetMineAsync(CancellationToken ct)
     {
@@ -233,7 +251,7 @@ public sealed class CoupleService(
             || (invite.RequestedBy == me) != asSender
             || invite.Status is CoupleStatus.Active or CoupleStatus.Ended)
         {
-            throw new NotFoundException("MAT_COUPLE_INVITE_NOT_FOUND", "Không tìm thấy lời mời Couple.");
+            throw InviteNotFound();
         }
 
         if (invite.Status != CoupleStatus.Pending)
@@ -266,6 +284,9 @@ public sealed class CoupleService(
 
     private static CoupleInvitationDto ToInvitationDto(Couple c, Guid me, User other) =>
         new(c.Id, ProfileCardBuilder.ToLite(other), c.RequestedBy == me, c.CreatedAt);
+
+    private static NotFoundException InviteNotFound() =>
+        new("MAT_COUPLE_INVITE_NOT_FOUND", "Không tìm thấy lời mời Couple.");
 
     private static ConflictException AlreadyInCouple() =>
         new("MAT_ALREADY_IN_COUPLE", "Bạn hoặc người này đang có Couple.");

@@ -73,6 +73,9 @@ public interface IRelationshipRepository
 
     Task<Couple?> GetCoupleForUpdateAsync(Guid id, CancellationToken ct);
 
+    /// <summary>Không theo dõi thay đổi: đọc trước để biết hai người, rồi đọc lại bằng hàm ForUpdate trong khóa.</summary>
+    Task<Couple?> GetCoupleAsync(Guid id, CancellationToken ct);
+
     /// <summary>Couple có trạng thái cho trước mà người dùng là một bên, có theo dõi thay đổi.</summary>
     Task<Couple?> GetCoupleOfUserForUpdateAsync(Guid userId, CoupleStatus status, CancellationToken ct);
 
@@ -259,6 +262,9 @@ public sealed class RelationshipRepository(AppDbContext db) : IRelationshipRepos
 
     public Task<Couple?> GetCoupleForUpdateAsync(Guid id, CancellationToken ct) =>
         db.Couples.FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    public Task<Couple?> GetCoupleAsync(Guid id, CancellationToken ct) =>
+        db.Couples.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, ct);
 
     public Task<Couple?> GetCoupleOfUserForUpdateAsync(Guid userId, CoupleStatus status, CancellationToken ct) =>
         db.Couples.FirstOrDefaultAsync(c => c.Status == status && (c.User1Id == userId || c.User2Id == userId), ct);
