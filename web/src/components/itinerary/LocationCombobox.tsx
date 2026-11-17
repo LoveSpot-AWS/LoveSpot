@@ -365,16 +365,34 @@ export const LocationCombobox: React.FC<LocationComboboxProps> = ({
 
       {/* Dropdown danh sách địa điểm */}
       {isOpen && (
-        <div className="absolute left-0 right-0 top-full mt-1.5 z-[100] bg-white border border-[#D9C2BD] rounded-xl shadow-[0_16px_36px_rgba(77,31,34,0.18)] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div
+          data-lenis-prevent="true"
+          data-lenis-prevent-wheel="true"
+          data-lenis-prevent-touch="true"
+          onWheel={(e) => e.stopPropagation()}
+          className="absolute left-0 right-0 top-full mt-1.5 z-[100] bg-white border border-[#D9C2BD] rounded-xl shadow-[0_16px_36px_rgba(77,31,34,0.18)] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+        >
           {/* Thanh tiêu đề gợi ý */}
-          <div className="bg-[#FAF4F2] px-3.5 py-2 border-b border-[#EBDAD7] flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#7A5E61]">
+          <div
+            onWheel={(e) => {
+              e.stopPropagation();
+              if (listRef.current) {
+                listRef.current.scrollTop += e.deltaY;
+              }
+            }}
+            className="bg-[#FAF4F2] px-3.5 py-2 border-b border-[#EBDAD7] flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#7A5E61] select-none"
+          >
             <span>{searchQuery ? `Tìm kiếm: "${searchQuery}"` : 'Địa điểm nổi bật & Quận huyện'}</span>
             <span>{filteredLocations.length} gợi ý</span>
           </div>
 
           <ul
             ref={listRef}
-            className="max-h-[min(260px,40vh)] sm:max-h-72 overflow-y-auto divide-y divide-[#EBDAD7]/60 py-1 overscroll-contain touch-pan-y"
+            data-lenis-prevent="true"
+            data-lenis-prevent-wheel="true"
+            data-lenis-prevent-touch="true"
+            onWheel={(e) => e.stopPropagation()}
+            className="max-h-[min(260px,40vh)] sm:max-h-72 overflow-y-auto divide-y divide-[#EBDAD7]/60 py-1 overscroll-contain touch-pan-y [scrollbar-width:thin] [scrollbar-color:#EBDAD7_#FFF9F7]"
             role="listbox"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >

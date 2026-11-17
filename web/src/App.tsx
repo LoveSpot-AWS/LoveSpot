@@ -15,6 +15,7 @@ import { OnboardingPage } from './components/auth/OnboardingPage';
 import { useAuth } from './contexts/AuthContext';
 import { getFeaturedPlaces, getPlaceDetail, listPlaces } from './services/placeApi';
 import { Restaurant, Itinerary } from './types';
+import { MOCK_RESTAURANTS } from './data/mockRestaurants';
 import { go, parseRoute, type Route, type View } from './routing';
 import { PlacesPage } from './components/places/PlacesPage';
 import { PlaceDetailPage } from './components/places/PlaceDetailPage';
@@ -79,6 +80,9 @@ export function App() {
   const setSelectedRestaurant = (restaurant: Restaurant | null) => {
     setSelectedRestaurantState(restaurant);
     if (restaurant) {
+      if (restaurant.id.startsWith('res-')) {
+        return;
+      }
       getPlaceDetail(restaurant.id)
         .then((detail) =>
           setSelectedRestaurantState((current) =>
@@ -177,8 +181,6 @@ export function App() {
               onOpenStudio={() => {
                 handleNavigate('itinerary');
               }}
-              onSelectRestaurant={(res) => setSelectedRestaurant(res)}
-              venues={heroPlaces}
             />
 
             {/* Section 2: White Canvas & Curated Dining */}
@@ -186,13 +188,10 @@ export function App() {
               onExplore={() => {
                 handleNavigate('itinerary');
               }}
-              onSelectRestaurant={(res) => setSelectedRestaurant(res)}
             />
 
             {/* Featured Grid */}
             <FeaturedGrid
-              restaurants={featuredPlaces}
-              onSelectRestaurant={(res) => setSelectedRestaurant(res)}
               onViewAll={() => {
                 handleNavigate('places');
               }}
