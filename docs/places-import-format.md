@@ -50,6 +50,23 @@ nguồn: quán có `data_provider = osm` hiện "© OpenStreetMap contributors" 
 - Quán do người dùng hoặc Shop tạo không có `data_provider`.
 - Quán đã nạp trước khi có cột được điền một lần trong migration `PlaceDataProvider` theo bảng tiền tố trên (DB dev 17/11/2026:
   osm 2.149, prod_r 811, pilot_p 70; 11 quán mẫu `staging-*` để trống).
+
+### 2b. Nguồn được phép theo môi trường (BR-PLC-23)
+
+Nguồn có giấy phép độc quyền chỉ dùng cho phát triển, staging, demo. Bộ nhập chỉ ghi dòng có `data_provider` nằm trong cấu hình
+`Places:AllowedDataProviders` của môi trường; dòng khác bị bỏ và báo lỗi riêng từng dòng
+(`Nguồn dữ liệu "prod_r" không được phép nhập ở môi trường này (BR-PLC-23). Places:AllowedDataProviders: osm.`). Kiểm sau mọi bước
+ánh xạ nguồn, ngay trước khi ghi.
+
+| Môi trường (`DOTNET_ENVIRONMENT`) | File cấu hình của `Lovespot.Tools` | Nguồn được phép |
+| --- | --- | --- |
+| Development | `appsettings.Development.json` | osm, prod_r, pilot_p |
+| Staging | `appsettings.Staging.json` | osm, prod_r, pilot_p |
+| Production | `appsettings.Production.json` | osm |
+| Không có cấu hình (môi trường khác, hoặc thiếu file) | – | **không nguồn nào**: từ chối mọi dòng |
+
+Ghi đè bằng biến môi trường: `Places__AllowedDataProviders=osm,prod_r` (chuỗi phân cách bằng dấu phẩy). Thử với file 3.030 quán
+(17/11/2026) ở cấu hình Production: 2.149 dòng OSM hợp lệ, 881 dòng prod_r, pilot_p bị từ chối.
 Đánh giá từ nguồn ngoài không thuộc file này và không được nhập thành bài đăng.
 
 Ví dụ:

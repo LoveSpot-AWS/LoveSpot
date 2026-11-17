@@ -322,20 +322,35 @@ public interface IPlaceImportService
 /// hiện trong nhật ký là import (BR-ADM-03). BR-PLC-18: chỉ nạp dòng đủ địa chỉ, tọa độ, danh mục. Địa điểm đã có thì bỏ qua để
 /// không ghi đè thông tin Staff, Shop đã sửa (BR-PLC-15) hay trạng thái ẩn (BR-PLC-16). Cả lần nạp trong một transaction;
 /// chạy thử thì làm y như thật rồi hủy transaction, nên thống kê đúng như lần chạy thật.
+/// BR-PLC-23: dòng có nguồn dữ liệu không được phép ở môi trường này (<see cref="DataProviderPolicy"/>) bị bỏ, báo lỗi từng dòng.
+/// Kiểm sau mọi bước đổi dữ liệu dòng (ánh xạ nguồn), ngay trước khi ghi.
 /// </summary>
 public sealed class PlaceImportService(
     IPlaceRepository places,
     IExclusiveLock locks,
     IUnitOfWork unitOfWork,
     IAuditActorScope auditActor,
-    TimeProvider clock) : IPlaceImportService
+    TimeProvider clock,
+    DataProviderPolicy providers) : IPlaceImportService
 {
     /// <summary>Hai lần nạp không chạy cùng lúc.</summary>
     public const long ImportLockKey = 7103;
 
+    /// <summary>BR-PLC-23: tách dòng có nguồn không được phép thành dòng lỗi; danh sách lỗi xếp theo số dòng.</summary>
+    public static (IReadOnlyList<PlaceImportRow> Rows, IReadOnlyList<PlaceImportError> Errors) ApplyProviderPolicy(
+        IReadOnlyList<PlaceImportRow> rows, IReadOnlyList<PlaceImportError> errors, DataProviderPolicy policy)
+    {
+        var rejected = rows.Where(r => !policy.IsAllowed(r.DataProvider))
+            .Select(r => new PlaceImportError(r.Line, r.ExternalId, [policy.RejectMessage(r.DataProvider)]))
+            .ToList();
+        if (rejected.Count == 0) return (rows, errors);
+        return (rows.Where(r => policy.IsAllowed(r.DataProvider)).ToList(), errors.Concat(rejected).OrderBy(e => e.Line).ToList());
+    }
+
     public async Task<PlaceImportReport> ImportAsync(string csvText, bool dryRun, CancellationToken ct)
     {
-        var (rows, errors) = PlaceImportParser.Parse(csvText);
+        var (parsed, parseErrors) = PlaceImportParser.Parse(csvText);
+        var (rows, errors) = ApplyProviderPolicy(parsed, parseErrors, providers);
         auditActor.ActAsImport();
         PlaceImportReport? report = null;
 

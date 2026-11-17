@@ -68,7 +68,7 @@ public sealed class PlaceDataProviderTests(ApiFixture fixture)
         var csv = "external_id,name,address,lat,lng,category,data_provider\n"
             + $"osm_{run},Quán OSM,1 Đường A,10.7,106.7,Cà phê,\n"
             + $"prod_r_{run},Quán prod,1 Đường A,10.7,106.7,Cà phê,\n"
-            + $"ext_{run},Quán có nguồn,1 Đường A,10.7,106.7,Cà phê,partner_x\n"
+            + $"ext_{run},Quán có nguồn,1 Đường A,10.7,106.7,Cà phê,pilot_p\n"
             + $"lạ_{run},Quán lạ,1 Đường A,10.7,106.7,Cà phê,\n";
 
         PlaceImportReport report;
@@ -81,7 +81,7 @@ public sealed class PlaceDataProviderTests(ApiFixture fixture)
         Assert.Contains(report.Errors.Single(e => e.Line == 5).Errors, m => m.StartsWith("Không xác định được nguồn dữ liệu"));
         Assert.Equal("osm", await Provider($"osm_{run}"));
         Assert.Equal("prod_r", await Provider($"prod_r_{run}"));
-        Assert.Equal("partner_x", await Provider($"ext_{run}"));
+        Assert.Equal("pilot_p", await Provider($"ext_{run}"));
         Assert.Equal(0, await ApiClient.Count("select count(*) from places where external_id = @e", ("e", $"lạ_{run}")));
 
         var osmId = await ApiFixture.ScalarAsync<Guid>("select id from places where external_id = @e", ("e", $"osm_{run}"));

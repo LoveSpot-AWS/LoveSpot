@@ -8,6 +8,8 @@ using Microsoft.Extensions.Hosting;
 
 // Script dòng lệnh cho đội vận hành. Lệnh:
 //   import-places <file.csv> [--dry-run]   Nạp địa điểm theo docs/places-import-format.md (BR-PLC-17, BR-PLC-18).
+//     BR-PLC-23: chỉ nạp nguồn trong Places:AllowedDataProviders của môi trường (appsettings.{DOTNET_ENVIRONMENT}.json:
+//     Development, Staging cho osm, prod_r, pilot_p; Production chỉ osm; thiếu cấu hình thì từ chối mọi dòng).
 // Chuỗi kết nối: ConnectionStrings__Default, hoặc appsettings.{DOTNET_ENVIRONMENT}.json.
 // Mã thoát: 0 chạy xong, 1 sai tham số hoặc file, 2 lỗi cơ sở dữ liệu.
 
