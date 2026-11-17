@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Đóng gói bộ dữ liệu quán, review thành lovespot-data-<phiên bản>.zip và ghi data/manifest.json (sha256, số dòng). Giống pack-data.ps1.
 # Chạy từ gốc repo:
-#   bash scripts/pack-data.sh --from ../data-release/source-v1 --out-dir ../data-release --version v2
+#   bash scripts/pack-data.sh --from ../data-release/source-v1 --out-dir ../data-release --version v3
 # --from: thư mục có đủ các file trong danh sách bên dưới (cùng bố cục với data/), đúng byte gốc (LF). Mặc định data/.
 # --out-dir: nơi để zip, phải NGOÀI repo (zip không commit). Mặc định ../data-release cạnh repo.
-# Làm sạch (từ v2): reviews.csv qua "Lovespot.Tools sanitize-reviews" (bỏ cột author; che số điện thoại, email, URL trong
+# Làm sạch (từ v2; v3 thêm Instagram, số tài khoản): reviews.csv qua "Lovespot.Tools sanitize-reviews" (bỏ cột author; che số điện thoại, email, URL, Instagram, số tài khoản trong
 # review_text bằng [đã ẩn]). Quét lại còn mẫu nào thì dừng, không tạo zip. Cần .NET SDK. Đường dẫn project Lovespot.Tools đổi được
 # bằng biến LOVESPOT_TOOLS_PROJECT (test dùng).
 # Cần zip, hoặc bsdtar (Windows 10+ có sẵn C:\Windows\System32\tar.exe).
@@ -12,13 +12,13 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-from="data"; out_dir=""; version="v2"
+from="data"; out_dir=""; version="v3"
 while [ $# -gt 0 ]; do
   case "$1" in
     --from) from="$2"; shift 2 ;;
     --out-dir) out_dir="$2"; shift 2 ;;
     --version) version="$2"; shift 2 ;;
-    *) echo "Cách dùng: bash scripts/pack-data.sh [--from <thư mục>] [--out-dir <thư mục ngoài repo>] [--version v2]" >&2; exit 1 ;;
+    *) echo "Cách dùng: bash scripts/pack-data.sh [--from <thư mục>] [--out-dir <thư mục ngoài repo>] [--version v3]" >&2; exit 1 ;;
   esac
 done
 
@@ -32,7 +32,7 @@ native() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else pri
 # Danh sách file của bộ dữ liệu (giữ giống pack-data.ps1): đường dẫn|làm sạch|mô tả (không dùng dấu nháy kép).
 files=(
   "venues_master.csv|false|Quán cho AI_service (TOPSIS, gợi ý): venue_id, uuid, tọa độ, giá, điểm ABSA, nguồn và giấy phép"
-  "reviews.csv|true|Review quán cho AI_service, đã làm sạch: bỏ cột author; số điện thoại, email, URL trong review_text thay bằng [đã ẩn]. Chỉ đưa vào prompt khi có model ngôn ngữ; TOPSIS không cần"
+  "reviews.csv|true|Review quán cho AI_service, đã làm sạch: bỏ cột author; số điện thoại, email, URL, tên Instagram, số tài khoản ngân hàng trong review_text thay bằng [đã ẩn]. Chỉ đưa vào prompt khi có model ngôn ngữ; TOPSIS không cần"
   "postgres_import/places_seed_valid_3030.csv|false|File nhập PostgreSQL: Lovespot.Tools import-places --map scraped"
 )
 

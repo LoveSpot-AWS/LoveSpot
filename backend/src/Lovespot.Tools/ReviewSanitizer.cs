@@ -4,8 +4,8 @@ using System.Text.RegularExpressions;
 namespace Lovespot.Tools;
 
 /// <summary>
-/// Làm sạch reviews.csv trước khi chia sẻ gói dữ liệu (gói v2, 17/11/2026): bỏ cột author; trong review_text che số điện thoại,
-/// email, URL bằng <see cref="Mask"/>. Các cột khác giữ nguyên từng byte (kể cả nháy kép), không đổi số dòng, giữ BOM và ký tự
+/// Làm sạch reviews.csv trước khi chia sẻ gói dữ liệu (gói v2, 17/11/2026; v3 thêm Instagram, số tài khoản ngân hàng): bỏ cột
+/// author; trong review_text che số điện thoại, email, URL, tên Instagram, số tài khoản ngân hàng bằng <see cref="Mask"/>. Các cột khác giữ nguyên từng byte (kể cả nháy kép), không đổi số dòng, giữ BOM và ký tự
 /// xuống dòng. Sau khi che, quét lại toàn bộ file: còn mẫu nào khớp thì báo để dừng đóng gói.
 /// </summary>
 public static partial class ReviewSanitizer
@@ -25,7 +25,45 @@ public static partial class ReviewSanitizer
     [GeneratedRegex(@"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")]
     private static partial Regex UuidRegex();
 
-    public enum Kind { Email, Url, Phone }
+    public enum Kind { Email, Url, Phone, Instagram, BankAccount }
+
+    /// <summary>Tên Instagram: chữ Latin không dấu, số, "." "_", không kết thúc bằng dấu chấm.</summary>
+    private const string Handle = @"[A-Za-z0-9._]{1,29}[A-Za-z0-9_]";
+
+    /// <summary>Link Instagram (gói v3): instagram.com/tên, instagr.am/tên, có hoặc không có http(s)://, www.</summary>
+    [GeneratedRegex(@"(?<![\w.@])(?:https?://)?(?:www\.)?(?:instagram\.com|instagr\.am)/" + Handle + @"/?", RegexOptions.IgnoreCase)]
+    private static partial Regex InstagramUrlRegex();
+
+    /// <summary>
+    /// Tên Instagram (gói v3): "@tên" (che cả "@"), hoặc tên sau từ khóa ig, insta, instagram có dấu ":" hay "-" ("ig: tên",
+    /// "Check my instagram: tên"; chỉ che phần tên, giữ từ khóa). Tên phải đứng riêng: "instagram của quán", "ig post" không khớp.
+    /// </summary>
+    [GeneratedRegex(
+        @"(?<![\w@.])@" + Handle + @"(?![\w@])" +
+        @"|(?<=(?<!\w)(?:ig|insta|instagram)\s*[:\-]\s*@?)" + Handle + @"(?![\w@])",
+        RegexOptions.IgnoreCase)]
+    private static partial Regex InstagramHandleRegex();
+
+    /// <summary>Từ khóa tài khoản ngân hàng: stk, tk, số tài khoản, chuyển khoản, ngân hàng, bank và tên ngân hàng.</summary>
+    private const string BankKeyword =
+        @"(?<!\w)(?:stk|số\s*tk|số\s*tài\s*khoản|tài\s*khoản|tk|ck|chuyển\s*khoản|ngân\s*hàng|bank|vcb|vietcombank|techcombank|tcb"
+        + @"|mb\s*bank|mbbank|mb|acb|bidv|vietinbank|vtb|agribank|tpbank|vpbank|sacombank|shb|hdbank|ocb|vib|msb|nam\s*á\s*bank"
+        + @"|seabank|eximbank|scb|lpbank|lienvietpostbank|abbank|bac\s*a\s*bank|pvcombank|kienlongbank|vietbank|baovietbank)(?!\w)";
+
+    /// <summary>Dãy 8–19 chữ số, giữa các chữ số cho phép một dấu cách, chấm, gạch. Không phải số tiền chia nhóm 3 (12.500.000), ngày.</summary>
+    private const string AccountNumber =
+        @"(?<![\w.,])(?!\d{1,3}(?:[.,]\d{3})+(?![\d]))(?!\d{1,2}[\-/.]\d{1,2}[\-/.]\d{2,4}(?!\d))"
+        + @"(?!\d{4}[\-/.]\d{1,2}[\-/.]\d{1,2}(?!\d))\d(?:[\s.\-]?\d){7,18}(?![\d])";
+
+    /// <summary>
+    /// Số tài khoản ngân hàng (gói v3): dãy 8–19 chữ số đứng sau từ khóa trong cùng dòng (cách tối đa 40 ký tự không có chữ số),
+    /// hoặc đứng trước tên ngân hàng (cách tối đa 20 ký tự). Chỉ che phần số. Số điện thoại đã che trước đó không tính lại.
+    /// </summary>
+    [GeneratedRegex(
+        @"(?<=" + BankKeyword + @"[^\n\d]{0,40})" + AccountNumber +
+        @"|" + AccountNumber + @"(?=[^\n\d]{0,20}" + BankKeyword + @")",
+        RegexOptions.IgnoreCase)]
+    private static partial Regex BankAccountRegex();
 
     /// <summary>Email: phần tên, @, tên miền có ít nhất một dấu chấm.</summary>
     [GeneratedRegex(@"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}")]
@@ -55,9 +93,15 @@ public static partial class ReviewSanitizer
         @"|" + PhoneBefore + @"1[89]00(?:[\s.\-]?\d){4,6}" + PhoneAfter)]
     private static partial Regex PhoneRegex();
 
-    /// <summary>Thứ tự che: email trước (tránh URL bắt phần tên miền của email), rồi URL (tránh số trong link), cuối cùng số điện thoại.</summary>
+    /// <summary>
+    /// Thứ tự che: email trước (tránh URL, @tên bắt phần của email); link Instagram trước URL (tính là Instagram); URL (tránh số
+    /// trong link); tên Instagram; số điện thoại; cuối cùng số tài khoản (số điện thoại đã che không bị tính là số tài khoản).
+    /// </summary>
     public static IReadOnlyList<(Kind Kind, Regex Regex)> Patterns { get; } =
-        [(Kind.Email, EmailRegex()), (Kind.Url, UrlRegex()), (Kind.Phone, PhoneRegex())];
+    [
+        (Kind.Email, EmailRegex()), (Kind.Instagram, InstagramUrlRegex()), (Kind.Url, UrlRegex()),
+        (Kind.Instagram, InstagramHandleRegex()), (Kind.Phone, PhoneRegex()), (Kind.BankAccount, BankAccountRegex()),
+    ];
 
     public sealed record Report(
         int Rows,

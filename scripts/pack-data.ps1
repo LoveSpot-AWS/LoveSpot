@@ -1,16 +1,16 @@
 ﻿# Đóng gói bộ dữ liệu quán, review thành lovespot-data-<phiên bản>.zip và ghi data/manifest.json (sha256, số dòng). Giống pack-data.sh.
 # Chạy từ gốc repo:
-#   powershell -ExecutionPolicy Bypass -File scripts/pack-data.ps1 -From D:\data-release\source-v1 -OutDir D:\data-release -Version v2
+#   powershell -ExecutionPolicy Bypass -File scripts/pack-data.ps1 -From D:\data-release\source-v1 -OutDir D:\data-release -Version v3
 # -From: thư mục có đủ các file trong danh sách bên dưới (cùng bố cục với data/), đúng byte gốc (LF). Mặc định data/.
 # -OutDir: nơi để zip, phải NGOÀI repo (zip không commit). Mặc định ../data-release cạnh repo.
-# Làm sạch (từ v2): reviews.csv qua "Lovespot.Tools sanitize-reviews" (bỏ cột author; che số điện thoại, email, URL trong
+# Làm sạch (từ v2; v3 thêm Instagram, số tài khoản): reviews.csv qua "Lovespot.Tools sanitize-reviews" (bỏ cột author; che số điện thoại, email, URL, Instagram, số tài khoản trong
 # review_text bằng [đã ẩn]). Quét lại còn mẫu nào thì dừng, không tạo zip. Cần .NET SDK. Đường dẫn project Lovespot.Tools đổi được
 # bằng biến LOVESPOT_TOOLS_PROJECT (test dùng).
 # Commit data/manifest.json; tải zip lên nơi chia sẻ (bucket S3 hoặc link) để người khác chạy scripts/fetch-data.*.
 param(
     [string]$From = 'data',
     [string]$OutDir = '',
-    [string]$Version = 'v2'
+    [string]$Version = 'v3'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -18,7 +18,7 @@ $root = Split-Path -Parent $PSScriptRoot
 # Danh sách file của bộ dữ liệu: đường dẫn trong zip và trong data/, có làm sạch không, mô tả ngắn (không dùng dấu nháy kép).
 $files = @(
     @{ Path = 'venues_master.csv'; Sanitize = $false; Description = 'Quán cho AI_service (TOPSIS, gợi ý): venue_id, uuid, tọa độ, giá, điểm ABSA, nguồn và giấy phép' },
-    @{ Path = 'reviews.csv'; Sanitize = $true; Description = 'Review quán cho AI_service, đã làm sạch: bỏ cột author; số điện thoại, email, URL trong review_text thay bằng [đã ẩn]. Chỉ đưa vào prompt khi có model ngôn ngữ; TOPSIS không cần' },
+    @{ Path = 'reviews.csv'; Sanitize = $true; Description = 'Review quán cho AI_service, đã làm sạch: bỏ cột author; số điện thoại, email, URL, tên Instagram, số tài khoản ngân hàng trong review_text thay bằng [đã ẩn]. Chỉ đưa vào prompt khi có model ngôn ngữ; TOPSIS không cần' },
     @{ Path = 'postgres_import/places_seed_valid_3030.csv'; Sanitize = $false; Description = 'File nhập PostgreSQL: Lovespot.Tools import-places --map scraped' }
 )
 

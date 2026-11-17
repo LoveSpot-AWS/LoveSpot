@@ -53,7 +53,8 @@ public static class SanitizeReviewsCommand
         File.WriteAllText(output, clean, new UTF8Encoding(false));
 
         string Line(IReadOnlyDictionary<ReviewSanitizer.Kind, int> c) =>
-            $"số điện thoại {c[ReviewSanitizer.Kind.Phone]}, email {c[ReviewSanitizer.Kind.Email]}, URL {c[ReviewSanitizer.Kind.Url]}";
+            $"số điện thoại {c[ReviewSanitizer.Kind.Phone]}, email {c[ReviewSanitizer.Kind.Email]}, URL {c[ReviewSanitizer.Kind.Url]}, "
+            + $"Instagram {c[ReviewSanitizer.Kind.Instagram]}, số tài khoản {c[ReviewSanitizer.Kind.BankAccount]}";
 
         Console.WriteLine($"Làm sạch {input} → {output}");
         Console.WriteLine($"  Dòng dữ liệu: {report.Rows} (không đổi). Cột author: {(report.AuthorRemoved ? "đã bỏ" : "không có")}.");
