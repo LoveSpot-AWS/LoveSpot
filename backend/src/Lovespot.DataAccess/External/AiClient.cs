@@ -5,8 +5,9 @@ using Microsoft.Extensions.Configuration;
 
 namespace Lovespot.DataAccess.External;
 
-// Prompt và JSON schema: docs/ai-prompt-contract.md (không còn service AI riêng). Backend lọc sẵn địa điểm ứng viên, model chỉ chọn,
-// xếp thứ tự, gợi ý giờ và viết lý do. Đếm lượt, lưu ai_requests là việc của lớp Business (BR-AI-02, BR-AI-05).
+// AI là service FastAPI riêng (AI_service, quyết định 17/11/2026; contract: docs/ai-prompt-contract.md). Backend lọc sẵn địa điểm
+// ứng viên và gửi kèm; AI_service xếp hạng (TOPSIS, có thể thêm model ngôn ngữ), chỉ chọn trong danh sách, gợi ý giờ và viết lý do.
+// Đếm lượt, lưu ai_requests, loại place_id ngoài danh sách là việc của lớp Business (BR-AI-02, BR-AI-05, BR-AI-15).
 
 /// <summary>Một địa điểm ứng viên gửi cho AI. Giá theo VND.</summary>
 public sealed record AiCandidatePlace(
@@ -53,7 +54,7 @@ public sealed record AiPlanResult(string Title, IReadOnlyList<AiPlanStop> Stops,
 /// <summary>Dịch vụ AI không trả được kết quả (lỗi mạng, hết thời gian, trả lỗi, dữ liệu sai).</summary>
 public sealed class AiServiceException(string message, Exception? inner = null) : Exception(message, inner);
 
-/// <summary>Gọi couple-ai-api. Lỗi gì cũng ném <see cref="AiServiceException"/>.</summary>
+/// <summary>Gọi dịch vụ AI. Lỗi gì cũng ném <see cref="AiServiceException"/>.</summary>
 public interface IAiClient
 {
     Task<AiPlaceSuggestionResult> SuggestPlacesAsync(AiPlaceSuggestionRequest request, CancellationToken ct);
@@ -72,12 +73,15 @@ public sealed class NotConfiguredAiClient : IAiClient
 }
 
 /// <summary>
-/// Bản cũ, chờ bỏ: gọi service couple-ai-api qua HTTP (bỏ service riêng từ 15/11/2026). Cấu hình: Ai:BaseUrl, Ai:ApiKey (header X-Api-Key),
-/// Ai:TimeoutSeconds (mặc định 30).
+/// Gọi AI_service (FastAPI) qua HTTP nội bộ: POST v1/place-suggestions, POST v1/date-plans; JSON snake_case, luôn gửi danh sách
+/// ứng viên (<c>candidates</c>, id là Place.Id). Cấu hình: Ai:BaseUrl, Ai:ApiKey (khóa nội bộ, gửi header X-Api-Key; lấy từ
+/// user-secrets, biến môi trường hoặc Secrets Manager, không ghi vào repo), Ai:TimeoutSeconds (mặc định 30). Mã HTTP lỗi, hết thời
+/// gian, mất kết nối, JSON sai đều thành <see cref="AiServiceException"/> (Business trả AI_UNAVAILABLE, không trừ lượt, BR-AI-15).
 /// </summary>
 public sealed class HttpAiClient(HttpClient http) : IAiClient
 {
-    public const string HttpClientName = "couple-ai-api";
+    public const string HttpClientName = "lovespot-ai-service";
+    public const string ApiKeyHeader = "X-Api-Key";
 
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -98,27 +102,32 @@ public sealed class HttpAiClient(HttpClient http) : IAiClient
             using var response = await http.PostAsJsonAsync(path, body, Json, ct);
             if (!response.IsSuccessStatusCode)
             {
-                throw new AiServiceException($"couple-ai-api trả {(int)response.StatusCode}.");
+                throw new AiServiceException($"AI_service trả {(int)response.StatusCode}.");
             }
 
             return await response.Content.ReadFromJsonAsync<TOut>(Json, ct)
-                ?? throw new AiServiceException("couple-ai-api trả nội dung rỗng.");
+                ?? throw new AiServiceException("AI_service trả nội dung rỗng.");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or NotSupportedException
                                    && !ct.IsCancellationRequested)
         {
-            throw new AiServiceException("Không gọi được couple-ai-api.", ex);
+            throw new AiServiceException("Không gọi được AI_service.", ex);
         }
     }
 
+    /// <summary>Ai:BaseUrl phải là URL http(s) tuyệt đối; báo lỗi lúc khởi động thay vì lúc người dùng gọi AI lần đầu.</summary>
+    public static Uri BaseUrl(IConfiguration configuration) =>
+        Uri.TryCreate(configuration["Ai:BaseUrl"], UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
+            ? uri
+            : throw new InvalidOperationException("Ai:Client = Http cần Ai:BaseUrl là URL http(s), ví dụ http://localhost:8000/.");
+
     public static void Configure(HttpClient client, IConfiguration configuration)
     {
-        client.BaseAddress = new Uri(configuration["Ai:BaseUrl"]
-            ?? throw new InvalidOperationException("Thiếu Ai:BaseUrl."));
-        client.Timeout = TimeSpan.FromSeconds(int.TryParse(configuration["Ai:TimeoutSeconds"], out var s) ? s : 30);
+        client.BaseAddress = BaseUrl(configuration);
+        client.Timeout = TimeSpan.FromSeconds(int.TryParse(configuration["Ai:TimeoutSeconds"], out var s) && s > 0 ? s : 30);
         if (configuration["Ai:ApiKey"] is { Length: > 0 } key)
         {
-            client.DefaultRequestHeaders.Add("X-Api-Key", key);
+            client.DefaultRequestHeaders.Add(ApiKeyHeader, key);
         }
     }
 }

@@ -27,15 +27,19 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 
 ## AI trong backend (module AiPlans)
 
-Không còn service `couple-ai-api` riêng (quyết định 15/11/2026): AiPlans tự lấy ứng viên, gọi model, bỏ `place_id` lạ. Prompt và
-JSON schema: `docs/ai-prompt-contract.md`. Development và staging dùng bản giả lập (`Ai:Client = Fake`).
+AI là service FastAPI riêng `AI_service` (quyết định 17/11/2026, thay quyết định 15/11): AiPlans kiểm lượt, lấy ứng viên, gọi
+`AI_service` qua `HttpAiClient` (khóa `X-Api-Key`), bỏ `place_id` lạ. Contract: `docs/ai-prompt-contract.md` mục 2a. Development mặc
+định `Ai:Client = Fake`; chạy với `AI_service` theo README mục "Chạy trên máy mới".
 
 - [ ] Ứng viên AI so sở thích với tag và danh mục của quán theo tên. Nếu kết quả kém thì cân nhắc thêm bảng ánh xạ sở thích sang tag quán.
 - [ ] Lọc ứng viên theo giờ mở cửa khi chốt cấu trúc `open_hours`.
-- [ ] `BedrockAiClient` cho production (`Ai:Client = Bedrock`): credential lấy từ IAM role của máy, quyền `bedrock:InvokeModel` trên
-  đúng model, không API key. Chọn model sau khi kiểm tra model có ở Singapore và giá.
-- [ ] Bỏ `HttpAiClient` (bản gọi `couple-ai-api` cũ, cấu hình `Ai:BaseUrl`, `Ai:ApiKey`, `Ai:TimeoutSeconds`). Chưa môi trường nào dùng. Làm sau khi merge PR `feature/ai-chat`, vì `OllamaAiClient` dùng
-  `HttpAiClient.Json`: chuyển tùy chọn JSON đó sang chỗ dùng chung rồi mới xóa.
+- [ ] Bedrock cho production: `AI_service` gọi (IAM role của task AI service, quyền `bedrock:InvokeModel`), backend không gọi trực
+  tiếp. Chọn model sau khi kiểm tra model có ở Singapore và giá.
+- [x] ~~Bỏ `HttpAiClient`~~: hủy (17/11/2026). `HttpAiClient` là client chính thức gọi `AI_service`.
+- [ ] Chờ PR của nhóm AI: `AI_service` kiểm `X-Api-Key` (`AI_SERVICE_API_KEY`), gỡ dữ liệu cào khỏi git, tắt `/demo`, giới hạn CORS
+  ngoài dev. PR tích hợp `feature/ai-service-integration` phụ thuộc PR này.
+- [ ] PR sau: thêm `district`, `anchor_venue_id` vào API gợi ý (quyết định 17/11/2026 để sau); `places` chưa có cột quận.
+- [ ] `AI_service`: câu lý do không trích review, điểm của nguồn ngoài (BR-PLC-19, BR-PLC-21); trao đổi với nhóm AI.
 - [ ] Bảng `profiles`, `ai_suggestion_results` chưa có trong ERD bản 12 (cấu trúc chưa chốt); làm khi chốt dữ liệu phân tích người dùng.
 
 ## Khi chốt cấu trúc open_hours

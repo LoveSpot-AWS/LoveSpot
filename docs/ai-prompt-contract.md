@@ -1,10 +1,12 @@
 # Prompt và JSON schema của AI (module AiPlans)
 
-Bản 2, ngày 15/11/2026. Tài liệu nội bộ của backend, thay cho "Hợp đồng couple-ai-api" bản 1 (09/11/2026).
+Bản 3, ngày 17/11/2026. Tài liệu nội bộ của backend.
 
-**Không còn service AI riêng.** Từ 15/11/2026 (Kiến trúc FE và BE, mục 7) bỏ `couple-ai-api`: module `AiPlans` trong backend tự
-chọn địa điểm ứng viên, gọi model và kiểm kết quả. Tài liệu này mô tả dữ liệu backend đưa cho model và dữ liệu model phải trả.
-Không fine-tune: chất lượng dựa vào prompt, schema và danh sách ứng viên.
+**AI là service FastAPI riêng `AI_service`** (quyết định 17/11/2026, thay quyết định 15/11 "AI gộp vào backend"; Kiến trúc FE và
+BE, mục 7). Module `AiPlans` kiểm lượt, chọn địa điểm ứng viên từ database, gọi `AI_service` qua HTTP nội bộ (`HttpAiClient`, khóa
+`X-Api-Key`) rồi loại `place_id` ngoài danh sách. `AI_service` xếp hạng bằng TOPSIS và có thể gọi model ngôn ngữ (OpenRouter chỉ
+cho dev/demo, Bedrock ở production); không có model thì dùng TOPSIS thuần. Review cào chỉ nằm ở phía `AI_service`, làm tín hiệu
+nội bộ (BR-PLC-21). Không fine-tune.
 
 ## 1. Luồng xử lý
 
@@ -24,10 +26,31 @@ Chọn bằng cấu hình `Ai:Client`:
 
 | Giá trị | Dùng ở | Ghi chú |
 | --- | --- | --- |
-| `Fake` | Development, staging (đang bật Demo) | Giả lập, không gọi model (mục 6). Môi trường khác thì backend từ chối khởi động |
+| `Fake` | Mặc định ở Development; staging (đang bật Demo) | Giả lập, không gọi `AI_service` (mục 7). Môi trường khác thì backend từ chối khởi động |
+| `Http` | Gọi `AI_service` (local, staging, production) | `Ai:BaseUrl`, `Ai:ApiKey` (bắt buộc ngoài Development), `Ai:TimeoutSeconds` (mặc định 30). Contract ở mục 2a |
 | `Ollama` | Chỉ chạy thử trên máy local | Đang ở PR `feature/ai-chat`, chưa có trên main |
-| `Bedrock` | Production | Chưa làm. Xác thực bằng IAM role của máy (quyền `bedrock:InvokeModel`), không API key; chọn model sau khi kiểm tra có ở Singapore và giá |
-| `Http` | Không dùng nữa | Bản gọi `couple-ai-api` cũ (`Ai:BaseUrl`, `Ai:ApiKey`), chờ bỏ (xem `TODO.md`) |
+
+Model ngôn ngữ (OpenRouter, Bedrock) do `AI_service` gọi, backend không gọi trực tiếp.
+
+## 2a. Contract HTTP với `AI_service`
+
+Đối chiếu với `AI_service` commit 110f21d (`schemas.py`, `service.py`). JSON snake_case. Backend **luôn** gửi `candidates`; khi có
+`candidates`, `AI_service` chỉ trả `place_id` nằm trong danh sách đó.
+
+| | Backend gửi | `AI_service` trả |
+| --- | --- | --- |
+| `POST v1/place-suggestions` | `user_interests`, `partner_interests`, `budget_max`, `note`, `limit`, `candidates[]` (`id`, `name`, `category`, `price_min`, `price_max`, `lat`, `lng`, `tags`) | `places[]` (`place_id`, `rank`, `reason`, kèm trường thêm backend bỏ qua), `tokens_used` |
+| `POST v1/date-plans` | `plan_date` (`yyyy-MM-dd`), `start_time` (`HH:mm:ss`), `stops`, sở thích, `budget_max`, `note`, `candidates[]` | `title`, `stops[]` (`order`, `place_id`, `start_time` dạng `HH:mm`, `reason`), `tokens_used` |
+| `GET health` | | Trạng thái, số quán; dùng làm healthcheck của container |
+
+- **Id ứng viên:** `id` là `Place.Id`. Địa điểm nạp từ seed của `AI_service` có `Place.Id` = UUID v5 của `external_id`
+  (`PlaceIds`, namespace `uuid5(NAMESPACE_DNS, "lovespot.app")`), trùng cột `uuid` của `venues_master.csv`, nên `AI_service` lấy
+  được điểm, review nội bộ của quán. Quán tạo trong Lovespot (đề xuất, Shop) có id UUID v7: `AI_service` xếp hạng bằng giá trị trung tính.
+- **Khóa:** header `X-Api-Key` = `Ai:ApiKey`; phía `AI_service` là biến `AI_SERVICE_API_KEY`. Ngoài Development thiếu khóa thì
+  backend từ chối khởi động.
+- **Lỗi:** mã HTTP khác 2xx (422, 401, 500…), hết thời gian, mất kết nối, JSON sai đều là `AiServiceException` (mục 6). Khi model
+  ngôn ngữ lỗi hoặc không có khóa, `AI_service` tự dùng TOPSIS và vẫn trả 200: lần đó tính lượt như bình thường (có kết quả).
+- **Trường chưa dùng:** `district`, `anchor_venue_id`, `couple_budget`, `for_couple` (để PR sau).
 | (trống) | | Mọi lần gọi báo lỗi, người dùng nhận 503 `AI_UNAVAILABLE` |
 
 ## 3. Quy ước dữ liệu
