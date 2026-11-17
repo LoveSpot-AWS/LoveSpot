@@ -56,6 +56,7 @@ builder.Services.AddBusiness(builder.Configuration);
 builder.Services.AddSingleton<ICurrentUser, NoCurrentUser>();
 builder.Services.AddSingleton<IRealtimePusher, NoRealtimePusher>();
 builder.Services.AddSingleton<IExternalIdentityProvider, NoExternalIdentity>();
+builder.Services.AddSingleton<IRequestClient, NoRequestClient>();
 using var host = builder.Build();
 
 using var scope = host.Services.CreateScope();
@@ -108,6 +109,15 @@ internal sealed class NoCurrentUser : ICurrentUser
 internal sealed class NoExternalIdentity : IExternalIdentityProvider
 {
     public Task<ExternalIdentity?> GetAsync(CancellationToken ct) => Task.FromResult<ExternalIdentity?>(null);
+}
+
+/// <summary>
+/// Script không có request HTTP nên không có IP người gọi. Thiếu bản này thì host ở Development (kiểm service khi build) không
+/// khởi động được, vì AiPlans cần IRequestClient (BR-AI-19, thêm 12/11/2026).
+/// </summary>
+internal sealed class NoRequestClient : IRequestClient
+{
+    public System.Net.IPAddress? IpAddress => null;
 }
 
 /// <summary>Nạp dữ liệu không gửi thông báo thời gian thực.</summary>
