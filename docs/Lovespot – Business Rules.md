@@ -140,6 +140,7 @@ Nhắn tin chỉ có dạng 1-1, giữa hai người dùng hoặc giữa khách 
 | BR-PLC-20 | Quán nổi bật ở trang chủ được chọn tự động theo hoạt động 30 ngày gần nhất (lượt lưu và review tốt); khi chưa đủ dữ liệu thì hiện quán mới cập nhật. Chỉ gồm địa điểm đang active. | Chốt |
 | BR-PLC-21 | Review lấy từ nguồn bên ngoài (dữ liệu cào) chỉ lưu làm tín hiệu nội bộ cho AI xếp hạng địa điểm: không hiển thị cho người dùng, không tạo thành bài đăng (BR-PLC-18), không tính vào điểm sao của Lovespot (BR-PLC-19). | Chốt |
 | BR-PLC-22 | Địa điểm nhập từ OpenStreetMap phải ghi nguồn "© OpenStreetMap contributors" theo giấy phép ODbL: ở góc bản đồ và ở trang chi tiết của các địa điểm có nguồn OSM. | Chốt |
+| BR-PLC-23 | Địa điểm nhập từ nguồn có giấy phép độc quyền (Foody, pilot directory) chỉ dùng ở môi trường phát triển, staging và demo. Production công khai chỉ có địa điểm từ nguồn có giấy phép cho dùng lại (OpenStreetMap) và địa điểm do người dùng hoặc Shop tạo, trừ khi đã xin được phép của chủ dữ liệu. Review của các nguồn này theo cùng giới hạn. | Chốt |
 
 ## Mạng xã hội
 
