@@ -8220,6 +8220,7 @@ export interface components {
              * @default 0
              */
             reviewCount: number | string;
+            dataProvider?: null | string;
         };
         PlaceProposalDto: {
             /** Format: uuid */

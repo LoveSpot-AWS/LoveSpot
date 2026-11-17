@@ -6,7 +6,13 @@ import type L from 'leaflet';
  */
 const link = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
 
-export const OSM_ATTRIBUTION = `&copy; ${link('https://www.openstreetmap.org/copyright', 'OpenStreetMap')} contributors`;
+/** Trang bản quyền, giấy phép ODbL của OpenStreetMap. */
+export const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright';
+
+/** Giá trị data_provider của quán nhập từ OpenStreetMap (places.data_provider, ERD bản 14). */
+export const OSM_DATA_PROVIDER = 'osm';
+
+export const OSM_ATTRIBUTION = `&copy; ${link(OSM_COPYRIGHT_URL, 'OpenStreetMap')} contributors`;
 export const ESRI_TILES_ATTRIBUTION = `Tiles &copy; ${link('https://www.esri.com', 'Esri')}`;
 export const HOT_TILES_ATTRIBUTION = `Tiles &copy; ${link('https://www.hotosm.org/', 'HOT')}`;
 

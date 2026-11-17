@@ -18,6 +18,33 @@ public enum PlaceStatus
     Rejected,
 }
 
+/// <summary>
+/// Giá trị places.data_provider (ERD bản 14) và tiền tố external_id tương ứng của bộ dữ liệu đã nhập. Khớp cả tiền tố kèm dấu "_"
+/// (osm_, prod_r_, pilot_p_), không tách theo dấu "_" đầu tiên.
+/// </summary>
+public static class PlaceDataProviders
+{
+    public const string Osm = "osm";
+    public const string ProdR = "prod_r";
+    public const string PilotP = "pilot_p";
+    public const int MaxLength = 50;
+
+    /// <summary>Tiền tố external_id → data_provider.</summary>
+    public static readonly IReadOnlyList<(string Prefix, string Provider)> Prefixes =
+        [("osm_", Osm), ("prod_r_", ProdR), ("pilot_p_", PilotP)];
+
+    /// <summary>Nguồn suy từ tiền tố external_id; tiền tố lạ trả null (không đoán).</summary>
+    public static string? FromExternalId(string externalId)
+    {
+        foreach (var (prefix, provider) in Prefixes)
+        {
+            if (externalId.StartsWith(prefix, StringComparison.Ordinal) && externalId.Length > prefix.Length) return provider;
+        }
+
+        return null;
+    }
+}
+
 /// <summary>Bảng categories. Khóa int, nên không kế thừa Entity.</summary>
 public class Category
 {
@@ -46,6 +73,12 @@ public class Place : Entity, ISoftDeletable, IHasUpdatedAt
 
     public string? Phone { get; set; }
     public PlaceSource Source { get; set; } = PlaceSource.Imported;
+
+    /// <summary>
+    /// Nhà cung cấp dữ liệu của quán nhập vào (osm, prod_r, pilot_p…; ERD bản 14). Khác <see cref="Source"/> (đường vào hệ thống).
+    /// Trống với quán do người dùng hoặc Shop tạo. Dùng để ghi nguồn OSM (BR-PLC-22). Xem <see cref="PlaceDataProviders"/>.
+    /// </summary>
+    public string? DataProvider { get; set; }
 
     /// <summary>Địa điểm do người dùng hoặc Shop đề xuất ở trạng thái Pending tới khi Staff duyệt (BR-PLC-02, BR-PLC-08).</summary>
     public PlaceStatus Status { get; set; } = PlaceStatus.Pending;

@@ -42,7 +42,8 @@ không cần màn hình nên không đếm.
   không cần ảnh marker, không chèn HTML từ dữ liệu quán.
 - Ô bản đồ của cả ba lấy từ `server.arcgisonline.com` (Esri), lỗi thì chuyển sang `tile.openstreetmap.fr` (OSM HOT); CSP đã cho phép.
 - Góc cả ba bản đồ luôn ghi "© OpenStreetMap contributors" (BR-PLC-22, `components/map/attribution.ts`), không phụ thuộc nguồn ô
-  bản đồ; e2e `e2e/osm-attribution.spec.ts`. Trang chi tiết quán chưa ghi nguồn OSM theo từng quán: database chưa có cột nguồn dữ liệu.
+  bản đồ. Trang `#place/<id>` của quán có `dataProvider = osm` (cột `places.data_provider`, ERD bản 14) ghi thêm "Dữ liệu quán:
+  © OpenStreetMap contributors"; e2e `e2e/osm-attribution.spec.ts`.
 - **UC-PLC-01 đã có màn hình** (`#places`, `#place/<id>`): Guest xem được; lọc theo từ khóa, danh mục, tag (quán có tất cả tag đã
   chọn), khoảng giá; danh sách và bản đồ đồng bộ (điện thoại chuyển qua lại); chi tiết quán có ảnh, giờ mở, giá, tag, Shop, review,
   nút lưu, nút chỉ đường. `FilterBar` viết lại theo dữ liệu từ `GET /api/categories`, `GET /api/place-tags`.

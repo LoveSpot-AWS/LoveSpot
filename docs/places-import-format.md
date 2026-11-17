@@ -26,21 +26,46 @@ Tài liệu cho đội vận hành chuẩn bị file nạp địa điểm có s�
 | `open_hours` | Không | JSON object | | Giờ mở cửa, ví dụ `{"mon":"08:00-22:00"}`; cấu trúc chi tiết chưa chốt |
 | `phone` | Không | chuỗi | ≤ 20 ký tự | Số điện thoại của quán |
 | `images` | Không | danh sách URL, `\|` | ≤ 10 URL, mỗi URL http/https ≤ 500 ký tự | Theo thứ tự hiển thị |
+| `data_provider` | Không | chuỗi | chữ thường `a-z`, số, `_`, bắt đầu bằng chữ, ≤ 50 ký tự | Nhà cung cấp dữ liệu (mục 2a) |
 
 BR-PLC-18: dòng thiếu địa chỉ, tọa độ hoặc danh mục bị bỏ qua và báo lỗi; script **không** tự điền giá trị giả.
+
+### 2a. Nguồn dữ liệu (`data_provider`)
+
+Lưu vào cột `places.data_provider` (ERD bản 14), khác `places.source` (đường vào hệ thống: `imported`, `user`, `shop`). Dùng để ghi
+nguồn: quán có `data_provider = osm` hiện "© OpenStreetMap contributors" ở trang chi tiết (BR-PLC-22).
+
+- Ô `data_provider` có giá trị thì dùng giá trị đó (đổi sang chữ thường).
+- Không có cột hoặc ô trống thì suy từ tiền tố **đầy đủ** của `external_id` (phân biệt hoa thường, sau tiền tố phải có ít nhất một
+  ký tự):
+
+  | Tiền tố `external_id` | `data_provider` | Bộ dữ liệu |
+  | --- | --- | --- |
+  | `osm_` | `osm` | OpenStreetMap (giấy phép ODbL, phải ghi nguồn) |
+  | `prod_r_` | `prod_r` | Bộ dữ liệu quán của AI_service (tiền tố do bộ dữ liệu đặt) |
+  | `pilot_p_` | `pilot_p` | Bộ dữ liệu quán của AI_service (tiền tố do bộ dữ liệu đặt) |
+
+- Tiền tố khác (ví dụ `prod_`, `pilot_`, `OSM_`, `hcm_`) thì dòng bị bỏ qua và báo lỗi "Không xác định được nguồn dữ liệu";
+  script **không** đoán. Thêm cột `data_provider` để nạp các dòng này.
+- Quán do người dùng hoặc Shop tạo không có `data_provider`.
+- Quán đã nạp trước khi có cột được điền một lần trong migration `PlaceDataProvider` theo bảng tiền tố trên (DB dev 17/11/2026:
+  osm 2.149, prod_r 811, pilot_p 70; 11 quán mẫu `staging-*` để trống).
 Đánh giá từ nguồn ngoài không thuộc file này và không được nhập thành bài đăng.
 
 Ví dụ:
 
 ```csv
-external_id,name,address,lat,lng,category,tags,price_min,price_max,open_hours,phone,images
-hcm_0001,Cà phê Mây,"12 Lê Lợi, Quận 1, TP.HCM",10.775000,106.700100,Cà phê,Yên tĩnh|Lãng mạn,30000,80000,"{""mon"":""07:00-22:00""}",0281234567,https://img.example.com/may-1.jpg
+external_id,name,address,lat,lng,category,tags,price_min,price_max,open_hours,phone,images,data_provider
+hcm_0001,Cà phê Mây,"12 Lê Lợi, Quận 1, TP.HCM",10.775000,106.700100,Cà phê,Yên tĩnh|Lãng mạn,30000,80000,"{""mon"":""07:00-22:00""}",0281234567,https://img.example.com/may-1.jpg,lovespot_team
+osm_10771425770,Bánh Mì Hòa Mã,"53 Cao Thắng, Quận 3, TP.HCM",10.772300,106.682900,Nhà hàng,,,,,,,
 ```
+
+Dòng thứ hai không ghi `data_provider` nên được suy từ tiền tố `osm_` thành `osm`.
 
 ## 3. Cách nạp
 
 - Mỗi dòng hợp lệ có `external_id` **chưa có** trong hệ thống thì tạo địa điểm mới: trạng thái `active`, nguồn `imported`,
-  `source_updated_at` là thời điểm nạp, kèm tag và ảnh.
+  `data_provider` theo mục 2a, `source_updated_at` là thời điểm nạp, kèm tag và ảnh.
 - `external_id` **đã có** (kể cả địa điểm đã xóa mềm) thì bỏ qua, không sửa: thông tin Staff hay Shop đã sửa (BR-PLC-15) và
   trạng thái ẩn (BR-PLC-16) được giữ nguyên. Vì vậy chạy lại cùng file nhiều lần không tạo trùng.
   Muốn cập nhật địa điểm đã có từ nguồn thì sau này thêm cờ `--update` (chưa làm).
