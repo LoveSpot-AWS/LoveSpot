@@ -111,19 +111,20 @@ def test_mock_gemini_client():
     assert "mock_id" in resp
 
 
-def test_default_model_is_gemini_3_5_flash():
-    """Verify default model is configured as gemini-3.5-flash."""
+def test_default_model_is_decommissioned_gemini():
+    """Verify legacy Gemini model references are deprecated and unavailable."""
     from config import DEFAULT_GEMINI_MODEL
-    assert DEFAULT_GEMINI_MODEL == "gemini-3.5-flash"
+    assert DEFAULT_GEMINI_MODEL is None
 
     client = GeminiClient()
-    assert client.model_id == "gemini-3.5-flash"
+    # Gemini client is permanently unavailable per anti-Google policy
+    assert not client.is_available()
 
 
 def test_missing_api_key_graceful_fallback():
-    """Verify missing API key cleanly marks client unavailable and returns None."""
+    """Verify legacy client cleanly marks unavailable and returns None."""
     client = GeminiClient(api_key="", mock_mode=False)
-    assert not client.is_available(), "Client without API key must not claim to be available"
+    assert not client.is_available(), "Decommissioned client must report False"
     resp = client.generate_text("Test prompt without key")
-    assert resp is None, "Client without API key must return None to trigger fallback"
+    assert resp is None, "Decommissioned client must return None to trigger fallback"
 

@@ -4,17 +4,18 @@
 > **Repository:** `LoveSpot`  
 > **Branch:** `feature/frontend-data-ai-review`  
 > **Tác giả:** Phân hệ AI_service  
-> **Phiên bản:** Final Pre-Handoff QA (45/45 Automated Tests PASS — 100% Verified)  
-> **Ngày cập nhật:** 16/11/2026
+> **Phiên bản:** Final OpenRouter & NVIDIA Nemotron Migration (55/55 Automated Tests PASS — 100% Verified)
+> **Ngày cập nhật:** 17/11/2026
 
 ---
 
 ## 1. Tóm Tắt Nghiệm Thu Kỹ Thuật (Pre-Handoff QA Summary)
 
 Toàn bộ phân hệ `LoveSpot/AI_service/` đã hoàn thành kiểm toán kỹ thuật chuyên sâu và kiểm thử thực tế trước khi bàn giao cho Đắc:
-- **Bộ kiểm thử tự động:** **45/45 tests PASS (100%)** trên cả `pytest` và `python tests/run_all_tests.py`.
+- **Bộ kiểm thử tự động:** **55/55 tests PASS (100%)** trên cả `pytest` và `python tests/run_all_tests.py`.
 - **Live HTTP Server:** Đã kiểm thử live socket trên cổng 8000 (`GET /health`, `POST /v1/place-suggestions`, `POST /v1/date-plans`).
-- **Mô hình AI:** Cấu hình chuẩn `gemini-3.5-flash` qua biến tập trung `config.py` và fallback tự động zero-downtime qua TOPSIS.
+- **Mô hình AI:** Chuyển đổi thành công sang **OpenRouter** với mô hình **NVIDIA Nemotron 3.5 Super VL (free tier)** (`nvidia/nemotron-3.5-super-vl:free`), tuân thủ nghiêm ngặt chỉ đạo của Mentor về việc cấm hoàn toàn các mô hình của Google (Gemini/Gemma).
+- **Cơ chế Fallback Zero-Downtime:** Tự động kích hoạt TOPSIS fallback khi OpenRouter rate-limited (HTTP 429), timeout hoặc thiếu API key, đảm bảo Backend không bao giờ nhận mã lỗi 500.
 - **Tính khả thi lịch trình:** Bổ sung buffer thời gian di chuyển thực tế tại TP.HCM (15–45 phút), cờ `is_travel_time_estimated: true`, `routing_disclaimer` và minh bạch giờ mở cửa (`is_hours_verified`).
 - **Chống trùng thực tế (Deduplication):** Loại bỏ triệt để các quán trùng lặp địa lý/tên (như cặp "Gió lộng coffee" tại Cần Giờ) khi đề xuất mà **không xóa bất kỳ dòng nào** trong dữ liệu master (bảo toàn 3.030 địa điểm có GPS hợp lệ).
 - **Tương thích 100% ID với C# Backend:** Hỗ trợ chế độ nhận danh sách `candidates` từ PostgreSQL và trả về chính xác `Guid PlaceId` do Backend quản lý.
@@ -30,7 +31,7 @@ Toàn bộ phân hệ `LoveSpot/AI_service/` đã hoàn thành kiểm toán kỹ
 | **1. Local Run** | Thuật toán chạy ổn định trên môi trường Python local; load đủ 3.030 quán, 20.542 reviews (0 orphan reviews). | **ĐÃ HOÀN THÀNH (100%)** | `python scripts/verify_data_integrity.py` PASS; RAG in-memory 0 GPU. |
 | **2. HTTP Tested** | FastAPI server chạy trên localhost:8000, nhận request JSON và trả response JSON hợp lệ qua HTTP socket. | **ĐÃ HOÀN THÀNH (100%)** | `test_live_http_client.py` và `test_http_endpoints.py` trả 200 OK trên mọi route. |
 | **3. Backend Integrated** | Backend ASP.NET Core kết nối thành công với AI Service qua `HttpAiClient`; lưu được lịch trình vào PostgreSQL. | **SẴN SÀNG BÀN GIAO (Ready for Handoff)** | Đã đối soát DTO, viết cơ chế phản hồi Guid PlaceId; chờ Đắc cấu hình `appsettings.json`. |
-| **4. Production Ready** | Triển khai container hóa trên AWS (App Runner / ECS), CI/CD tự động, giám sát CloudWatch, API key thật. | **GIAI ĐOẠN TIẾP THEO (Phase 3)** | Đã chuẩn bị kiến trúc chi phí < $100/mo ($70-$80/mo); chờ hoàn tất tích hợp Backend. |
+| **4. Production Ready** | Triển khai container hóa trên Amazon Lightsail (Docker Compose), CI/CD GitHub Actions, AWS Budgets, OpenRouter API thật. | **GIAI ĐOẠN TIẾP THEO (Phase 3)** | Đã chuẩn bị kiến trúc Lightsail V1 chi phí ~$24/mo (< $100/mo); chờ hoàn tất tích hợp Backend. |
 
 ---
 
@@ -62,10 +63,11 @@ Toàn bộ phân hệ `LoveSpot/AI_service/` đã hoàn thành kiểm toán kỹ
         ├── 4. In-Memory RAG Context Assembly
         │      └── 3.030 địa điểm master & 20.542 reviews trích lọc
         │
-        ├── 5. Gemini Reasoning Engine & Strict Anti-Hallucination
-        │      ├── Model gemini-3.5-flash với Structured Output
+        ├── 5. OpenRouter Reasoning Engine & Strict Anti-Hallucination
+        │      ├── Model nvidia/nemotron-3.5-super-vl:free (120B/12B MoE, 1M context)
+        │      ├── Anti-Google Guardrail: cấm 100% các model Gemini/Gemma
         │      ├── Bộ lọc ID: loại bỏ 100% quán ngoài danh sách ứng viên
-        │      └── Zero-Downtime TOPSIS Fallback (khi thiếu API key / timeout)
+        │      └── Zero-Downtime TOPSIS Fallback (khi thiếu API key / rate-limit 429)
         │
         └── 6. Feasibility Validator (Lịch trình hẹn hò)
                ├── Buffer di chuyển thực tế theo cự ly TP.HCM (15–45 phút)
@@ -260,23 +262,23 @@ Các chặng được sắp xếp nối tiếp liên tục, không chồng chéo
 
 ---
 
-## 8. Cập Nhật Hạ Tầng AWS (Mục Tiêu $70 – $80 / Tháng)
+## 8. Cập Nhật Hạ Tầng AWS Lightsail V1 (Mục Tiêu ~$24 / Tháng)
 
-Kiến trúc triển khai chính thức trên AWS được tối ưu hóa nghiêm ngặt để đảm bảo an toàn chi phí:
+Kiến trúc triển khai chính thức trên AWS trong giai đoạn V1 sử dụng **Amazon Lightsail** chạy **Docker Compose** để đảm bảo tối ưu chi phí và tinh gọn vận hành:
 1. **Ngân sách tối đa:** Dưới $100/tháng (Trần cứng).
-2. **Ngân sách mục tiêu:** **70 – 80 USD/tháng**.
+2. **Ngân sách mục tiêu:** **24 – 28 USD/tháng**.
 3. **Phân bổ chi phí dự kiến:**
-   - **Backend & AI Service:** AWS App Runner (vCPU 1, RAM 2GB, auto-scale down khi nhàn rỗi) $\approx 25 - 35\text{ USD/tháng}$.
-   - **PostgreSQL Database:** Amazon RDS PostgreSQL `db.t4g.micro` (Single-AZ, 20GB gp3) $\approx 18 - 22\text{ USD/tháng}$.
-   - **Frontend Hosting & CDN:** S3 Static Website + CloudFront $\approx 3 - 5\text{ USD/tháng}$.
-   - **Cognito User Pool:** Miễn phí 50.000 MAU đầu tiên $\approx 0\text{ USD}$.
-   - **Network Egress & Secrets Manager:** $\approx 5 - 10\text{ USD/tháng}$.
-   - **Dự phòng biến động lưu lượng:** $\approx 10 - 15\text{ USD/tháng}$.
-   - **Tổng cộng:** $\approx 71 - 87\text{ USD/tháng}$ (Đạt chuẩn).
+   - **Amazon Lightsail Host (4GB RAM, 2 vCPU, 80GB SSD, 4TB Data Transfer):** Chạy 3 container (`lovespot-backend`, `lovespot-postgres`, `lovespot-ai-service`) $\approx 20.00\text{ USD/tháng}$.
+   - **PostgreSQL Database:** Container PostgreSQL 16 lưu trữ persistent trên SSD Lightsail $\approx 0\text{ USD}$ (Đã bao gồm trong bundle).
+   - **Frontend Hosting & CDN:** S3 Static Web Bucket + CloudFront $\approx 1.75\text{ USD/tháng}$.
+   - **Off-node Backup:** S3 Backup Bucket lưu trữ encrypted pg_dump hàng đêm $\approx 0.50\text{ USD/tháng}$.
+   - **Amazon Route 53 & AWS Budgets:** $\approx 1.00\text{ USD/tháng}$.
+   - **OpenRouter AI (nvidia/nemotron-3.5-super-vl:free):** $\approx 0.00\text{ USD}$ (Tier miễn phí).
+   - **Tổng cộng:** $\approx 23.25 - 24.00\text{ USD/tháng}$ (Thấp hơn 76% so với trần $100/tháng).
 
 ---
 
-## 9. Bảng Tổng Hợp Kiểm Thử Nghiệm Thu (45/45 Tests Passed)
+## 9. Bảng Tổng Hợp Kiểm Thử Nghiệm Thu (55/55 Tests Passed)
 
 ```text
 ===========================================================================

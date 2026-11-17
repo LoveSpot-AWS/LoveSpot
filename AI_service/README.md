@@ -7,13 +7,13 @@ Hệ thống Trí tuệ Nhân tạo & Gợi ý Địa điểm Hẹn hò cho Love
 ## 1. Tổng quan Kiến trúc
 
 `AI_service` được thiết kế độc lập, bảo mật và hiệu năng cao:
-- **LLM Reasoning**: Google Gemini API (`gemini-3.5-flash` mặc định), không cần GPU và loại bỏ hoàn toàn model neural nặng (BGE-M3 2.27 GB).
+- **LLM Reasoning**: OpenRouter API với mô hình **NVIDIA Nemotron 3.5 Super VL (free tier)** (`nvidia/nemotron-3.5-super-vl:free` mặc định), không cần GPU trên AWS, tuân thủ nghiêm ngặt chính sách cấm toàn bộ mô hình Google AI (Gemini/Gemma).
 - **RAG & Multi-Criteria Ranking**: Kết hợp RAG (Retrieval-Augmented Generation) và thuật toán **TOPSIS** chuẩn toán học với chuẩn hóa vector.
 - **Physical Deduplication**: Tự động phát hiện và loại bỏ các quán trùng thực tế (như các node OSM trùng lặp hoặc trùng Foody/OSM) khi xếp hạng mà không sửa xóa dữ liệu gốc.
 - **Quy tắc Ưu tiên Quận/Huyện nghiêm ngặt**: Ưu tiên quận chính; chỉ mở rộng sang quận liền kề theo cự ly địa lý khi số quán tại quận chính $< 10$.
 - **Tính khả thi Lịch trình**: Buffer di chuyển động 15–45 phút theo cự ly thực tế TP.HCM, chuỗi thời gian không chồng chéo, minh bạch cờ giờ mở cửa.
-- **Bảo toàn dữ liệu gốc**: Giữ nguyên toàn bộ 853 điểm ABSA và điểm Bayesian từ Foody, xử lý công bằng 2.149 quán OpenStreetMap (OSM) bằng neutral prior mean imputation, tuyệt đối không gán điểm 0 hay tạo dữ liệu giả.
-- **Anti-Hallucination Guardrails**: Gemini chỉ được phép chọn địa điểm từ danh sách ID ứng viên có thật; tự động kích hoạt fallback TOPSIS tức thì nếu LLM phản hồi chậm hoặc lỗi.
+- **Bảo toàn dữ liệu gốc**: Giữ nguyên toàn bộ điểm ABSA và điểm Bayesian từ Foody, xử lý công bằng các quán OpenStreetMap (OSM) bằng neutral prior mean imputation, tuyệt đối không gán điểm 0 hay tạo dữ liệu giả.
+- **Anti-Hallucination Guardrails**: LLM chỉ được phép chọn địa điểm từ danh sách ID ứng viên có thật; tự động kích hoạt fallback TOPSIS tức thì nếu LLM phản hồi chậm hoặc lỗi.
 - **Tương thích 100% C# Backend**: Hỗ trợ nhận danh sách `candidates` từ PostgreSQL và phản hồi chính xác Guid PlaceId của ứng viên.
 
 ---
@@ -22,14 +22,14 @@ Hệ thống Trí tuệ Nhân tạo & Gợi ý Địa điểm Hẹn hò cho Love
 
 ```text
 LoveSpot/AI_service/
-├── config.py                       # Cấu hình trọng số TOPSIS, model Gemini, đường dẫn
+├── config.py                       # Cấu hình trọng số TOPSIS, model OpenRouter, đường dẫn
 ├── schemas.py                      # Pydantic Schemas khớp 100% Contract Backend Đắc
 ├── service.py                      # Orchestrator trung tâm (suggest_places & generate_plan)
 ├── requirements.txt                # Thư viện phụ thuộc tối thiểu
 ├── README.md                       # Tài liệu hướng dẫn này
 ├── data/
-│   ├── venues_master.csv           # 3.072 địa điểm chuẩn hóa (39 thuộc tính, UUID v5)
-│   └── reviews.csv                 # 20.924 đánh giá liên kết chính xác với Foody
+│   ├── venues_master.csv           # 3.030 địa điểm chuẩn hóa có GPS hợp lệ (UUID v5)
+│   └── reviews.csv                 # 20.542 đánh giá liên kết chính xác với Foody (0 orphan)
 ├── scripts/
 │   ├── build_venues_master.py      # Pipeline hợp nhất dữ liệu từ dating/ai-service
 │   └── verify_data_integrity.py    # Script kiểm toán toàn vẹn dữ liệu tự động
@@ -40,19 +40,21 @@ LoveSpot/AI_service/
 ├── rag/
 │   ├── __init__.py
 │   ├── retriever.py                # Inverted index tra cứu quán và review trong RAM
-│   └── context_builder.py          # Đóng gói context có cấu trúc cho prompt Gemini
+│   └── context_builder.py          # Đóng gói context có cấu trúc cho prompt OpenRouter
 ├── llm/
 │   ├── __init__.py
-│   ├── gemini_client.py            # Wrapper gọi Google GenAI SDK & Mock client
+│   ├── openrouter_client.py        # Client gọi OpenRouter API (NVIDIA Nemotron, retry 429)
+│   ├── gemini_client.py            # [DEPRECATED] Shim tương thích ngược, cấm gọi Google
 │   ├── prompts.py                  # Prompt chuyên gia hẹn hò Warm Light Saigon
 │   └── response_parser.py          # Trích xuất JSON, lọc ảo giác ID & TOPSIS Fallback
 └── tests/
     ├── __init__.py
-    ├── run_all_tests.py            # Test runner độc lập (không cần pytest)
-    ├── test_data_integrity.py      # Kiểm tra 3.072 quán, 20.924 review, ID, license
+    ├── run_all_tests.py            # Test runner độc lập (không cần pytest, 49 tests)
+    ├── test_data_integrity.py      # Kiểm tra 3.030 quán, 20.542 review, ID, license
     ├── test_district_filter.py     # Kiểm tra quy tắc lọc quận 10 / 7 / 3 / số thực tế
     ├── test_topsis.py              # Kiểm tra công thức toán TOPSIS & tính công bằng
-    ├── test_gemini_and_fallback.py # Kiểm tra lọc ảo giác ID & cơ chế Fallback
+    ├── test_openrouter_and_fallback.py # Kiểm tra OpenRouter, Anti-Google & Fallback
+    ├── test_http_endpoints.py      # Kiểm tra toàn bộ endpoint FastAPI (/health, /suggestions, /plans)
     └── test_end_to_end.py          # Kiểm tra luồng gợi ý và tạo lịch trình đầu-cuối
 ```
 
@@ -62,13 +64,13 @@ LoveSpot/AI_service/
 
 | Chỉ số | Giá trị | Ghi chú |
 | :--- | :--- | :--- |
-| **Tổng số địa điểm** | **3.072** | 100% ID duy nhất, 100% UUID v5 xác định (`lovespot.app`) |
-| **Foody Production** | 853 | Có đầy đủ ABSA (romantic, view, quiet...), Bayesian rating (1-10) |
+| **Tổng số địa điểm** | **3.030** | 100% ID duy nhất, 100% UUID v5 xác định (`lovespot.app`), 100% có GPS |
+| **Foody Production** | 811 | Có đầy đủ ABSA (romantic, view, quiet...), Bayesian rating (1-10) |
 | **OpenStreetMap (OSM)** | 2.149 | Giấy phép ODbL-1.0; giữ nguyên NaN (không bịa điểm ABSA) |
 | **Pilot Directory** | 70 | Dữ liệu kiểm thử ban đầu |
-| **Tọa độ GPS xác thực** | 3.030 | Có cờ `has_gps = True` minh bạch (42 quán thiếu GPS cờ `False`) |
-| **Khoảng giá niêm yết** | 791 | Có cờ `has_price = True` (2.281 quán cờ `False`, dùng imputation) |
-| **Tổng số đánh giá** | **20.924** | 0 đánh giá mồ côi (100% liên kết hợp lệ đến 835 quán Foody) |
+| **Tọa độ GPS xác thực** | 3.030 | 100% tọa độ GPS chuẩn, 0 tọa độ giả |
+| **Khoảng giá niêm yết** | 761 | Có cờ `has_price = True` (2.269 quán cờ `False`, dùng neutral fit 0.50) |
+| **Tổng số đánh giá** | **20.542** | 0 đánh giá mồ côi (100% liên kết hợp lệ đến 793 quán Foody) |
 | **Độ phủ hành chính** | 22/22 Quận/Huyện | Chuẩn hóa theo danh mục chính quyền TP.HCM |
 
 ---

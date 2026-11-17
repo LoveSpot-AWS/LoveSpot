@@ -34,11 +34,12 @@ def test_http_health_check(client):
     data = response.json()
     assert data["status"] == "healthy"
     assert data["service"] == "LoveSpot AI_service"
-    assert data["model_configured"] == "gemini-3.5-flash"
+    assert data["model_configured"] == "nvidia/nemotron-3.5-super-vl:free"
+    assert data["llm_provider"] == "openrouter"
     assert data["total_venues"] == 3030
     assert data["total_reviews"] == 20542
     assert data["districts_covered"] == 22
-    # Without live GEMINI_API_KEY, reports transparent fallback status
+    # Deprecated Gemini status must be False
     assert not data["gemini_api_available"]
     assert data["active_provider"] == "topsis_fallback"
 
@@ -61,7 +62,7 @@ def test_http_place_suggestions_district_1(client):
     assert data["total_found"] == 10
     # District 1 has >100 eligible venues, must not expand to neighbors
     assert not data["is_expanded_to_neighbors"]
-    assert data["ai_provider"] in ["gemini-3.5-flash", "topsis_fallback"]
+    assert data["ai_provider"] in ["nvidia/nemotron-3.5-super-vl:free", "topsis_fallback"]
     assert len(data["places"]) == 10
 
     seen_ids = set()

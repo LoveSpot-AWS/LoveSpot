@@ -20,13 +20,14 @@ from schemas import (
     PlanGenerationResponse,
 )
 from service import LoveSpotAiService
+from llm.openrouter_client import OpenRouterClient
 from llm.gemini_client import GeminiClient
 
 
 def get_test_service():
-    """Create test LoveSpotAiService with mock Gemini client."""
-    mock_client = GeminiClient(mock_mode=True)
-    return LoveSpotAiService(gemini_client=mock_client)
+    """Create test LoveSpotAiService with mock OpenRouter client."""
+    mock_client = OpenRouterClient(mock_mode=True)
+    return LoveSpotAiService(llm_client=mock_client)
 
 
 @fixture(scope="module")
@@ -66,9 +67,9 @@ def test_suggest_places_district_1_full_flow(ai_service):
         assert place.data_confidence > 0.0
 
 
-def test_suggest_places_without_gemini_key_uses_fallback():
+def test_suggest_places_without_llm_key_uses_fallback():
     """Verify service without live key cleanly falls back to TOPSIS and reports status."""
-    offline_service = LoveSpotAiService(gemini_client=GeminiClient(api_key="", mock_mode=False))
+    offline_service = LoveSpotAiService(llm_client=OpenRouterClient(api_key="", mock_mode=False))
     request = PlaceSuggestionRequest(
         district="Quận 3",
         limit=5

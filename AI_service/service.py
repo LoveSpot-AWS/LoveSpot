@@ -35,7 +35,8 @@ from ranking.district_filter import (
 from ranking.topsis import rank_venues_topsis
 from rag.retriever import VenueRetriever
 from rag.context_builder import build_candidate_context
-from llm.gemini_client import GeminiClient
+from llm.openrouter_client import OpenRouterClient
+from llm.gemini_client import GeminiClient  # Deprecated backward compatibility shim
 from llm.prompts import (
     SYSTEM_SUGGESTION_PROMPT,
     SYSTEM_PLAN_PROMPT,
@@ -79,10 +80,13 @@ class LoveSpotAiService:
     def __init__(
         self,
         retriever: Optional[VenueRetriever] = None,
-        gemini_client: Optional[GeminiClient] = None
+        llm_client: Optional[OpenRouterClient] = None,
+        gemini_client: Optional[Any] = None  # Deprecated backward compatibility
     ):
         self.retriever = retriever or VenueRetriever()
-        self.gemini_client = gemini_client or GeminiClient()
+        self.llm_client = llm_client or gemini_client or OpenRouterClient()
+        # Backward compatibility alias for tests or external callers
+        self.gemini_client = self.llm_client
 
     def _resolve_target_location(
         self,
@@ -305,11 +309,11 @@ class LoveSpotAiService:
             max_candidates=MAX_CANDIDATES_FOR_LLM
         )
 
-        # Step 5: Gemini LLM Re-Ranking or TOPSIS Fallback
+        # Step 5: OpenRouter / NVIDIA Nemotron LLM Re-Ranking or TOPSIS Fallback
         selected_items: List[dict] = []
         llm_success = False
 
-        if self.gemini_client.is_available() or self.gemini_client.mock_mode:
+        if self.llm_client.is_available() or self.llm_client.mock_mode:
             prompt = build_place_suggestion_prompt(
                 formatted_context=formatted_context,
                 user_note=request.note,
@@ -317,7 +321,7 @@ class LoveSpotAiService:
                 budget_per_person=budget_person,
                 limit=limit
             )
-            raw_text = self.gemini_client.generate_text(
+            raw_text = self.llm_client.generate_text(
                 prompt=prompt,
                 system_instruction=SYSTEM_SUGGESTION_PROMPT
             )
@@ -385,7 +389,7 @@ class LoveSpotAiService:
             total_found=len(result_places),
             requested_district=target_dist,
             is_expanded_to_neighbors=is_expanded,
-            ai_provider="gemini-3.5-flash" if llm_success else "topsis_fallback",
+            ai_provider=self.llm_client.model_id if llm_success else "topsis_fallback",
             places=result_places
         )
 
@@ -438,7 +442,7 @@ class LoveSpotAiService:
         selected_items: List[dict] = []
         llm_success = False
 
-        if self.gemini_client.is_available() or self.gemini_client.mock_mode:
+        if self.llm_client.is_available() or self.llm_client.mock_mode:
             prompt = build_place_suggestion_prompt(
                 formatted_context=formatted_context,
                 user_note=request.note,
@@ -446,7 +450,7 @@ class LoveSpotAiService:
                 budget_per_person=budget_person,
                 limit=limit
             )
-            raw_text = self.gemini_client.generate_text(
+            raw_text = self.llm_client.generate_text(
                 prompt=prompt,
                 system_instruction=SYSTEM_SUGGESTION_PROMPT
             )
@@ -510,7 +514,7 @@ class LoveSpotAiService:
             total_found=len(result_places),
             requested_district=target_dist,
             is_expanded_to_neighbors=False,
-            ai_provider="gemini-3.5-flash" if llm_success else "topsis_fallback",
+            ai_provider=self.llm_client.model_id if llm_success else "topsis_fallback",
             places=result_places
         )
 
@@ -593,7 +597,7 @@ class LoveSpotAiService:
         )
 
         plan_result = None
-        if self.gemini_client.is_available() or self.gemini_client.mock_mode:
+        if self.llm_client.is_available() or self.llm_client.mock_mode:
             prompt = build_plan_generation_prompt(
                 anchor_venue=anchor_dict,
                 satellite_context=formatted_context,
@@ -602,7 +606,7 @@ class LoveSpotAiService:
                 user_note=request.note,
                 user_interests=request.interests
             )
-            raw_text = self.gemini_client.generate_text(
+            raw_text = self.llm_client.generate_text(
                 prompt=prompt,
                 system_instruction=SYSTEM_PLAN_PROMPT
             )
@@ -739,12 +743,45 @@ class LoveSpotAiService:
             user_interests=request.interests
         )
 
-        plan_result = generate_fallback_plan(
-            anchor_venue=anchor_row,
-            satellite_candidates_df=ranked_satellites,
-            start_time=start_time,
-            stops=stops_count
-        )
+        valid_satellite_ids: Set[str] = set(ranked_satellites["candidate_id"].astype(str))
+        plan_result = None
+
+        if self.llm_client.is_available() or self.llm_client.mock_mode:
+            _, formatted_context = build_candidate_context(
+                candidates_df=ranked_satellites.head(10),
+                retriever=self.retriever,
+                user_note=request.note,
+                max_candidates=10
+            )
+            prompt = build_plan_generation_prompt(
+                anchor_venue=anchor_row,
+                satellite_context=formatted_context,
+                start_time=start_time,
+                stops=stops_count,
+                user_note=request.note,
+                user_interests=request.interests
+            )
+            raw_text = self.llm_client.generate_text(
+                prompt=prompt,
+                system_instruction=SYSTEM_PLAN_PROMPT
+            )
+            if raw_text:
+                parsed_plan, is_valid = parse_and_validate_plan(
+                    raw_response=raw_text,
+                    anchor_id=anchor_id,
+                    valid_satellite_ids=valid_satellite_ids,
+                    stops_count=stops_count
+                )
+                if is_valid:
+                    plan_result = parsed_plan
+
+        if not plan_result:
+            plan_result = generate_fallback_plan(
+                anchor_venue=anchor_row,
+                satellite_candidates_df=ranked_satellites,
+                start_time=start_time,
+                stops=stops_count
+            )
 
         stop_items: List[PlanStopItem] = []
         durations = [90, 75, 60]

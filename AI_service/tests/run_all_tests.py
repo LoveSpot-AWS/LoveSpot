@@ -38,19 +38,23 @@ from tests.test_topsis import (
     test_data_confidence_and_match_score_separation,
     test_budget_fit_unpriced_does_not_borrow_high_mean,
 )
-from tests.test_gemini_and_fallback import (
+from tests.test_openrouter_and_fallback import (
     test_extract_json_from_text,
     test_anti_hallucination_rejects_fake_ids,
     test_fallback_suggestion_reasons_generation,
-    test_mock_gemini_client,
-    test_default_model_is_gemini_3_5_flash,
+    test_mock_openrouter_client,
+    test_default_model_is_nemotron_3_5_super_vl,
+    test_anti_google_policy_enforcement,
     test_missing_api_key_graceful_fallback,
+    test_http_429_rate_limit_backoff_and_fallback,
+    test_http_500_or_timeout_fallback,
+    test_deprecated_gemini_shim,
 )
 from tests.test_end_to_end import (
     test_suggest_places_district_1_full_flow,
     test_suggest_places_alias_resolution,
     test_generate_plan_full_flow,
-    test_suggest_places_without_gemini_key_uses_fallback,
+    test_suggest_places_without_llm_key_uses_fallback,
     get_test_service,
 )
 from tests.test_http_endpoints import (
@@ -107,13 +111,17 @@ def run():
         ("TOPSIS: Data confidence separated from match score", test_data_confidence_and_match_score_separation),
         ("TOPSIS: Unpriced venues get neutral 0.50 budget fit (no mean borrow)", test_budget_fit_unpriced_does_not_borrow_high_mean),
 
-        # 4. LLM & Anti-Hallucination
+        # 4. LLM & Anti-Hallucination (OpenRouter + NVIDIA Nemotron)
         ("LLM: Extract JSON from markdown/text", test_extract_json_from_text),
         ("LLM: Anti-hallucination rejects fake IDs", test_anti_hallucination_rejects_fake_ids),
         ("LLM: Fallback reasons generation from TOPSIS", test_fallback_suggestion_reasons_generation),
-        ("LLM: Mock Gemini client execution", test_mock_gemini_client),
-        ("LLM: Default model configured as gemini-3.5-flash", test_default_model_is_gemini_3_5_flash),
+        ("LLM: Mock OpenRouter client execution", test_mock_openrouter_client),
+        ("LLM: Default model is nvidia/nemotron-3.5-super-vl:free", test_default_model_is_nemotron_3_5_super_vl),
+        ("LLM: Anti-Google policy blocks gemini/gemma models", test_anti_google_policy_enforcement),
         ("LLM: Missing API key returns None and triggers fallback", test_missing_api_key_graceful_fallback),
+        ("LLM: HTTP 429 rate limit backoff and fallback", test_http_429_rate_limit_backoff_and_fallback),
+        ("LLM: HTTP 500 / timeout safe fallback", test_http_500_or_timeout_fallback),
+        ("LLM: Deprecated Gemini shim reports unavailable", test_deprecated_gemini_shim),
     ]
 
     service_instance = get_test_service()
@@ -121,7 +129,7 @@ def run():
         ("E2E: Suggest places in District 1 full flow", lambda: test_suggest_places_district_1_full_flow(service_instance)),
         ("E2E: Suggest places alias resolution (Thao Dien -> Thu Duc)", lambda: test_suggest_places_alias_resolution(service_instance)),
         ("E2E: Generate date plan anchored at Baba's Kitchen", lambda: test_generate_plan_full_flow(service_instance)),
-        ("E2E: Offline service without API key falls back to TOPSIS", test_suggest_places_without_gemini_key_uses_fallback),
+        ("E2E: Offline service without API key falls back to TOPSIS", test_suggest_places_without_llm_key_uses_fallback),
     ]
 
     from main import app

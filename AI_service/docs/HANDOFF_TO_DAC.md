@@ -6,7 +6,10 @@
 > **Branch:** `feature/frontend-data-ai-review`  
 > **Thư mục phân hệ:** `LoveSpot/AI_service/`  
 > **Ngày cập nhật:** 17/11/2026  
-> **Trạng thái nghiệm thu:** **45/45 Tests PASS (100%)** — Đã kiểm thử live socket trên cổng 8000.
+> **Trạng thái nghiệm thu:** **55/55 Tests PASS (100%)** — Đã kiểm thử live socket trên cổng 8000.
+> **Nhà cung cấp AI:** **OpenRouter API** (`https://openrouter.ai/api/v1`)
+> **Mô hình AI:** **NVIDIA Nemotron 3.5 Super VL (free tier)** (`nvidia/nemotron-3.5-super-vl:free`)
+> **Chính sách:** **Cấm tuyệt đối Google Gemini / Gemma theo chỉ đạo của Mentor**
 
 ---
 
@@ -43,7 +46,7 @@ Tài liệu này hướng dẫn chi tiết từng bước (Step-by-Step) để �
 [BƯỚC 8: Xác Nhận Cơ Chế Khớp Guid Place.Id Khi Lưu Lịch Trình]
          │
          ▼
-[BƯỚC 9: Cấu Hình GEMINI_API_KEY Thật & Kiểm Tra Active Provider]
+[BƯỚC 9: Cấu Hình OPENROUTER_API_KEY Thật (NVIDIA Nemotron)]
          │
          ▼
 [BƯỚC 10: Kiểm Thử E2E Liên Thông Frontend -> Backend -> AI]
@@ -304,33 +307,47 @@ Tài liệu này hướng dẫn chi tiết từng bước (Step-by-Step) để �
 
 ---
 
-### BƯỚC 9 — Cấu Hình GEMINI_API_KEY Thật và Xác Minh AI Provider
+### BƯỚC 9 — Cấu Hình OPENROUTER_API_KEY Thật và Xác Minh AI Provider (NVIDIA Nemotron)
 
 - **Việc cần làm:**
-  Chuyển AI Service từ chế độ Fallback sang Gemini LLM thật.
-- **Cách cấu hình:**
-  1. Lấy API key từ [Google AI Studio](https://aistudio.google.com/).
+  Chuyển AI Service từ chế độ Fallback sang OpenRouter API với mô hình NVIDIA Nemotron 3.5 Super VL thật.
+- **CHÍNH SÁCH BẮT BUỘC (ANTI-GOOGLE POLICY):**
+  - Mentor yêu cầu tuyệt đối **KHÔNG sử dụng mô hình AI của Google** (Gemini, Gemma).
+  - Phân hệ AI đã cài đặt chốt chặn an toàn `FORBIDDEN_MODEL_KEYWORDS`: Nếu cố tình cấu hình model chứa từ khóa Google, hệ thống sẽ ném lỗi `ValueError` từ chối khởi động.
+- **Cách cấu hình OpenRouter:**
+  1. Đăng ký tài khoản và lấy API key miễn phí tại: [OpenRouter Keys](https://openrouter.ai/settings/keys).
   2. Thiết lập biến môi trường trước khi chạy server:
      ```bash
      # Trên Windows PowerShell:
-     $env:GEMINI_API_KEY="AIzaSy..."
-     $env:GEMINI_MODEL_ID="gemini-3.5-flash"
+     $env:OPENROUTER_API_KEY="sk-or-v1-..."
+     $env:OPENROUTER_MODEL="nvidia/nemotron-3.5-super-vl:free"
 
      # Trên Linux / Bash:
-     export GEMINI_API_KEY="AIzaSy..."
-     export GEMINI_MODEL_ID="gemini-3.5-flash"
+     export OPENROUTER_API_KEY="sk-or-v1-..."
+     export OPENROUTER_MODEL="nvidia/nemotron-3.5-super-vl:free"
      ```
   3. Hoặc tạo file `LoveSpot/AI_service/.env` (đã được cấu hình trong `.gitignore` để không bao giờ bị lộ lên git):
      ```env
-     GEMINI_API_KEY=AIzaSy...
-     GEMINI_MODEL_ID=gemini-3.5-flash
+     OPENROUTER_API_KEY=sk-or-v1-...
+     OPENROUTER_MODEL=nvidia/nemotron-3.5-super-vl:free
+     OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
      ```
-- **Cách kiểm chứng hệ thống đang dùng Gemini thật:**
+- **Cách kiểm chứng hệ thống đang dùng OpenRouter thật:**
   - Gọi `GET /health`, kiểm tra:
-    `"gemini_api_available": true`
-    `"active_provider": "gemini-3.5-flash"`
+    ```json
+    {
+      "status": "healthy",
+      "model_configured": "nvidia/nemotron-3.5-super-vl:free",
+      "llm_provider": "openrouter",
+      "openrouter_api_available": true,
+      "gemini_api_available": false,
+      "active_provider": "nvidia/nemotron-3.5-super-vl:free"
+    }
+    ```
   - Khi gọi `POST /v1/place-suggestions`, response trả về có:
-    `"ai_provider": "gemini-3.5-flash"`
+    `"ai_provider": "nvidia/nemotron-3.5-super-vl:free"`
+- **Cơ chế Fallback không gián đoạn:**
+  - Nếu Đắc chưa có API key, hoặc OpenRouter bị quá tải (mã 429), AI Service tự động chuyển sang chế độ **TOPSIS Fallback** (`"active_provider": "topsis_fallback"`), sinh lý do gợi ý tiếng Việt ấm áp từ metadata đánh giá thật mà không ném lỗi 500 sang Backend.
 - **Điều kiện PASS:**
   - Response lý do đề xuất mang văn phong Warm Light tinh tế, phân tích đúng sở thích người dùng.
 - **Rủi ro cần tránh:**
@@ -338,7 +355,7 @@ Tài liệu này hướng dẫn chi tiết từng bước (Step-by-Step) để �
 
 ---
 
-### BƯỚC 10 — Kiểm Thử End-to-End: Frontend $\rightarrow$ Backend $\rightarrow$ AI_service $\rightarrow$ Gemini
+### BƯỚC 10 — Kiểm Thử End-to-End: Frontend $\rightarrow$ Backend $\rightarrow$ AI_service $\rightarrow$ OpenRouter
 
 - **Việc cần làm:**
   Thực hiện kịch bản kiểm thử liên thông toàn hệ thống:

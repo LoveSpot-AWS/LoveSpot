@@ -11,9 +11,10 @@ fastapi>=0.100.0
 uvicorn>=0.20.0
 httpx>=0.24.0
 
-# LLM Reasoning (Official Google GenAI SDK)
-google-genai>=0.1.0
+# LLM Reasoning via OpenRouter API (OpenAI-compatible HTTP client)
+# Uses httpx for asynchronous & synchronous HTTP calls to OpenRouter
+# Target Model: nvidia/nemotron-3.5-super-vl:free
 
-# Optional Testing
+# Testing
 pytest>=7.4.0
 

@@ -19,7 +19,7 @@ from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, HTMLResponse
 
-from config import DEFAULT_GEMINI_MODEL
+from config import DEFAULT_OPENROUTER_MODEL, DEFAULT_GEMINI_MODEL
 from schemas import (
     PlaceSuggestionRequest,
     PlaceSuggestionsResponse,
@@ -28,6 +28,7 @@ from schemas import (
 )
 from service import LoveSpotAiService
 from rag.retriever import VenueRetriever
+from llm.openrouter_client import OpenRouterClient
 from llm.gemini_client import GeminiClient
 
 # Global service instance
@@ -36,12 +37,11 @@ ai_service: LoveSpotAiService = None
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Lifecycle manager preloading data and verifying Gemini readiness."""
+    """Lifecycle manager preloading data and initializing OpenRouter client."""
     global ai_service
-    # Initialize retriever and Gemini client
     retriever = VenueRetriever()
-    gemini_client = GeminiClient()
-    ai_service = LoveSpotAiService(retriever=retriever, gemini_client=gemini_client)
+    llm_client = OpenRouterClient()
+    ai_service = LoveSpotAiService(retriever=retriever, llm_client=llm_client)
     yield
 
 
@@ -64,15 +64,15 @@ app.add_middleware(
 
 @app.get("/health", tags=["Monitoring"])
 async def health_check() -> Dict[str, Any]:
-    """Health check endpoint reporting dataset status and AI provider."""
+    """Health check endpoint reporting dataset status, OpenRouter provider, and TOPSIS fallback readiness."""
     global ai_service
     if ai_service is None:
         retriever = VenueRetriever()
-        gemini_client = GeminiClient()
-        ai_service = LoveSpotAiService(retriever=retriever, gemini_client=gemini_client)
+        llm_client = OpenRouterClient()
+        ai_service = LoveSpotAiService(retriever=retriever, llm_client=llm_client)
 
-    gemini_avail = ai_service.gemini_client.is_available()
-    active_prov = DEFAULT_GEMINI_MODEL if gemini_avail else "topsis_fallback"
+    openrouter_avail = ai_service.llm_client.is_available()
+    active_prov = DEFAULT_OPENROUTER_MODEL if openrouter_avail else "topsis_fallback"
 
     venues_count = len(ai_service.retriever.df_venues) if ai_service.retriever.df_venues is not None else 0
     reviews_count = len(ai_service.retriever.df_reviews) if ai_service.retriever.df_reviews is not None else 0
@@ -81,8 +81,10 @@ async def health_check() -> Dict[str, Any]:
         "status": "healthy",
         "service": "LoveSpot AI_service",
         "version": "1.0.0",
-        "model_configured": DEFAULT_GEMINI_MODEL,
-        "gemini_api_available": gemini_avail,
+        "model_configured": DEFAULT_OPENROUTER_MODEL,
+        "llm_provider": "openrouter",
+        "openrouter_api_available": openrouter_avail,
+        "gemini_api_available": False,  # Deprecated: Google models permanently decommissioned per policy
         "active_provider": active_prov,
         "total_venues": venues_count,
         "total_reviews": reviews_count,

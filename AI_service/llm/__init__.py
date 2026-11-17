@@ -1,5 +1,6 @@
 """LLM package for LoveSpot AI_service."""
-from llm.gemini_client import GeminiClient
+from llm.openrouter_client import OpenRouterClient
+from llm.gemini_client import GeminiClient  # Deprecated shim
 from llm.prompts import (
     SYSTEM_SUGGESTION_PROMPT,
     SYSTEM_PLAN_PROMPT,
@@ -15,6 +16,7 @@ from llm.response_parser import (
 )
 
 __all__ = [
+    "OpenRouterClient",
     "GeminiClient",
     "SYSTEM_SUGGESTION_PROMPT",
     "SYSTEM_PLAN_PROMPT",
