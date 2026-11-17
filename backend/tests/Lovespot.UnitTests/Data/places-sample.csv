@@ -1,9 +1,9 @@
-﻿external_id,name,address,lat,lng,category,tags,price_min,price_max,open_hours,phone,images
-sample_0001,Cà phê Mây,"12 Lê Lợi, Quận 1, TP.HCM",10.775000,106.700100,Cà phê,Yên tĩnh|Lãng mạn,30000,80000,"{""mon"":""07:00-22:00""}",0281234567,https://img.example.com/may-1.jpg|https://img.example.com/may-2.jpg
-sample_0002,"Nhà hàng ""Hoa Sen""","5 Nguyễn Huệ, Quận 1, TP.HCM",10.774100,106.703300,Nhà hàng mẫu,Lãng mạn|Ngắm cảnh mẫu,,,,,
-sample_0003,Quán thiếu địa chỉ,,10.700000,106.700000,Cà phê,,,,,,
-sample_0004,Quán sai tọa độ,"1 Đường A",123.000000,106.700000,Cà phê,,,,,,
-sample_0005,Quán giá ngược,"2 Đường B",10.700000,106.700000,Cà phê,,90000,10000,,,
-sample_0001,Trùng mã,"3 Đường C",10.700000,106.700000,Cà phê,,,,,,
-sample_0006,Quán giờ sai,"4 Đường D",10.700000,106.700000,Cà phê,,,,"[1,2]",,
-sample_0007,Quán ảnh sai,"5 Đường E",10.700000,106.700000,,,,,,,ftp://x/1.jpg
+﻿external_id,name,address,lat,lng,category,tags,price_min,price_max,open_hours,phone,images,data_provider
+sample_0001,Cà phê Mây,"12 Lê Lợi, Quận 1, TP.HCM",10.775000,106.700100,Cà phê,Yên tĩnh|Lãng mạn,30000,80000,"{""mon"":""07:00-22:00""}",0281234567,https://img.example.com/may-1.jpg|https://img.example.com/may-2.jpg,sample
+sample_0002,"Nhà hàng ""Hoa Sen""","5 Nguyễn Huệ, Quận 1, TP.HCM",10.774100,106.703300,Nhà hàng mẫu,Lãng mạn|Ngắm cảnh mẫu,,,,,,sample
+sample_0003,Quán thiếu địa chỉ,,10.700000,106.700000,Cà phê,,,,,,,sample
+sample_0004,Quán sai tọa độ,"1 Đường A",123.000000,106.700000,Cà phê,,,,,,,sample
+sample_0005,Quán giá ngược,"2 Đường B",10.700000,106.700000,Cà phê,,90000,10000,,,,sample
+sample_0001,Trùng mã,"3 Đường C",10.700000,106.700000,Cà phê,,,,,,,sample
+sample_0006,Quán giờ sai,"4 Đường D",10.700000,106.700000,Cà phê,,,,"[1,2]",,,sample
+sample_0007,Quán ảnh sai,"5 Đường E",10.700000,106.700000,,,,,,,ftp://x/1.jpg,sample

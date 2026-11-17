@@ -33,6 +33,7 @@ public sealed class PlaceConfiguration : IEntityTypeConfiguration<Place>
         builder.Property(x => x.Lng).HasPrecision(9, 6);
         builder.Property(x => x.OpenHours).HasColumnType("jsonb");
         builder.Property(x => x.Phone).HasMaxLength(20);
+        builder.Property(x => x.DataProvider).HasMaxLength(PlaceDataProviders.MaxLength);
         builder.Property(x => x.RejectReason).HasMaxLength(1000);
 
         builder.HasOne(x => x.Category)
