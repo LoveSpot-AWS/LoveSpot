@@ -1,5 +1,5 @@
 # AI_service (FastAPI) cho docker-compose local. Build từ thư mục gốc repo (context "."), chỉ lấy code trong AI_service/
-# (xem Dockerfile.dockerignore): dữ liệu cào KHÔNG đóng vào image, compose mount AI_service/data vào /app/data (chỉ đọc).
+# (xem Dockerfile.dockerignore): dữ liệu cào KHÔNG đóng vào image, compose mount ./data vào /data (chỉ đọc, AI_DATA_DIR=/data).
 #   docker compose --profile ai up -d --build ai-service
 FROM python:3.12-slim
 

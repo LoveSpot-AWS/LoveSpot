@@ -17,8 +17,8 @@ services:
       - ./backend/db/sql/001_audit_logs.sql:/docker-entrypoint-initdb.d/001_audit_logs.sql:ro
 
   # AI_service: backend (dotnet run trên máy) gọi http://localhost:${AI_SERVICE_PORT}/ với header X-Api-Key.
-  # Cổng chỉ mở trên 127.0.0.1, không ra mạng ngoài. Dữ liệu cào nằm ở AI_service/data (tải bằng scripts/fetch-data.*),
-  # mount chỉ đọc, không đóng vào image.
+  # Cổng chỉ mở trên 127.0.0.1, không ra mạng ngoài. Dữ liệu cào nằm ở ./data (tải bằng scripts/fetch-data.*, kiểm sha256 theo
+  # data/manifest.json), mount chỉ đọc vào /data, không đóng vào image.
   ai-service:
     profiles: ["ai"]
     build:
@@ -30,10 +30,15 @@ services:
       # Trống: chế độ TOPSIS. OpenRouter chỉ dùng khi dev/demo; không dùng model của Google.
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENROUTER_MODEL: ${OPENROUTER_MODEL:-nvidia/nemotron-3.5-super-vl:free}
+      # Thư mục dữ liệu của AI_service (venues_master.csv, reviews.csv).
+      AI_DATA_DIR: /data
     ports:
       - "127.0.0.1:${AI_SERVICE_PORT:-8000}:8000"
     volumes:
-      - ./AI_service/data:/app/data:ro
+      - ./data:/data:ro
+      # Tạm thời: AI_service hiện đọc đường dẫn cứng <thư mục code>/data (AI_service/config.py), chưa đọc AI_DATA_DIR.
+      # Bỏ dòng này khi nhóm AI sửa config.py đọc AI_DATA_DIR.
+      - ./data:/app/data:ro
     restart: unless-stopped
 
 volumes:

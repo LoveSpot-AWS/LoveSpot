@@ -1,0 +1,49 @@
+# data/: dữ liệu quán và review (không commit)
+
+Thư mục này chứa bộ dữ liệu cào dùng ở máy local. **Chỉ `manifest.json` và `README.md` nằm trong git**; các file dữ liệu bị
+`.gitignore` loại ra (quyết định 17/11/2026).
+
+| File | Ai dùng | Ghi chú |
+| --- | --- | --- |
+| `venues_master.csv` | AI_service (TOPSIS, gợi ý) | Bắt buộc để AI_service có dữ liệu xếp hạng |
+| `reviews.csv` | AI_service (chỉ đưa vào prompt khi có model ngôn ngữ; `/health` đếm số review) | TOPSIS không cần |
+| `postgres_import/places_seed_valid_3030.csv` | `Lovespot.Tools import-places --map scraped` | Nạp quán vào PostgreSQL |
+
+Bố cục giống thư mục `AI_service/data` của nhóm AI. Docker Compose mount `./data` vào `/data` (chỉ đọc) và đặt
+`AI_DATA_DIR=/data` cho AI_service.
+
+## Tải về
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/fetch-data.ps1     # Windows
+```
+
+```bash
+bash scripts/fetch-data.sh                                          # Linux, macOS, Git Bash
+```
+
+Nguồn tải, đặt trong biến môi trường hoặc file `.env` ở gốc repo (xem `.env.example`):
+
+- `LOVESPOT_DATA_URL`: link tải thẳng file zip (link chia sẻ, presigned URL của S3, hoặc `file:///...` tới thư mục dùng chung). Không cần
+  AWS. Có cả hai biến thì dùng biến này.
+- `LOVESPOT_DATA_BUCKET`: tên bucket S3 riêng tư; script lấy `s3://<bucket>/<tên zip trong manifest>` bằng AWS CLI với tài khoản
+  của người chạy (`AWS_PROFILE` nếu cần).
+
+Script tải zip, kiểm sha256 của zip theo `manifest.json`, chỉ giải nén các file có trong manifest, kiểm sha256 từng file rồi mới chép
+vào `data/`. Sai ở bước nào thì dừng, báo lỗi, không ghi gì vào `data/`. Các file trong `data/` đã đúng sha256 thì bỏ qua, không tải.
+
+## Đóng gói phiên bản mới (người giữ dữ liệu)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/pack-data.ps1 -From AI_service/data -OutDir D:\data-release -Version v1
+```
+
+`bash scripts/pack-data.sh --from AI_service/data --out-dir ../data-release --version v1` làm tương tự (cần `zip` hoặc `bsdtar`).
+Trên Windows, git có thể đã đổi xuống dòng của file CSV đang theo dõi sang CRLF khi checkout (`core.autocrlf`), làm sha256 khác máy
+khác: đóng gói từ bản gốc LF, ví dụ lấy bằng `git cat-file blob <nhánh>:AI_service/data/reviews.csv > <thư mục nguồn>/reviews.csv`;
+script cảnh báo khi gặp CRLF. Bản v1 (17/11/2026) đóng gói từ đúng byte trong git của nhánh `feature/frontend-data-ai-review`.
+
+Script tạo `lovespot-data-<phiên bản>.zip` ở thư mục ngoài repo và ghi lại `data/manifest.json` (sha256, số dòng của từng file và của zip).
+Commit `manifest.json`, **không** commit zip; tải zip lên nơi chia sẻ (bucket S3, link) rồi báo nhóm.
+
+Kiểm script tải: `powershell -ExecutionPolicy Bypass -File scripts/tests/fetch-data.test.ps1` và `bash scripts/tests/fetch-data.test.sh`.
