@@ -1,0 +1,446 @@
+# TÀI LIỆU BÀN GIAO KỸ THUẬT: TÍCH HỢP DATA MASTER & AI_SERVICE
+
+> **Người nhận:** Đắc (Backend Engineer — LoveSpot)  
+> **Người bàn giao:** AI & Data Specialist  
+> **Dự án:** `LoveSpot`  
+> **Branch:** `feature/frontend-data-ai-review`  
+> **Thư mục phân hệ:** `LoveSpot/AI_service/`  
+> **Ngày cập nhật:** 17/11/2026  
+> **Trạng thái nghiệm thu:** **45/45 Tests PASS (100%)** — Đã kiểm thử live socket trên cổng 8000.
+
+---
+
+## MỤC TIÊU BÀN GIAO
+
+Tài liệu này hướng dẫn chi tiết từng bước (Step-by-Step) để Đắc thực hiện tích hợp trọn vẹn phân hệ AI Service và bộ dữ liệu chính thức **3.030 địa điểm có tọa độ GPS hợp lệ** vào Backend ASP.NET Core và cơ sở dữ liệu PostgreSQL, đồng thời cung cấp quy trình chuẩn để **mở rộng dữ liệu địa điểm sau này** mà không làm gián đoạn hệ thống.
+
+---
+
+## TỔNG QUAN CÁC BƯỚC TRIỂN KHAI
+
+```text
+[BƯỚC 1: Pull & Verify Source (3.030 Quán)]
+         │
+         ▼
+[BƯỚC 2: Cài Dependency & Chạy FastAPI]
+         │
+         ▼
+[BƯỚC 3: Backup PostgreSQL & Kiểm Tra Schema]
+         │
+         ▼
+[BƯỚC 4: Import 3.030 Quán Chuẩn GPS Vào PostgreSQL]
+         │
+         ▼
+[BƯỚC 5: Cập Nhật DTO Backend C# (District, Budget, Note, Anchor)]
+         │
+         ▼
+[BƯỚC 6: Gỡ Bỏ Giới Hạn Bounding Box & Take(50)]
+         │
+         ▼
+[BƯỚC 7: Kết Nối HttpAiClient Với Cổng 8000]
+         │
+         ▼
+[BƯỚC 8: Xác Nhận Cơ Chế Khớp Guid Place.Id Khi Lưu Lịch Trình]
+         │
+         ▼
+[BƯỚC 9: Cấu Hình GEMINI_API_KEY Thật & Kiểm Tra Active Provider]
+         │
+         ▼
+[BƯỚC 10: Kiểm Thử E2E Liên Thông Frontend -> Backend -> AI]
+         │
+         ▼
+[BƯỚC 11: Kiểm Tra Lưu Lịch Trình, Error Handling & Fallback]
+         │
+         ▼
+[QUY TRÌNH MỞ RỘNG DỮ LIỆU ĐỊA ĐIỂM SAU NÀY]
+```
+
+---
+
+## CHI TIẾT TỪNG BƯỚC THỰC HIỆN
+
+### BƯỚC 1 — Pull Branch và Kiểm Tra Source AI_service
+
+- **Việc cần làm:**
+  1. Pull branch `feature/frontend-data-ai-review` từ repository GitHub Private của nhóm.
+  2. Kiểm tra thư mục `LoveSpot/AI_service/` có đầy đủ các file mã nguồn, dữ liệu và script.
+- **File/Module liên quan:**
+  - `AI_service/data/venues_master.csv` (3.030 địa điểm master có GPS hợp lệ 100%).
+  - `AI_service/data/reviews.csv` (20.542 verified reviews liên kết chuẩn, 0 orphan reviews).
+  - `AI_service/data/postgres_import/places_seed_valid_3030.csv` (File seed chính thức nạp vào PostgreSQL).
+  - `AI_service/main.py` (FastAPI app).
+  - `AI_service/service.py` (Orchestrator).
+- **Lệnh kiểm tra:**
+  ```bash
+  cd LoveSpot/AI_service
+  python scripts/verify_data_integrity.py
+  ```
+- **Điều kiện PASS:**
+  - `verify_data_integrity.py` báo: `🎉 ALL DATA INTEGRITY CHECKS PASSED (100%)`.
+  - File `venues_master.csv` đúng 3.030 dòng.
+  - File `reviews.csv` đúng 20.542 dòng.
+- **Rủi ro cần tránh:**
+  - Không xóa hoặc di chuyển các file CSV khỏi thư mục `AI_service/data/`.
+
+---
+
+### BƯỚC 2 — Cài Dependency, Cấu Hình và Khởi Chạy FastAPI
+
+- **Việc cần làm:**
+  1. Tạo virtual environment Python (khuyến nghị Python >= 3.10).
+  2. Cài đặt các thư viện từ `requirements.txt`.
+  3. Khởi chạy FastAPI server trên cổng 8000.
+  4. Chạy bộ kiểm thử tự động 45 tests để đảm bảo môi trường máy của Đắc hoạt động hoàn hảo.
+- **File/Module liên quan:**
+  - `LoveSpot/AI_service/requirements.txt`
+  - `LoveSpot/AI_service/main.py`
+  - `LoveSpot/AI_service/tests/run_all_tests.py`
+- **Lệnh thực thi:**
+  ```bash
+  cd LoveSpot/AI_service
+  python -m venv .venv
+  # Trên Windows:
+  .venv\Scripts\activate
+  # Trên Linux/macOS:
+  source .venv/bin/activate
+
+  pip install -r requirements.txt
+
+  # Chạy toàn bộ 45 automated tests:
+  python tests/run_all_tests.py
+
+  # Khởi chạy server:
+  uvicorn main:app --host 0.0.0.0 --port 8000
+  ```
+- **Điều kiện PASS:**
+  - Tất cả **45/45 tests PASS (100%)**.
+  - Truy cập `http://localhost:8000/health` trả về JSON:
+    ```json
+    {
+      "status": "healthy",
+      "service": "LoveSpot AI_service",
+      "total_venues": 3030,
+      "total_reviews": 20542,
+      "districts_covered": 22
+    }
+    ```
+- **Rủi ro cần tránh:**
+  - Không chạy lệnh `uvicorn` ngoài thư mục `AI_service` nếu chưa thiết lập `PYTHONPATH`.
+
+---
+
+### BƯỚC 3 — Chuẩn Bị PostgreSQL, Kiểm Tra Schema và Backup
+
+- **Việc cần làm:**
+  1. Tạo bản sao lưu (backup) database PostgreSQL hiện tại trước khi thực hiện import.
+  2. Kiểm tra cấu trúc bảng `places` trong database để xác định tính tương thích:
+     - `external_id`: `VARCHAR(100) UNIQUE`
+     - `name`: `VARCHAR(200) NOT NULL`
+     - `address`: `VARCHAR(500) NOT NULL`
+     - `lat`: `DECIMAL(9,6) NOT NULL`
+     - `lng`: `DECIMAL(9,6) NOT NULL`
+     - `category_id`: `INT NOT NULL`
+     - `open_hours`: `JSONB NULL`
+     - `price_min`, `price_max`: `INT NULL`
+- **File/Module liên quan:**
+  - `LoveSpot/backend/src/Lovespot.DataAccess/Persistence/PlacesConfigurations.cs`
+  - `LoveSpot/backend/src/Lovespot.DataAccess/Entities/Places.cs`
+- **Lệnh backup PostgreSQL (trên máy chủ/local):**
+  ```bash
+  pg_dump -U postgres -d lovespot_dev -F c -b -v -f "lovespot_backup_pre_import.dump"
+  ```
+- **Điều kiện PASS:**
+  - File backup được tạo thành công với dung lượng > 0 bytes.
+  - Bảng `places`, `categories`, `tags`, `place_tags` sẵn sàng tiếp nhận dữ liệu.
+- **Rủi ro cần tránh:**
+  - Không chạy import trực tiếp khi chưa tạo backup.
+
+---
+
+### BƯỚC 4 — Import 3.030 Địa Điểm Vào PostgreSQL
+
+- **Việc cần làm:**
+  - **Sử dụng duy nhất file:** `LoveSpot/AI_service/data/postgres_import/places_seed_valid_3030.csv`.
+  - File này chứa **đúng 3.030 địa điểm có tọa độ GPS thật và hợp lệ**, đã được làm sạch địa chỉ, định dạng `open_hours` thành JSON chuẩn `{"daily": "..."}`, bo tròn tọa độ tối đa 6 chữ số thập phân (`round(6)`), và cắt tag $\le 100$ ký tự.
+  - Đạt **0 lỗi (100% Pass)** khi đối chiếu với `PlaceImportParser`.
+  - Nạp qua service hiện có của Backend: `PlaceImportService.ImportAsync(...)`.
+  - **Quyết định chính thức:** Không sử dụng bất kỳ tọa độ GPS giả định hay tọa độ tâm quận nào. 42 quán thiếu GPS trong dữ liệu thô đã được loại bỏ dứt điểm khỏi dataset hoạt động của AI_service và PostgreSQL để đảm bảo 100% độ chính xác địa lý và loại bỏ rủi ro schema database.
+
+- **Cơ chế Idempotent (Chạy lại an toàn):**
+  - `PlaceImportService` đã có sẵn logic kiểm tra `places.GetExistingExternalIdsAsync(rows.Select(r => r.ExternalId).ToList(), c)`: nếu `ExternalId` (`venue_id`) đã tồn tại trong database, hệ thống sẽ **bỏ qua không ghi đè** (`SkippedExisting`). Đắc có thể chạy lại script nhiều lần mà không sợ sinh trùng lặp.
+- **Điều kiện PASS:**
+  - Database PostgreSQL ghi nhận 3.030 địa điểm trong bảng `places`.
+  - Các bảng `categories` và `tags` tự động sinh mã tương ứng.
+- **Rủi ro cần tránh:**
+  - Không tự gán tọa độ ngẫu nhiên.
+  - Không chỉnh sửa file seed bằng tay trong Excel (tránh làm mất định dạng UTF-8 hoặc dấu nháy kép CSV RFC 4180).
+
+---
+
+### BƯỚC 5 — Chỉnh Backend DTO: Truyền District, Budget, Interests, Note & Anchor
+
+- **Việc cần làm:**
+  Cập nhật DTO trong Backend ASP.NET Core để truyền đầy đủ thông tin từ người dùng sang AI Service.
+- **File/Module liên quan:**
+  - `LoveSpot/backend/src/Lovespot.Business/AiPlans/AiService.cs`
+  - `LoveSpot/backend/src/Lovespot.DataAccess/External/AiClient.cs`
+- **Mã C# cần cập nhật trong `AiClient.cs`:**
+  ```csharp
+  public sealed record AiPlaceSuggestionRequest(
+      string? District,               // <-- Bổ sung tên quận (vd: "Quận 1", "TP. Thủ Đức")
+      IReadOnlyList<string> UserInterests,
+      IReadOnlyList<string> PartnerInterests,
+      int? BudgetMax,
+      int? CoupleBudget,             // <-- Bổ sung ngân sách cặp đôi
+      bool ForCouple,                // <-- Bổ sung cờ cặp đôi
+      string? Note,
+      int Limit,
+      IReadOnlyList<AiCandidatePlace>? Candidates = null // <-- Truyền danh sách ứng viên từ PostgreSQL
+  );
+
+  public sealed record AiPlanRequest(
+      DateOnly PlanDate,
+      TimeOnly StartTime,
+      int Stops,
+      Guid? AnchorPlaceId,           // <-- Bổ sung quán neo được người dùng chọn
+      string? District,              // <-- Bổ sung quận
+      IReadOnlyList<string> UserInterests,
+      IReadOnlyList<string> PartnerInterests,
+      int? BudgetMax,
+      string? Note,
+      IReadOnlyList<AiCandidatePlace>? Candidates = null
+  );
+  ```
+- **Điều kiện PASS:**
+  - Backend compile thành công không còn lỗi thiếu trường.
+- **Rủi ro cần tránh:**
+  - Không hardcode mặc định ngân sách chia đôi sai lệch so với logic cặp đôi.
+
+---
+
+### BƯỚC 6 — Điều Chỉnh Truy Vấn Ứng Viên: Bỏ Bounding Box & Take(50)
+
+- **Việc cần làm:**
+  Hiện tại trong `LoveSpot/backend/src/Lovespot.Business/AiPlans/AiService.cs`:
+  ```csharp
+  // HIỆN TẠI: Đang giới hạn cứng 50 quán và cắt theo Bounding Box
+  var candidates = await CandidatesAsync(request.Area, request.BudgetMax, ...);
+  ```
+  - Bounding box cắt theo viewport điện thoại khiến các quán ở rìa quận bị loại bỏ ngoài ý muốn.
+  - Giới hạn `Take(50)` làm mất cơ hội xếp hạng của hàng trăm quán tiềm năng trong quận.
+  - **Giải pháp:** Truy vấn các quán theo `District` từ bảng `places` (hoặc ủy quyền hoàn toàn cho AI Service tự tìm kiếm trên master dataset và chỉ gửi danh sách candidates nếu muốn lọc cứng theo database).
+- **File/Module liên quan:**
+  - `LoveSpot/backend/src/Lovespot.Business/AiPlans/AiService.cs`
+  - `LoveSpot/backend/src/Lovespot.DataAccess/Repositories/AiPlansRepository.cs`
+- **Điều kiện PASS:**
+  - Người dùng chọn "Quận 1" có thể tìm kiếm trong toàn bộ 143 quán Quận 1 thay vì chỉ 50 quán đầu tiên.
+- **Rủi ro cần tránh:**
+  - Không bỏ bộ lọc `PlaceStatus.Active` (chỉ gửi các quán đang hoạt động).
+
+---
+
+### BƯỚC 7 — Kết Nối HttpAiClient Với AI Service (Port 8000) & Docker Networking
+
+- **Việc cần làm:**
+  Cấu hình `HttpClient` trong ASP.NET Core để gọi sang FastAPI server.
+- **File/Module liên quan:**
+  - `LoveSpot/backend/src/Lovespot.Api/appsettings.json` (hoặc `appsettings.Development.json`)
+  - `LoveSpot/backend/src/Lovespot.DataAccess/DataAccessRegistration.cs`
+  - `LoveSpot/backend/src/Lovespot.DataAccess/External/AiClient.cs`
+- **Cấu hình `appsettings.json`:**
+  ```json
+  {
+    "Ai": {
+      "BaseUrl": "http://127.0.0.1:8000/",
+      "ApiKey": "",
+      "TimeoutSeconds": 30
+    }
+  }
+  ```
+- **QUY TẮC DOCKER NETWORKING (LƯU Ý CỰC KỲ QUAN TRỌNG):**
+  - **Trường hợp 1 (Chạy qua Docker Compose):** Nếu Backend và AI Service cùng được khai báo trong `docker-compose.yml`, Backend **KHÔNG ĐƯỢC DÙNG `127.0.0.1`** (vì sẽ trỏ vào chính container backend). Đặt URL là:
+    `http://ai-service:8000/` (với `ai-service` là tên container service của AI).
+  - **Trường hợp 2 (Backend trong Docker, AI Service chạy ngoài Host Windows):** Đặt URL là:
+    `http://host.docker.internal:8000/`
+  - **Trường hợp 3 (Cả 2 chạy trực tiếp trên Windows):** Đặt URL là:
+    `http://127.0.0.1:8000/`
+- **Đăng ký Service trong `DataAccessRegistration.cs`:**
+  ```csharp
+  // Thay thế FakeAiClient bằng HttpAiClient khi có cấu hình BaseUrl:
+  services.AddHttpClient<IAiClient, HttpAiClient>(HttpAiClient.HttpClientName, (sp, client) =>
+  {
+      HttpAiClient.Configure(client, sp.GetRequiredService<IConfiguration>());
+  });
+  ```
+- **Điều kiện PASS:**
+  - Backend khởi động không lỗi.
+  - Khi người dùng gửi request từ Frontend, Backend gọi sang AI Service và nhận HTTP 200 OK.
+- **Rủi ro cần tránh:**
+  - Không để timeout quá ngắn (< 15s) gây ngắt kết nối khi Gemini suy luận.
+
+---
+
+### BƯỚC 8 — Đảm Bảo AI Trả Đúng Place.Id Để Lưu Lịch Trình Không Lỗi Khóa Ngoại
+
+- **Việc cần làm:**
+  Hiểu rõ cơ chế ánh xạ ID để khi người dùng nhấn "Lưu lịch trình", API `POST /api/plans` không bị lỗi khóa ngoại `place_id REFERENCES places(id)`:
+  1. Trong C# Backend hiện tại, `Place.Id` là UUID v7 do database tự sinh.
+  2. Khi Backend truyền danh sách `candidates` sang AI Service:
+     - AI Service xếp hạng và **trả về đúng `place_id` bằng chuỗi Guid của ứng viên**.
+     - Backend lọc:
+       ```csharp
+       var valid = answer.Places.Where(p => candidates.Any(x => x.Place.Id == p.PlaceId)).ToList();
+       ```
+       sẽ đạt **100% khớp**.
+  3. Lịch trình lưu vào bảng `plan_items` với `place_id = candidate.Place.Id`, hoàn toàn khớp khóa ngoại với PostgreSQL.
+- **File/Module liên quan:**
+  - `LoveSpot/AI_service/service.py` (`_suggest_places_from_candidates`, `_generate_plan_from_candidates`)
+  - `LoveSpot/backend/src/Lovespot.Business/Plans/PlanService.cs`
+- **Điều kiện PASS:**
+  - Gọi API `POST /api/plans` lưu lịch trình trả về HTTP 201 Created.
+  - Kiểm tra bảng `plan_items` trong database có đầy đủ các dòng chặng dừng.
+- **Rủi ro cần tránh:**
+  - Không truyền `venue_id` (ví dụ `prod_r_...`) vào cột `place_id` của database (vì cột này yêu cầu kiểu UUID/Guid).
+
+---
+
+### BƯỚC 9 — Cấu Hình GEMINI_API_KEY Thật và Xác Minh AI Provider
+
+- **Việc cần làm:**
+  Chuyển AI Service từ chế độ Fallback sang Gemini LLM thật.
+- **Cách cấu hình:**
+  1. Lấy API key từ [Google AI Studio](https://aistudio.google.com/).
+  2. Thiết lập biến môi trường trước khi chạy server:
+     ```bash
+     # Trên Windows PowerShell:
+     $env:GEMINI_API_KEY="AIzaSy..."
+     $env:GEMINI_MODEL_ID="gemini-3.5-flash"
+
+     # Trên Linux / Bash:
+     export GEMINI_API_KEY="AIzaSy..."
+     export GEMINI_MODEL_ID="gemini-3.5-flash"
+     ```
+  3. Hoặc tạo file `LoveSpot/AI_service/.env` (đã được cấu hình trong `.gitignore` để không bao giờ bị lộ lên git):
+     ```env
+     GEMINI_API_KEY=AIzaSy...
+     GEMINI_MODEL_ID=gemini-3.5-flash
+     ```
+- **Cách kiểm chứng hệ thống đang dùng Gemini thật:**
+  - Gọi `GET /health`, kiểm tra:
+    `"gemini_api_available": true`
+    `"active_provider": "gemini-3.5-flash"`
+  - Khi gọi `POST /v1/place-suggestions`, response trả về có:
+    `"ai_provider": "gemini-3.5-flash"`
+- **Điều kiện PASS:**
+  - Response lý do đề xuất mang văn phong Warm Light tinh tế, phân tích đúng sở thích người dùng.
+- **Rủi ro cần tránh:**
+  - Tuyệt đối không commit file `.env` hoặc hardcode API key vào git.
+
+---
+
+### BƯỚC 10 — Kiểm Thử End-to-End: Frontend $\rightarrow$ Backend $\rightarrow$ AI_service $\rightarrow$ Gemini
+
+- **Việc cần làm:**
+  Thực hiện kịch bản kiểm thử liên thông toàn hệ thống:
+  1. Frontend chạy trên Vite (`http://localhost:5174/` hoặc `http://localhost:5173/`).
+  2. Backend ASP.NET Core chạy trên `https://localhost:5001/` hoặc `http://localhost:5000/`.
+  3. AI Service chạy trên `http://localhost:8000/`.
+  4. Người dùng mở Trang Chủ $\rightarrow$ Bấm "Khám phá lịch trình" $\rightarrow$ Chọn Quận 1, ngân sách 500.000đ, sở thích "Lãng mạn", "View đẹp" $\rightarrow$ Bấm "Tìm quán".
+- **Điều kiện PASS:**
+  - Frontend nhận và hiển thị đúng 10 thẻ quán tại Quận 1.
+  - Các thẻ có đầy đủ: tên, địa chỉ, khoảng giá, đánh giá sao, và lý do gợi ý từ AI.
+- **Rủi ro cần tránh:**
+  - Kiểm tra CORS nếu Frontend gọi trực tiếp Backend qua port khác.
+
+---
+
+### BƯỚC 11 — Kiểm Tra Lưu Lịch Trình, Error Handling & Fallback
+
+- **Việc cần làm:**
+  1. Kiểm tra tính năng tạo lịch trình 3 chặng:
+     - Chọn 1 quán neo bất kỳ $\rightarrow$ Bấm "Tạo lịch trình".
+     - Kiểm tra chuỗi thời gian: Chặng 1 (`18:30` – `20:00`), Chặng 2 (`20:15` – `21:30`), Chặng 3 (`21:45` – `22:45`).
+     - Kiểm tra buffer di chuyển giữa các chặng: `15 - 20 phút`.
+     - Nhấn "Lưu lịch trình" $\rightarrow$ Lịch trình được ghi vào PostgreSQL.
+  2. Kiểm tra kịch bản Fallback (Thử ngắt mạng hoặc gỡ API key):
+     - AI Service tự động chuyển sang `topsis_fallback`.
+     - Hệ thống vẫn trả kết quả Top 10 và lịch trình bình thường, HTTP 200 OK.
+     - **Người dùng không bao giờ gặp lỗi 503 Service Unavailable**.
+- **Điều kiện PASS:**
+  - Lịch trình xuất hiện trong danh sách "Lịch trình đã lưu" của người dùng.
+  - Kịch bản fallback hoạt động trơn tru 100%.
+
+---
+
+### BƯỚC 12 — QUY TRÌNH MỞ RỘNG DỮ LIỆU ĐỊA ĐIỂM SAU NÀY (INCREMENTAL DATA EXPANSION)
+
+Để hệ thống phát triển lâu dài, dữ liệu địa điểm sẽ được bổ sung định kỳ từ nhiều nguồn (đợt crawl mới, admin nhập thủ công qua CMS, hoặc đối tác kinh doanh cung cấp). Dưới đây là quy trình chuẩn giúp Đắc và nhóm thêm quán mới an toàn, liên tục mà không cần reset database:
+
+#### 1. Nguyên Tắc An Toàn: Tách Biệt Catalog Quán và Dữ Liệu Người Dùng
+- Bảng `places` trong PostgreSQL là **danh mục địa điểm (Catalog)** tĩnh/bán tĩnh.
+- Bảng `users`, `user_preferences`, `date_plans`, `plan_stops`, `saved_itineraries` là **dữ liệu động của người dùng**, liên kết tới `places` qua khóa ngoại `PlaceId`.
+- **Tuyệt đối không bao giờ chạy `DROP TABLE` hoặc xóa dữ liệu `places` cũ khi cập nhật.**
+- Mọi thao tác thêm mới hoặc sửa thông tin quán diễn ra độc lập, đảm bảo 100% không ảnh hưởng đến tài khoản, phiên đăng nhập, lịch sử hẹn hò hay các lịch trình đã lưu của người dùng.
+
+#### 2. Quy Tắc Đặt Mã Định Danh `ExternalId` Cho Quán Mới
+`ExternalId` là khóa định danh duy nhất (Unique) xuyên suốt giữa PostgreSQL và AI_service (tối đa 100 ký tự). Quy ước đặt tiền tố (prefix) theo nguồn gốc dữ liệu:
+- **Admin nhập qua CMS / Nhập tay:** `admin_<timestamp_or_slug>`  
+  *(Ví dụ: `admin_sky_lounge_q1`, `admin_20261120_001`)*
+- **Đối tác kinh doanh liên kết:** `partner_<partner_code>_<venue_id>`  
+  *(Ví dụ: `partner_thecoffeehouse_d1_01`, `partner_katinat_05`)*
+- **Đợt crawl bổ sung:** `crawl_<source>_<source_id>`  
+  *(Ví dụ: `crawl_osm_123456789`, `crawl_ggmaps_ChIJxxxx`)*
+
+#### 3. Quy Trình Nạp Thêm Quán Mới Vào PostgreSQL
+1. Chuẩn bị file CSV bổ sung (ví dụ: `places_addon_2026_batch1.csv`) với đầy đủ 12 cột chuẩn:
+   ```text
+   external_id,name,address,lat,lng,category,tags,price_min,price_max,open_hours,phone,images
+   ```
+2. Gọi hàm `PlaceImportService.ImportAsync(...)` hiện có trong Backend.
+3. **Cơ chế nạp lũy tiến (Idempotent Incremental Import):**
+   - Backend tự động gọi `places.GetExistingExternalIdsAsync(...)`.
+   - Các quán có `ExternalId` mới sẽ được thêm vào (`Added`).
+   - Các quán đã có trong database sẽ tự động được giữ nguyên (`SkippedExisting`).
+   - **Hệ thống hoạt động bình thường trong suốt quá trình import, không downtime.**
+
+#### 4. Quy Trình Đồng Bộ Vào AI_service
+Có 2 phương thức linh hoạt:
+- **Phương thức 1 (Tức thì qua Backend Candidates — Khuyến nghị):**
+  - Khi Backend truy vấn database và gửi danh sách `candidates` sang API `/v1/place-suggestions` hoặc `/v1/date-plans`, AI Service tự động tiếp nhận các quán mới ngay lập tức mà **không cần khởi động lại server AI**.
+- **Phương thức 2 (Cập nhật Dataset Master AI):**
+  - Nối các dòng mới vào `AI_service/data/venues_master.csv`.
+  - Sinh mã `uuid` tất định bằng UUID v5:
+    ```python
+    import uuid
+    LOVESPOT_VENUE_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_DNS, "lovespot.app")
+    new_uuid = str(uuid.uuid5(LOVESPOT_VENUE_NAMESPACE, external_id))
+    ```
+  - Cập nhật các cờ `has_gps`, `has_price`, `has_reviews`, `has_absa_scores`.
+  - Khởi động lại service hoặc gọi endpoint làm mới dữ liệu để RAG nạp thêm vào RAM.
+
+#### 5. Cơ Chế Xếp Hạng TOPSIS Cho Địa Điểm Mới (Cold-Start Fairness)
+- Khi một quán mới được thêm vào, thường quán đó **chưa có reviews hoặc điểm ABSA**:
+  - Hệ thống tự động kích hoạt cơ chế **Fair Prior Imputation**:
+    - `rating_bayes`: Gán prior trung tính $0.66$ (tương đương 3.3/5.0 sao).
+    - `couple_score` & `romantic_pct`: Gán prior trung tính $0.50$.
+    - `price`: Nếu chưa có giá, gán độ tương thích ngân sách trung tính $0.50$.
+  - Quán mới vẫn được tham gia xếp hạng công bằng dựa trên: **vị trí địa lý (quận/cự ly), danh mục ẩm thực/cafe, và độ khớp từ khóa sở thích**.
+  - `data_confidence` của quán mới sẽ phản ánh đúng thực tế ($0.30 - 0.40$), giúp hệ thống minh bạch rằng quán cần thêm đánh giá.
+- Khi quán thu thập được đánh giá thực tế từ người dùng LoveSpot, Đắc hoặc Data team chỉ cần cập nhật điểm reviews/ABSA thực tế, hệ thống sẽ tự động tăng hạng và tăng độ tin cậy dữ liệu.
+
+---
+
+## TỔNG KẾT BÀN GIAO CHO ĐẮC
+
+| Hạng mục | Tài nguyên bàn giao | Trạng thái |
+| :--- | :--- | :---: |
+| **Dữ liệu Master** | `AI_service/data/venues_master.csv` (3.030 quán chuẩn GPS) | **Sẵn sàng** |
+| **Dữ liệu Reviews** | `AI_service/data/reviews.csv` (20.542 verified reviews) | **Sẵn sàng** |
+| **Dữ liệu PostgreSQL Seed** | `AI_service/data/postgres_import/places_seed_valid_3030.csv` | **Sẵn sàng** |
+| **Script Export/Validation** | `AI_service/scripts/export_for_postgres_import.py` | **Sẵn sàng** |
+| **Mã nguồn AI Service** | FastAPI Server (`main.py`), TOPSIS (`ranking/`), RAG (`rag/`), LLM (`llm/`) | **45/45 Tests PASS** |
+| **Quy trình Mở rộng Data** | Hướng dẫn nạp lũy tiến & định danh ExternalId | **Đã hoàn thiện** |
+| **Tài liệu Chi tiết** | `AI_service/docs/BACKEND_INTEGRATION_GUIDE.md` | **Sẵn sàng** |
+
+*Phân hệ AI_service cam kết đồng hành và hỗ trợ kỹ thuật tối đa cho Đắc trong quá trình tích hợp.*
+

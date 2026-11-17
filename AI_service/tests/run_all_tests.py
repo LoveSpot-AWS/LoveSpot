@@ -1,0 +1,181 @@
+"""Standalone Test Runner for LoveSpot AI_service.
+
+Can be run with standard Python without external test runners:
+    python tests/run_all_tests.py
+"""
+import sys
+from pathlib import Path
+
+# Setup path
+ROOT_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT_DIR))
+
+# Import test functions
+from tests.test_data_integrity import (
+    test_master_venues_count_and_uniqueness,
+    test_data_source_and_license_breakdown,
+    test_no_fabricated_scores_for_osm,
+    test_authentic_foody_absa_and_reviews,
+    test_reviews_integrity,
+    test_missing_data_transparency_flags,
+    test_foody_venues_without_reviews_explanation,
+    test_uuid_v5_determinism_and_stability,
+)
+from tests.test_district_filter import (
+    test_district_normalization_and_aliases,
+    test_neighbor_graph_completeness,
+    test_district_filter_sufficient_candidates,
+    test_district_filter_seven_primary_candidates,
+    test_district_filter_three_primary_candidates,
+    test_district_filter_sparse_district_no_fake_venues,
+    test_real_master_district_1_abundant,
+    test_real_master_can_gio_supplemented_by_nha_be,
+)
+from tests.test_topsis import (
+    test_topsis_vector_normalization_and_closeness,
+    test_topsis_edge_cases,
+    test_fair_imputation_no_zero_penalties,
+    test_data_confidence_and_match_score_separation,
+    test_budget_fit_unpriced_does_not_borrow_high_mean,
+)
+from tests.test_gemini_and_fallback import (
+    test_extract_json_from_text,
+    test_anti_hallucination_rejects_fake_ids,
+    test_fallback_suggestion_reasons_generation,
+    test_mock_gemini_client,
+    test_default_model_is_gemini_3_5_flash,
+    test_missing_api_key_graceful_fallback,
+)
+from tests.test_end_to_end import (
+    test_suggest_places_district_1_full_flow,
+    test_suggest_places_alias_resolution,
+    test_generate_plan_full_flow,
+    test_suggest_places_without_gemini_key_uses_fallback,
+    get_test_service,
+)
+from tests.test_http_endpoints import (
+    test_http_health_check,
+    test_http_place_suggestions_district_1,
+    test_http_place_suggestions_can_gio_expansion,
+    test_http_place_suggestions_couple_budget_resolution,
+    test_http_date_plans_generation,
+    client as http_client_fixture,
+)
+from tests.test_deduplication import (
+    test_gio_long_coffee_deduplicated_in_can_gio,
+    test_deduplicate_physical_venues_logic,
+    test_raw_master_data_remains_3030,
+)
+from tests.test_itinerary_feasibility import (
+    test_transit_buffer_calculation,
+    test_add_minutes_to_time,
+    test_itinerary_chronological_continuity_and_feasibility,
+    test_opening_hours_honesty,
+)
+from tests.test_backend_candidates_mode import (
+    test_suggest_places_with_backend_candidates,
+    test_generate_plan_with_backend_candidates,
+)
+
+
+def run():
+    tests = [
+        # 1. Data Integrity & Provenance
+        ("Data Integrity: 3,030 venues and unique IDs", test_master_venues_count_and_uniqueness),
+        ("Data Integrity: Source & License breakdown", test_data_source_and_license_breakdown),
+        ("Data Integrity: No fabricated scores for OSM", test_no_fabricated_scores_for_osm),
+        ("Data Integrity: Authentic Foody ABSA & Bayesian", test_authentic_foody_absa_and_reviews),
+        ("Data Integrity: 20,542 reviews with 0 orphans", test_reviews_integrity),
+        ("Data Integrity: Missing data transparency flags", test_missing_data_transparency_flags),
+        ("Data Integrity: Foody 793 vs 811 explanation (18 zero-review venues)", test_foody_venues_without_reviews_explanation),
+        ("Data Integrity: UUID v5 determinism & stability across 3,030 venues", test_uuid_v5_determinism_and_stability),
+
+        # 2. District Filter & Spatial Adjacency
+        ("District Filter: Normalization & aliases", test_district_normalization_and_aliases),
+        ("District Filter: 22 HCMC neighbor graph completeness", test_neighbor_graph_completeness),
+        ("District Filter: Sufficient candidates (>= 10, no neighbors)", test_district_filter_sufficient_candidates),
+        ("District Filter: 7 primary candidates (+ 3 neighbors)", test_district_filter_seven_primary_candidates),
+        ("District Filter: 3 primary candidates (+ 7 neighbors)", test_district_filter_three_primary_candidates),
+        ("District Filter: Remote district (< 10 total, no fake venues)", test_district_filter_sparse_district_no_fake_venues),
+        ("District Filter (Real Master): District 1 (143 venues, strictly no neighbors)", test_real_master_district_1_abundant),
+        ("District Filter (Real Master): Can Gio (4 venues, supplemented from Nha Be)", test_real_master_can_gio_supplemented_by_nha_be),
+
+        # 3. TOPSIS & Fair Ranking
+        ("TOPSIS: Vector normalization & closeness", test_topsis_vector_normalization_and_closeness),
+        ("TOPSIS: Edge cases & stability", test_topsis_edge_cases),
+        ("TOPSIS: Fair imputation (no zero penalties, star > neutral > poor)", test_fair_imputation_no_zero_penalties),
+        ("TOPSIS: Data confidence separated from match score", test_data_confidence_and_match_score_separation),
+        ("TOPSIS: Unpriced venues get neutral 0.50 budget fit (no mean borrow)", test_budget_fit_unpriced_does_not_borrow_high_mean),
+
+        # 4. LLM & Anti-Hallucination
+        ("LLM: Extract JSON from markdown/text", test_extract_json_from_text),
+        ("LLM: Anti-hallucination rejects fake IDs", test_anti_hallucination_rejects_fake_ids),
+        ("LLM: Fallback reasons generation from TOPSIS", test_fallback_suggestion_reasons_generation),
+        ("LLM: Mock Gemini client execution", test_mock_gemini_client),
+        ("LLM: Default model configured as gemini-3.5-flash", test_default_model_is_gemini_3_5_flash),
+        ("LLM: Missing API key returns None and triggers fallback", test_missing_api_key_graceful_fallback),
+    ]
+
+    service_instance = get_test_service()
+    e2e_tests = [
+        ("E2E: Suggest places in District 1 full flow", lambda: test_suggest_places_district_1_full_flow(service_instance)),
+        ("E2E: Suggest places alias resolution (Thao Dien -> Thu Duc)", lambda: test_suggest_places_alias_resolution(service_instance)),
+        ("E2E: Generate date plan anchored at Baba's Kitchen", lambda: test_generate_plan_full_flow(service_instance)),
+        ("E2E: Offline service without API key falls back to TOPSIS", test_suggest_places_without_gemini_key_uses_fallback),
+    ]
+
+    from main import app
+    from fastapi.testclient import TestClient
+    http_client = TestClient(app)
+
+    http_tests = [
+        ("HTTP Endpoint: GET /health (status, 3030 venues, 20542 reviews)", lambda: test_http_health_check(http_client)),
+        ("HTTP Endpoint: POST /v1/place-suggestions (District 1, UUID v5, 10 places)", lambda: test_http_place_suggestions_district_1(http_client)),
+        ("HTTP Endpoint: POST /v1/place-suggestions (Can Gio, expansion to Nha Be)", lambda: test_http_place_suggestions_can_gio_expansion(http_client)),
+        ("HTTP Endpoint: POST /v1/place-suggestions (Couple budget split)", lambda: test_http_place_suggestions_couple_budget_resolution(http_client)),
+        ("HTTP Endpoint: POST /v1/date-plans (Multi-stop date itinerary)", lambda: test_http_date_plans_generation(http_client)),
+    ]
+
+    print("=" * 75)
+    print("LOVESPOT AI_SERVICE VERIFICATION TEST RUNNER (PHASE 2.5 COMPREHENSIVE)")
+    print("=" * 75)
+
+    passed = 0
+    failed = 0
+
+    qa_tests = [
+        # 5. Physical Deduplication
+        ("Deduplication: Gio long coffee deduplicated in Can Gio", test_gio_long_coffee_deduplicated_in_can_gio),
+        ("Deduplication: Deduplicate physical venues logic (chains preserved)", test_deduplicate_physical_venues_logic),
+        ("Deduplication: Raw master data preserved at 3030 venues", test_raw_master_data_remains_3030),
+
+        # 6. Itinerary Feasibility
+        ("Feasibility: Transit buffer calculation based on Saigon distance", test_transit_buffer_calculation),
+        ("Feasibility: Time arithmetic (add_minutes_to_time)", test_add_minutes_to_time),
+        ("Feasibility: Itinerary chronological continuity & transit buffer", test_itinerary_chronological_continuity_and_feasibility),
+        ("Feasibility: Opening hours honesty (is_hours_verified)", test_opening_hours_honesty),
+
+        # 7. Backend C# Candidate Guid Compatibility
+        ("Backend Compatibility: Suggest places with C# candidate GUIDs", test_suggest_places_with_backend_candidates),
+        ("Backend Compatibility: Generate date plan with C# candidate GUIDs", test_generate_plan_with_backend_candidates),
+    ]
+
+    for name, fn in tests + e2e_tests + http_tests + qa_tests:
+        try:
+            fn()
+            print(f"[PASS] {name}")
+            passed += 1
+        except Exception as e:
+            print(f"[FAIL] {name}: {e}")
+            failed += 1
+
+    print("=" * 75)
+    print(f"RESULTS: {passed} PASSED, {failed} FAILED (TOTAL: {passed + failed})")
+    print("=" * 75)
+
+    if failed > 0:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    run()

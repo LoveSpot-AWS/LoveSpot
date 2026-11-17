@@ -1,0 +1,33 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Environments and Virtualenvs
+.venv/
+venv/
+ENV/
+env/
+
+# Testing caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local Environment Variables & Secrets (CRITICAL: NEVER COMMIT)
+.env
+.env.local
+*.secret
+*.pem
+*.key
+
+# Logs
+*.log
+logs/
+
+# Explicitly ensure master datasets and postgres import seeds ARE TRACKED
+!data/venues_master.csv
+!data/reviews.csv
+!data/postgres_import/*.csv
+
