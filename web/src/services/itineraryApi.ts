@@ -19,6 +19,12 @@ export interface SavedItinerarySummary {
   total_cost_max?: number;
   total_distance_km?: number;
   created_at: string;
+  /** Plan chung của Couple (BR-AI-17). */
+  is_couple?: boolean;
+  /** Đã chia sẻ lên trang cá nhân (BR-AI-16). */
+  is_shared?: boolean;
+  /** false: chỉ xem (Couple đã kết thúc). */
+  can_edit?: boolean;
 }
 
 export interface SavedItineraryDetail extends SavedItinerarySummary {
@@ -56,12 +62,16 @@ const toSummary = (p: Plan): SavedItinerarySummary => {
     total_cost_min: data.total_cost_couple_min ?? undefined,
     total_cost_max: data.total_cost_couple_max ?? undefined,
     total_distance_km: data.total_haversine_distance_km,
-    created_at: p.createdAt
+    created_at: p.createdAt,
+    is_couple: Boolean(p.coupleId),
+    is_shared: p.isShared,
+    can_edit: p.canEdit
   };
 };
 
+/** Plan cá nhân và plan chung của Couple. */
 export async function getSavedItineraries(page = 1, size = 20): Promise<SavedItinerarySummary[]> {
-  const res = await api<PageOfPlans>('GET', `/api/plans?scope=mine&page=${page}&pageSize=${Math.min(size, 50)}`);
+  const res = await api<PageOfPlans>('GET', `/api/plans?page=${page}&pageSize=${Math.min(size, 50)}`);
   return res.items.map(toSummary);
 }
 
