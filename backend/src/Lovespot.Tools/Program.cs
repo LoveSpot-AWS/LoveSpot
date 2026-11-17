@@ -10,11 +10,21 @@ using Microsoft.Extensions.Hosting;
 //   import-places <file.csv> [--dry-run] [--map scraped]
 //     Nạp địa điểm theo docs/places-import-format.md (BR-PLC-17, BR-PLC-18). Id địa điểm = UUID v5 của external_id (PlaceIds).
 //     --map scraped: file seed của AI_service; đổi danh mục, chỉ giữ tag món ăn tiếng Việt (ScrapedPlaceMapping).
+//   sanitize-reviews <vào.csv> <ra.csv>
+//     Làm sạch reviews.csv trước khi đóng gói dữ liệu (ReviewSanitizer): bỏ cột author, che số điện thoại, email, URL trong
+//     review_text. Không cần cơ sở dữ liệu. scripts/pack-data.* gọi lệnh này.
 // Chuỗi kết nối: ConnectionStrings__Default, hoặc appsettings.{DOTNET_ENVIRONMENT}.json.
-// Mã thoát: 0 chạy xong, 1 sai tham số hoặc file, 2 lỗi cơ sở dữ liệu.
+// Mã thoát: 0 chạy xong, 1 sai tham số hoặc file, 2 lỗi cơ sở dữ liệu, 3 làm sạch xong mà vẫn còn mẫu chưa che.
 
 Console.OutputEncoding = Encoding.UTF8;
-const string Usage = "Cách dùng: Lovespot.Tools import-places <file.csv> [--dry-run] [--map scraped]";
+if (args.Length > 0 && args[0] == "sanitize-reviews")
+{
+    return Lovespot.Tools.SanitizeReviewsCommand.Run(args);
+}
+
+const string Usage =
+    "Cách dùng: Lovespot.Tools import-places <file.csv> [--dry-run] [--map scraped]\n"
+    + "           Lovespot.Tools sanitize-reviews <vào.csv> <ra.csv>";
 if (args.Length < 2 || args[0] != "import-places")
 {
     Console.Error.WriteLine(Usage);

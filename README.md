@@ -82,7 +82,7 @@ cd admin && npm install && npm run dev           # Web quản trị, http://loca
 ## Chạy trên máy mới (backend + AI_service + dữ liệu quán)
 
 Cho máy chưa cài gì, chạy đủ: PostgreSQL, API, AI_service (FastAPI, chế độ TOPSIS, không cần khóa model), 3.030 quán nạp sẵn.
-Dữ liệu cào **không có trong git** (quyết định 17/11/2026): tải một file zip theo `data/manifest.json` (bản v1), script kiểm sha256
+Dữ liệu cào **không có trong git** (quyết định 17/11/2026): tải một file zip theo `data/manifest.json` (bản v2, review đã làm sạch; chỉ dùng cho dev, staging, demo theo BR-PLC-23), script kiểm sha256
 rồi giải nén vào `data/`. Chi tiết: [data/README.md](data/README.md).
 
 **Cài trước:** Git, **.NET SDK 10.0.x**, **Docker Desktop** (Postgres và AI_service), Node 22 (chỉ khi chạy web). Không cần Python:

@@ -10,7 +10,9 @@ $release = Join-Path $work 'release'
 $src = Join-Path $work 'src'
 $failed = 0
 $saved = @{}
-foreach ($n in 'LOVESPOT_DATA_URL', 'LOVESPOT_DATA_BUCKET', 'AWS_PROFILE') { $saved[$n] = [Environment]::GetEnvironmentVariable($n) }
+foreach ($n in 'LOVESPOT_DATA_URL', 'LOVESPOT_DATA_BUCKET', 'AWS_PROFILE', 'LOVESPOT_TOOLS_PROJECT') { $saved[$n] = [Environment]::GetEnvironmentVariable($n) }
+# pack-data làm sạch reviews.csv bằng Lovespot.Tools của repo thật (repo giả trong thư mục tạm không có backend/).
+$env:LOVESPOT_TOOLS_PROJECT = Join-Path (Split-Path -Parent $scripts) 'backend\src\Lovespot.Tools'
 
 function Write-Lf([string]$path, [string]$text) {
     New-Item -ItemType Directory -Force (Split-Path -Parent $path) | Out-Null
@@ -41,7 +43,7 @@ try {
     New-Item -ItemType Directory -Force (Join-Path $repo 'scripts'), (Join-Path $repo 'data'), $release | Out-Null
     Copy-Item (Join-Path $scripts 'fetch-data.ps1'), (Join-Path $scripts 'pack-data.ps1') (Join-Path $repo 'scripts')
     Write-Lf (Join-Path $src 'venues_master.csv') "venue_id,name`nv1,Quán A`nv2,Quán B`n"
-    Write-Lf (Join-Path $src 'reviews.csv') "review_id,venue_id,review_text`nr1,v1,Ngon`n"
+    Write-Lf (Join-Path $src 'reviews.csv') "review_id,venue_id,author,review_text`nr1,v1,Nguyễn A,Ngon gọi 0903 123 456`n"
     Write-Lf (Join-Path $src 'postgres_import\places_seed_valid_3030.csv') "external_id,name`nosm_1,Quán A`n"
 
     $pack = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'scripts\pack-data.ps1') -From $src -OutDir $release -Version v1 2>&1 | Out-String
@@ -82,6 +84,8 @@ try {
     $r = Fetch @{ LOVESPOT_DATA_URL = (FileUrl $zip); LOVESPOT_DATA_BUCKET = 'khong-dung-toi' }
     $okFiles = @($manifest.files | Where-Object { (Sha (Join-Path $repo "data\$($_.path)")) -eq $_.sha256 }).Count -eq 3
     Check 'tải thành công (URL được ưu tiên hơn bucket), đủ 3 file đúng sha256' ($r.Code -eq 0 -and $okFiles -and $r.Out -notmatch 's3://') $r.Out
+    $reviews = [IO.File]::ReadAllText((Join-Path $repo 'data\reviews.csv'))
+    Check 'reviews.csv trong gói đã làm sạch: bỏ author, che số điện thoại' ($reviews -eq "review_id,venue_id,review_text`nr1,v1,Ngon gọi [đã ẩn]`n") $reviews
 
     $r = Fetch @{ LOVESPOT_DATA_URL = (FileUrl (Join-Path $release 'khong-co.zip')) }
     Check 'đã có dữ liệu đúng phiên bản: bỏ qua, không tải' ($r.Code -eq 0 -and $r.Out -match 'đã có trong data/ và đúng sha256, bỏ qua') $r.Out

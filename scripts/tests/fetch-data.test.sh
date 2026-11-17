@@ -27,7 +27,9 @@ fetch() {
 mkdir -p "$repo/scripts" "$repo/data" "$release" "$src/postgres_import"
 cp "$scripts/fetch-data.sh" "$scripts/pack-data.sh" "$repo/scripts/"
 printf 'venue_id,name\nv1,Quán A\nv2,Quán B\n' > "$src/venues_master.csv"
-printf 'review_id,venue_id,review_text\nr1,v1,Ngon\n' > "$src/reviews.csv"
+printf 'review_id,venue_id,author,review_text\nr1,v1,Nguyễn A,Ngon gọi 0903 123 456\n' > "$src/reviews.csv"
+# pack-data làm sạch reviews.csv bằng Lovespot.Tools của repo thật (repo giả trong thư mục tạm không có backend/).
+export LOVESPOT_TOOLS_PROJECT="$(cd "$scripts/.." && pwd)/backend/src/Lovespot.Tools"
 printf 'external_id,name\nosm_1,Quán A\n' > "$src/postgres_import/places_seed_valid_3030.csv"
 
 pack="$(bash "$repo/scripts/pack-data.sh" --from "$src" --out-dir "$release" --version v1 2>&1)" || { echo "pack-data.sh lỗi:"; echo "$pack"; exit 1; }
@@ -55,7 +57,7 @@ fetch LOVESPOT_DATA_URL="$(file_url "$release/hong.zip")"
 [ "$code" = 1 ] && grep -q "sha256 của lovespot-data-v1.zip không khớp" <<<"$out" && [ "$(data_files)" = 0 ]
 check "sai sha256 của zip: dừng, không giải nén" $? "$out"
 
-reviews_sha="$(sha "$src/reviews.csv")"
+reviews_sha="$(grep '"path": "reviews.csv"' "$manifest" | sed 's/.*"sha256": "\([0-9a-f]*\)".*/\1/')"
 printf '%s\n' "$good_manifest" | sed "s/$reviews_sha/$(printf '0%.0s' {1..64})/" > "$manifest"
 fetch LOVESPOT_DATA_URL="$(file_url "$zip")"
 [ "$code" = 1 ] && grep -q "sha256 của reviews.csv trong zip không khớp" <<<"$out" && [ "$(data_files)" = 0 ]
@@ -68,6 +70,9 @@ fetch LOVESPOT_DATA_URL="$(file_url "$zip")" LOVESPOT_DATA_BUCKET=khong-dung-toi
   && [ "$(sha "$repo/data/reviews.csv")" = "$reviews_sha" ] \
   && [ "$(sha "$repo/data/postgres_import/places_seed_valid_3030.csv")" = "$(sha "$src/postgres_import/places_seed_valid_3030.csv")" ]
 check "tải thành công (URL được ưu tiên hơn bucket), đủ 3 file đúng sha256" $? "$out"
+
+[ "$(cat "$repo/data/reviews.csv")" = "$(printf 'review_id,venue_id,review_text\nr1,v1,Ngon gọi [đã ẩn]')" ]
+check "reviews.csv trong gói đã làm sạch: bỏ author, che số điện thoại" $? "$(cat "$repo/data/reviews.csv")"
 
 fetch LOVESPOT_DATA_URL="$(file_url "$release/khong-co.zip")"
 [ "$code" = 0 ] && grep -q "đã có trong data/ và đúng sha256, bỏ qua" <<<"$out"
