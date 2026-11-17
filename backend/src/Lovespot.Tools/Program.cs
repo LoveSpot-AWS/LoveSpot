@@ -7,19 +7,40 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 // Script dòng lệnh cho đội vận hành. Lệnh:
-//   import-places <file.csv> [--dry-run]   Nạp địa điểm theo docs/places-import-format.md (BR-PLC-17, BR-PLC-18).
+//   import-places <file.csv> [--dry-run] [--map scraped]
+//     Nạp địa điểm theo docs/places-import-format.md (BR-PLC-17, BR-PLC-18). Id địa điểm = UUID v5 của external_id (PlaceIds).
+//     --map scraped: file seed của AI_service; đổi danh mục, chỉ giữ tag món ăn tiếng Việt (ScrapedPlaceMapping).
 // Chuỗi kết nối: ConnectionStrings__Default, hoặc appsettings.{DOTNET_ENVIRONMENT}.json.
 // Mã thoát: 0 chạy xong, 1 sai tham số hoặc file, 2 lỗi cơ sở dữ liệu.
 
 Console.OutputEncoding = Encoding.UTF8;
-if (args.Length < 2 || args[0] != "import-places" || args.Skip(2).Any(a => a != "--dry-run"))
+const string Usage = "Cách dùng: Lovespot.Tools import-places <file.csv> [--dry-run] [--map scraped]";
+if (args.Length < 2 || args[0] != "import-places")
 {
-    Console.Error.WriteLine("Cách dùng: Lovespot.Tools import-places <file.csv> [--dry-run]");
+    Console.Error.WriteLine(Usage);
     return 1;
 }
 
 var path = args[1];
-var dryRun = args.Contains("--dry-run");
+var dryRun = false;
+var scraped = false;
+for (var i = 2; i < args.Length; i++)
+{
+    if (args[i] == "--dry-run")
+    {
+        dryRun = true;
+    }
+    else if (args[i] == "--map" && i + 1 < args.Length && args[i + 1] == ScrapedPlaceMapping.Name)
+    {
+        scraped = true;
+        i++;
+    }
+    else
+    {
+        Console.Error.WriteLine(Usage);
+        return 1;
+    }
+}
 if (!File.Exists(path))
 {
     Console.Error.WriteLine($"Không tìm thấy file: {path}");
@@ -42,7 +63,7 @@ var importer = scope.ServiceProvider.GetRequiredService<IPlaceImportService>();
 PlaceImportReport report;
 try
 {
-    report = await importer.ImportAsync(await File.ReadAllTextAsync(path, Encoding.UTF8), dryRun, CancellationToken.None);
+    report = await importer.ImportAsync(await File.ReadAllTextAsync(path, Encoding.UTF8), dryRun, CancellationToken.None, scraped);
 }
 catch (FormatException ex)
 {
@@ -60,6 +81,12 @@ Console.WriteLine($"Dòng dữ liệu: {report.TotalRows} (hợp lệ {report.Va
 Console.WriteLine($"Địa điểm tạo mới: {report.PlacesCreated}; đã có, bỏ qua: {report.SkippedExisting}; ảnh: {report.ImagesCreated}");
 Console.WriteLine($"Danh mục tạo mới: {report.CategoriesCreated.Count}{List(report.CategoriesCreated)}");
 Console.WriteLine($"Tag tạo mới: {report.TagsCreated.Count}{List(report.TagsCreated)}");
+if (report.DroppedTags is { } dropped)
+{
+    Console.WriteLine($"Tag nguồn không nhập (slug tiếng Anh, tag suy từ review, không phải món ăn): {dropped.Count} loại, "
+        + $"{dropped.Values.Sum()} lần gặp. Nhiều nhất: "
+        + string.Join(", ", dropped.OrderByDescending(x => x.Value).Take(10).Select(x => $"{x.Key} ({x.Value})")));
+}
 foreach (var error in report.Errors)
 {
     Console.WriteLine($"  Dòng {error.Line}{(error.ExternalId is null ? "" : $" ({error.ExternalId})")}: {string.Join(" ", error.Errors)}");
