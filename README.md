@@ -40,6 +40,15 @@ dotnet tool restore                                                       # cài
 dotnet tool run dotnet-ef database update -p src/Lovespot.DataAccess -s src/Lovespot.Api
 ```
 
+Công cụ EF lấy chuỗi kết nối `ConnectionStrings:Default` giống API (`DesignTimeDbContextFactory`), nguồn sau đè nguồn trước:
+`appsettings.json`, `appsettings.Development.json` của `Lovespot.Api` (môi trường lấy từ `ASPNETCORE_ENVIRONMENT`, bỏ trống là
+Development), user-secrets của API, biến môi trường `ConnectionStrings__Default`. Máy dev dùng mật khẩu khác thì đặt bằng
+user-secrets, không sửa file trong repo:
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=lovespot;Username=lovespot;Password=<mật khẩu>" --project src/Lovespot.Api
+```
+
 Sau mỗi lần `database update` có bảng mới, bật lại trigger nhật ký bằng `002_enable_audit.sql`:
 
 ```powershell
