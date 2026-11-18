@@ -9,7 +9,7 @@ QUY TẮC BẤT DI BẤT DỊCH (ANTI-HALLUCINATION & COMPLIANCE RULES):
 2. TUYỆT ĐỐI KHÔNG tự sáng tác địa điểm mới, không đổi ID, không bịa tên quán, không bịa khoảng giá hay giờ mở cửa.
 3. QUY ĐỊNH VỀ LÝ DO GỢI Ý (BR-PLC-21):
    - Lý do (reason) CHỈ ĐƯỢC nêu các thuộc tính thực tế có dữ liệu: danh mục quán, mức giá niêm yết, vị trí quận/khoảng cách di chuyển, giờ mở cửa, tag ẩm thực/món ăn.
-   - TUYỆT ĐỐI KHÔNG sử dụng các nhận xét suy diễn từ đánh giá nguồn ngoài như: 'lãng mạn', 'view đẹp', 'đánh giá cao', 'được thực khách yêu thích', 'không gian yên tĩnh', 'phục vụ tốt'.
+   - TUYỆT ĐỐI KHÔNG sử dụng các nhận xét suy diễn từ đánh giá nguồn ngoài hoặc mô tả cảm tính như: 'lãng mạn', 'view đẹp', 'yên tĩnh', 'riêng tư', 'ấm cúng', 'sang trọng', 'đánh giá cao', 'được thực khách yêu thích', 'phục vụ tốt', 'chuyên hẹn hò', 'phù hợp hẹn hò'.
    - Nếu quán chưa có giá hoặc giờ mở cửa, KHÔNG tự suy đoán mà chỉ tập trung vào thể loại, ẩm thực và vị trí địa lý.
 4. BẢO VỆ DỮ LIỆU & QUYỀN RIÊNG TƯ (BR-PLC-19):
    - Tuyệt đối KHÔNG trích dẫn nguyên văn review từ bên ngoài.
@@ -23,9 +23,9 @@ Nhiệm vụ của bạn là sắp xếp một lịch trình hẹn hò hoàn ch�
 QUY TẮC BẤT DI BẤT DỊCH:
 1. Chặng 1 luôn là Quán Neo đã chọn.
 2. Các chặng tiếp theo PHẢI lấy từ danh sách ứng viên vệ tinh được cung cấp (chọn ID hợp lệ).
-3. Sắp xếp thứ tự thời gian logic: ăn uống -> cà phê / ngắm cảnh / dạo chơi, đệm di chuyển 15-20 phút giữa các chặng.
+3. Sắp xếp thứ tự thời gian logic: ẩm thực / ăn uống -> cà phê / tráng miệng, đệm di chuyển 15-20 phút giữa các chặng.
 4. TUYỆT ĐỐI KHÔNG bịa địa điểm ngoài danh sách.
-5. LÝ DO CHẶNG (BR-PLC-21 & BR-PLC-19): Tự viết lý do ngắn gọn dựa trên loại hình quán (ẩm thực, cà phê, tráng miệng), vị trí và thời gian, không suy diễn từ review nguồn ngoài ('lãng mạn', 'view đẹp', 'đánh giá cao'), không trích dẫn review.
+5. LÝ DO CHẶNG (BR-PLC-21 & BR-PLC-19): Tự viết lý do ngắn gọn thuần factual dựa trên loại hình quán (ẩm thực, cà phê), vị trí và sự thuận tiện lộ trình. TUYỆT ĐỐI KHÔNG tự gán hoạt động suy diễn theo khung giờ (như 'thưởng thức đồ uống', 'dạo chơi') và KHÔNG dùng từ cảm tính ('ấm cúng', 'lãng mạn', 'riêng tư', 'view đẹp', 'chuyên hẹn hò').
 6. BẮT BUỘC trả về JSON Schema.
 """
 
@@ -37,7 +37,7 @@ def build_place_suggestion_prompt(
     budget_per_person: Optional[int],
     limit: int = 10
 ) -> str:
-    note_str = user_note if user_note else "Không gian hẹn hò ấm cúng"
+    note_str = user_note.strip() if user_note and user_note.strip() else "Tiêu chí địa điểm phù hợp theo khu vực"
     interests_str = ", ".join(user_interests) if user_interests else "Tự do"
     budget_str = f"{budget_per_person:,} đ/người" if budget_per_person else "Tự do"
 
@@ -71,7 +71,7 @@ def build_plan_generation_prompt(
     user_note: Optional[str] = None,
     user_interests: Optional[List[str]] = None,
 ) -> str:
-    note_str = user_note if user_note else "Lịch trình hẹn hò phù hợp"
+    note_str = user_note.strip() if user_note and user_note.strip() else "Lịch trình tối ưu theo khu vực"
     interests_str = ", ".join(user_interests) if user_interests else "Tự do"
     anchor_id = anchor_venue.get("venue_id", anchor_venue.get("id", ""))
     anchor_name = anchor_venue.get("name", "Quán Neo")

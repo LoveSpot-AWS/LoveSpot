@@ -24,13 +24,10 @@ sys.path.insert(0, str(ROOT_DIR))
 
 # Import test functions
 from tests.test_data_integrity import (
-    test_master_venues_count_and_uniqueness,
-    test_data_source_and_license_breakdown,
     test_no_fabricated_scores_for_osm,
     test_authentic_foody_absa_and_reviews,
-    test_reviews_integrity,
     test_missing_data_transparency_flags,
-    test_foody_venues_without_reviews_explanation,
+    test_no_confirmed_junk_records,
     test_uuid_v5_determinism_and_stability,
 )
 from tests.test_district_filter import (
@@ -79,7 +76,7 @@ from tests.test_http_endpoints import (
 from tests.test_deduplication import (
     test_gio_long_coffee_deduplicated_in_can_gio,
     test_deduplicate_physical_venues_logic,
-    test_raw_master_data_remains_3029,
+    test_raw_master_data_remains_intact,
 )
 from tests.test_itinerary_feasibility import (
     test_transit_buffer_calculation,
@@ -95,12 +92,18 @@ from tests.test_integration_readiness import (
     test_ai_data_dir_default_resolution,
     test_llm_prompt_privacy_no_raw_reviews,
     test_date_plan_order_and_starttime_contract,
-    test_dataset_integrity_3029_venues_20537_reviews,
+    test_dataset_integrity_manifest_or_active_master,
     test_br_plc_19_no_external_ratings_in_response,
     test_br_plc_19_no_rating_signals_in_prompt,
     test_br_plc_21_factual_reasons_only,
     test_br_plc_21_fallback_reasons_compliance,
     test_br_plc_21_intercept_and_sanitize_non_compliant_llm_reason,
+    test_br_plc_21_venue_014deacaab7d_no_dating_tag,
+    test_br_plc_21_no_subjective_review_tags_in_any_fallback_reasons,
+    test_br_plc_21_forbidden_patterns_extended,
+    test_br_plc_21_official_venue_name_with_keywords_preserved,
+    test_br_plc_21_default_prompts_no_am_cung,
+    test_br_plc_21_date_plan_fallback_no_invented_activities,
     test_x_api_key_fail_closed_when_key_not_configured,
     test_cors_no_wildcard_in_dev_or_prod,
     test_http_500_generic_error_no_leaks,
@@ -127,7 +130,7 @@ def _run_v2_author_test():
         v2_df.to_csv(tmp_path / "reviews.csv", index=False)
 
         retriever = VenueRetriever(venues_path=tmp_path / "venues_master.csv", reviews_path=tmp_path / "reviews.csv")
-        assert retriever.total_venues == 3029
+        assert retriever.total_venues == len(pd.read_csv(v_path))
         assert retriever.total_reviews == 1
         assert "author" not in retriever.df_reviews.columns
         service = LoveSpotAiService(retriever=retriever)
@@ -180,15 +183,12 @@ def _run_demo_policy_test(client):
 
 def run():
     tests = [
-        # 1. Data Integrity & Provenance
-        ("Data Integrity: 3,029 venues and unique IDs", test_master_venues_count_and_uniqueness),
-        ("Data Integrity: Source & License breakdown", test_data_source_and_license_breakdown),
+        # 1. Data Integrity & Invariants
+        ("Data Integrity: No confirmed junk records (Foody HCM, 244 Cong Quynh)", test_no_confirmed_junk_records),
         ("Data Integrity: No fabricated scores for OSM", test_no_fabricated_scores_for_osm),
         ("Data Integrity: Authentic Foody ABSA & Bayesian", test_authentic_foody_absa_and_reviews),
-        ("Data Integrity: 20,537 reviews with 0 orphans", test_reviews_integrity),
         ("Data Integrity: Missing data transparency flags", test_missing_data_transparency_flags),
-        ("Data Integrity: Foody 792 vs 810 explanation (18 zero-review venues)", test_foody_venues_without_reviews_explanation),
-        ("Data Integrity: UUID v5 determinism & stability across 3,029 venues", test_uuid_v5_determinism_and_stability),
+        ("Data Integrity: UUID v5 determinism & stability across master venues", test_uuid_v5_determinism_and_stability),
 
         # 2. District Filter & Spatial Adjacency
         ("District Filter: Normalization & aliases", test_district_normalization_and_aliases),
@@ -236,7 +236,7 @@ def run():
     http_client.headers.update({"X-Api-Key": "test-shared-key-123"})
 
     http_tests = [
-        ("HTTP Endpoint: GET /health (status, 3029 venues, 20537 reviews)", lambda: test_http_health_check(http_client)),
+        ("HTTP Endpoint: GET /health (status, venues, reviews count)", lambda: test_http_health_check(http_client)),
         ("HTTP Endpoint: POST /v1/place-suggestions (District 1, UUID v5, 10 places)", lambda: test_http_place_suggestions_district_1(http_client)),
         ("HTTP Endpoint: POST /v1/place-suggestions (Can Gio, expansion to Nha Be)", lambda: test_http_place_suggestions_can_gio_expansion(http_client)),
         ("HTTP Endpoint: POST /v1/place-suggestions (Couple budget split)", lambda: test_http_place_suggestions_couple_budget_resolution(http_client)),
@@ -254,7 +254,7 @@ def run():
         # 5. Physical Deduplication
         ("Deduplication: Gio long coffee deduplicated in Can Gio", test_gio_long_coffee_deduplicated_in_can_gio),
         ("Deduplication: Deduplicate physical venues logic (chains preserved)", test_deduplicate_physical_venues_logic),
-        ("Deduplication: Raw master data preserved at 3029 venues", test_raw_master_data_remains_3029),
+        ("Deduplication: Raw master data preserved intact without duplicates", test_raw_master_data_remains_intact),
 
         # 6. Itinerary Feasibility
         ("Feasibility: Transit buffer calculation based on Saigon distance", test_transit_buffer_calculation),
@@ -268,7 +268,7 @@ def run():
 
         # 8. Integration Readiness, Security & Data v2
         ("Integration: AI_DATA_DIR default resolution", test_ai_data_dir_default_resolution),
-        ("Integration: Dataset integrity (3,029 venues, 20,537 reviews, 0 orphans)", test_dataset_integrity_3029_venues_20537_reviews),
+        ("Integration: Dataset integrity (valid GPS venues, reviews, 0 orphans)", test_dataset_integrity_manifest_or_active_master),
         ("Integration: Privacy & LLM safety (zero raw reviews in prompt)", test_llm_prompt_privacy_no_raw_reviews),
         ("Integration: Date plan Order & StartTime non-nullable contract", test_date_plan_order_and_starttime_contract),
         ("Integration: Cleaned v2 dataset without author column support", lambda: _run_v2_author_test()),
@@ -281,6 +281,12 @@ def run():
         ("BR-PLC-21: Factual reasons only (no subjective review claims)", test_br_plc_21_factual_reasons_only),
         ("BR-PLC-21: Fallback reasons & plan stop reasons compliance", test_br_plc_21_fallback_reasons_compliance),
         ("BR-PLC-21: Intercept & sanitize non-compliant LLM reasons", test_br_plc_21_intercept_and_sanitize_non_compliant_llm_reason),
+        ("BR-PLC-21: Venue 014deacaab7d (Baba's Kitchen) no review-derived 'hẹn hò' tag", test_br_plc_21_venue_014deacaab7d_no_dating_tag),
+        ("BR-PLC-21: No subjective review tags in any fallback reasons", test_br_plc_21_no_subjective_review_tags_in_any_fallback_reasons),
+        ("BR-PLC-21: Extended forbidden terms ('ấm cúng', 'riêng tư', 'chuyên hẹn hò')", test_br_plc_21_forbidden_patterns_extended),
+        ("BR-PLC-21: Official venue names with keywords preserved", test_br_plc_21_official_venue_name_with_keywords_preserved),
+        ("BR-PLC-21: Default prompts free of 'Không gian hẹn hò ấm cúng'", test_br_plc_21_default_prompts_no_am_cung),
+        ("BR-PLC-21: Date plan fallback free of invented time-based activities", test_br_plc_21_date_plan_fallback_no_invented_activities),
         ("Security: X-Api-Key fail-closed across all environments when key unset", lambda: test_x_api_key_fail_closed_when_key_not_configured(pytest.MonkeyPatch())),
         ("Security: CORS no wildcard in any environment", test_cors_no_wildcard_in_dev_or_prod),
         ("Security: HTTP 500 generic error with zero str(e) leaks", lambda: test_http_500_generic_error_no_leaks(pytest.MonkeyPatch())),

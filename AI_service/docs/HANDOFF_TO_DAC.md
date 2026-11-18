@@ -493,11 +493,89 @@ Có 2 phương thức linh hoạt:
 - Chính sách CORS: Loại bỏ hoàn toàn wildcard `*` trên mọi môi trường. Ở môi trường development chỉ cho phép các cổng localhost rõ ràng (3000, 5173, 5174, 5236, 7236).
 - **Sanitized HTTP 500:** Bắt mọi ngoại lệ chưa lường trước, log chi tiết stack trace trên server bằng logger nội bộ và chỉ trả về thông điệp an toàn cho client: `{"detail": "An internal server error occurred while processing your request."}`. Tuyệt đối không để lộ `str(e)` ra client.
 
-### 12.6. Tuân Thủ Quy Chuẩn Dữ Liệu BR-PLC-19 & BR-PLC-21
+### 12.6. Tuân Thủ Quy Chuẩn Dữ Liệu BR-PLC-19 & BR-PLC-21 (Cập Nhật Toàn Diện)
 - **BR-PLC-19 (Che giấu đánh giá bên ngoài):** Tuyệt đối không hiển thị review của bên thứ ba, điểm đánh giá tổng hợp hay số lượng review trong response (`rating: None`, `review_count: 0`). Không để rò rỉ điểm số Bayesian hay ABSA scores ra prompt của LLM hay lý do gợi ý.
-- **BR-PLC-21 (Lý do gợi ý khách quan):** Toàn bộ lý do gợi ý (`reason`) và điểm dừng lịch trình (`description`) chỉ dựa trên các thuộc tính khách quan đã xác thực (danh mục, khoảng giá xác thực, khoảng cách/quận, giờ mở cửa xác thực, món ăn/ẩm thực đặc trưng). Nghiêm cấm tuyệt đối các tuyên bố cảm tính suy diễn từ review ("lãng mạn", "view đẹp", "đánh giá cao", "yên tĩnh", "được thực khách yêu thích").
-- Hàm tra cứu review thô không sử dụng (`get_top_reviews_for_venue`) đã được gỡ bỏ hoàn toàn khỏi `rag/retriever.py`.
-- Đã loại bỏ địa điểm rác kiểm thử `prod_r_721119cc3541` ("Foody HCM" tại 244 Cống Quỳnh) và 5 reviews liên kết; bảo đảm 100% 0 orphan reviews.
+- **BR-PLC-21 (Lý do gợi ý khách quan):** Toàn bộ lý do gợi ý (`reason`) và điểm dừng lịch trình (`description`) chỉ dựa trên các thuộc tính khách quan đã xác thực (danh mục, khoảng giá xác thực, khoảng cách/quận, giờ mở cửa xác thực, món ăn/ẩm thực đặc trưng). Nghiêm cấm tuyệt đối các tuyên bố cảm tính suy diễn từ review ("lãng mạn", "view đẹp", "đánh giá cao", "yên tĩnh", "ấm cúng", "riêng tư", "chuyên hẹn hò").
+- **Sửa Triệt Để Tag "Hẹn Hò" (Bug 28 quán):**
+  - *Nguyên nhân gốc:* Script `build_venues_master.py` trước đây tự động sinh tag `"hẹn hò"` nếu `couple_score >= 0.75`. Khi gặp các quán không có `cuisine`, bộ sinh lý do đã lấy `tags[0]` nối vào câu dẫn đến lý do kỳ dị: `"Nhà hàng chuyên hẹn hò tại..."` (ví dụ quán Ấn Độ Baba's Kitchen `prod_r_014deacaab7d`).
+  - *Khắc phục tầng gốc:* Đã xóa bỏ hoàn toàn logic sinh tag từ aspect review và `couple_score` trong `build_venues_master.py`.
+  - *Khắc phục tầng RAG & Context:* `context_builder.py` lọc triệt để danh sách tag, tuyệt đối không cho các tag cảm tính (`hẹn hò`, `lãng mạn`, `view đẹp`, `yên tĩnh`, `riêng tư`, `ấm cúng`, `sang trọng`) đi vào prompt context của LLM hay candidate lookup.
+  - *Khắc phục tầng Parser & Fallback:* `build_factual_reason_for_venue` trong `response_parser.py` chỉ dùng tag món ăn/ẩm thực được phép; nếu thiếu thông tin ẩm thực, lý do chỉ nêu danh mục, quận, khoảng giá và giờ mở cửa xác thực (ví dụ Baba's Kitchen: `"Nhà hàng tại Quận 1 phù hợp với vị trí và tiêu chí lựa chọn."`).
+  - *Khắc phục Date Plan:* Gỡ bỏ triệt để các câu tự gán hoạt động theo giờ như `"thưởng thức đồ uống và trò chuyện"` hay `"dạo chơi và kết thúc lịch trình"`. Chuyển sang lý do di chuyển thực tế: `"Chặng tiếp nối tại {tên} ({loại hình}) tại {quận} theo lịch trình di chuyển thuận tiện."`.
+- **Phân Định Giữa Ranking Signals và User-Visible Reasons:**
+  - *Ranking Signals (Nội bộ thuật toán):* Các chỉ số `couple_score`, `romantic_pct`, `view_pct`, `quiet_pct`, `rating_bayes` tiếp tục được thuật toán TOPSIS sử dụng để xếp hạng tối ưu điểm số phù hợp hẹn hò. Thuật toán toán học không bị thay đổi.
+  - *User-Visible Reasons (Lý do hiển thị người dùng):* Tuyệt đối KHÔNG suy diễn rằng quán phù hợp hẹn hò chỉ vì `couple_score` cao. Lý do trả về người dùng phải 100% dựa trên thuộc tính khách quan có nguồn gốc xác thực.
+- **Bảo Vệ Tên Quán Hợp Lệ:** Bộ lọc `is_reason_compliant(reason, venue_name)` tự động che chắn tên thương hiệu chính thức của quán (ví dụ nếu quán tên là "Cà Phê Hẹn Hò" hoặc "Nhà Hàng Lãng Mạn"), tránh việc tên thương hiệu gây kích hoạt nhầm bộ lọc vi phạm.
+
+### 12.7. Hỗ Trợ Dataset V5 & Dynamic Manifest Validation
+- **Không Hardcode Số Lượng:** Bộ test tự động đã gỡ bỏ hoàn toàn việc hardcode con số 3.029 quán hay 20.537 reviews, đồng thời không thay bằng hardcode 3.024 / 20.517.
+- **Cơ Chế Dynamic Manifest (`manifest.json`):**
+  - Khi Đắc đóng gói bộ dữ liệu v5, kèm theo file `manifest.json` trong thư mục dữ liệu với cấu trúc chuẩn:
+    ```json
+    {
+      "dataset_version": "v5",
+      "total_venues": 3024,
+      "total_reviews": 20517,
+      "files": {
+        "venues_master.csv": {
+          "rows": 3024,
+          "sha256": "<SHA256_HEX>"
+        },
+        "reviews.csv": {
+          "rows": 20517,
+          "sha256": "<SHA256_HEX>"
+        }
+      }
+    }
+    ```
+  - Khi chạy kiểm thử với `AI_DATA_DIR` trỏ vào thư mục v5, hệ thống sẽ tự động đọc số lượng kỳ vọng và kiểm tra mã băm SHA-256 của từng file CSV.
+  - Nếu thiếu file manifest, bộ kiểm thử Data Integration sẽ báo lỗi rõ ràng `[MANIFEST_REQUIRED]` chứ không báo PASS giả.
+- **Phân Tách Kiểm Thử:**
+  - *Unit & Regression Tests (79 tests):* Chạy độc lập dữ liệu qua lệnh `pytest -m "not data_integration"` (100% PASS).
+  - *Data Integration Tests (9 tests):* Chạy kiểm toán toàn vẹn dữ liệu qua lệnh `pytest tests/test_data_integrity.py` (yêu cầu cấu hình `AI_DATA_DIR` trỏ tới thư mục chứa `manifest.json` và data v5).
+
+### 12.8. Kết Quả Rà Soát Tọa Độ Địa Điểm Nghi Ngờ (Geodata Audit Cho Đắc)
+Theo yêu cầu của Đắc, phân hệ AI Service đã tiến hành kiểm toán tọa độ độc lập (chỉ kiểm toán, tuyệt đối không sửa dữ liệu CSV) và phát hiện các trường hợp sai lệch địa lý quan trọng cần Đắc xử lý trong gói dữ liệu v6:
+
+#### A. Ba Quán Thảo Điền Bị Lỗi Tọa Độ (Trôi Về Trung Tâm Quận 1):
+| Venue ID | Tên Quán | Địa Chỉ Thực Tế | Quận/Huyện Đang Gán | Tọa Độ Hiện Tại (Lat, Lon) | Vị Trí Thực Tế Của Tọa Độ | Sai Lệch Địa Lý |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `prod_r_28c98843b807` | Village Romaine - Thảo Điền Village | 195 Nguyễn Văn Hưởng, P. Thảo Điền, Quận 2 | TP. Thủ Đức | `10.777124, 106.700260` | Phường Bến Nghé, Quận 1 (gần Vincom Đồng Khởi) | Cách Thảo Điền hơn **5.5 km** về phía trung tâm Quận 1! |
+| `prod_r_5355560380a0` | Lubu Restaurant - Thảo Điền | 97B Thảo Điền, Quận 2 | TP. Thủ Đức | `10.777544, 106.698808` | Phường Bến Nghé, Quận 1 (gần Nhà Thờ Đức Bà) | Cách Thảo Điền hơn **5.6 km** về phía trung tâm Quận 1! |
+| `prod_r_757ecb714966` | Ngon Restaurant - Thảo Điền Village | 195 Nguyễn Văn Hưởng, P. Thảo Điền, Quận 2 | TP. Thủ Đức | `10.775696, 106.701732` | Phường Bến Nghé, Quận 1 (gần Phố Đi Bộ Nguyễn Huệ) | Cách Thảo Điền hơn **5.5 km** về phía trung tâm Quận 1! |
+
+*Nhận định kỹ thuật:* Cả 3 quán này xuất phát từ nguồn `production_foody`. Khi thu thập ban đầu, crawler Foody đã gán tọa độ fallback mặc định của trung tâm TP.HCM (Quận 1) thay vì tọa độ thực tế tại Thảo Điền Village (khoảng `10.816, 106.732`). **Đề xuất Đắc: Cập nhật lại tọa độ thực tế hoặc loại bỏ trong dataset v6.**
+
+#### B. 20 Địa Điểm Nằm Ở Tỉnh Bình Dương Bị Gán Vào TP.HCM:
+Qua rà soát tọa độ ranh giới phía Bắc (vĩ độ > 11.1 hoặc các tuyến giáp ranh Bình Dương), phát hiện 20 địa điểm OSM thực tế thuộc **tỉnh Bình Dương** nhưng bị gán nhầm vào Củ Chi, Hóc Môn, Quận 12:
+
+1. **15 Quán Thuộc Huyện Dầu Tiếng, Bình Dương (Tuyến Đường Tỉnh DT744) Bị Gán Vào `Huyện Củ Chi`:**
+   - Trong tên quán có sẵn chữ `TT.Dầu Tiếng-Bình Dương` và tuyến đường `DT744` thuộc các xã Thanh Tuyền, Thanh An (Dầu Tiếng, Bình Dương, tọa độ từ 11.156 đến 11.177):
+     - `osm_7404133785`: CF-Diễm Vy-DT744–Bến Chùa- Thanh An-TT.Dầu Tiếng-Bình Dương (11.176902, 106.431516)
+     - `osm_7404149485`: CF-Trà My-DT74-Gò Mối- Thanh Tuyền-TT.Dầu Tiếng-Bình Dương (11.172495, 106.434688)
+     - `osm_7404149785`: CF-Moon-DT74-Gò Mối- Thanh Tuyền-TT.Dầu Tiếng-Bình Dương (11.168128, 106.436033)
+     - `osm_7404189985`: CF-Hiếu Thảo-DT744- Lâm Vồ- Thanh Tuyền-TT.Dầu Tiếng-Bình Dương (11.161469, 106.439706)
+     - `osm_7404193685`: QA-Thằng Bờm-DT744- Lâm Vồ- Thanh Tuyền-TT.Dầu Tiếng-Bình Dương (11.160960, 106.441846)
+     - `osm_7404193785`: CF-Nước Mía-DT744- Lâm Vồ- Thanh Tuyền-TT.Dầu Tiếng-Bình Dương (11.160922, 106.441902)
+     - `osm_7404232085`: CF-Kem Bo-DT744- Chợ- Thanh Tuyền-TT.Dầu Tiếng-Bình Dương (11.161326, 106.444912)
+     - `osm_7404282687`: QA-Hải Sản Bến Súc-DT744- Chợ- Thanh Tuyền-TT.Dầu Tiếng-Bình Dương (11.158155, 106.449285)
+     - `osm_7404282987`: CF-126-DT744- Chợ- Thanh Tuyền-TT.Dầu Tiếng-Bình Dương (11.157849, 106.449463)
+     - `osm_7404282988`: CF-18-DT744-Xóm Bến- Thanh Tuyền-TT.Dầu Tiếng-Bình Dương (11.156945, 106.449719)
+     - `osm_7404283185`: QA-Hoàng Gia-DT744- Chợ- Thanh Tuyền-TT.Dầu Tiếng-Bình Dương (11.159876, 106.448796)
+     - `osm_7404329385`: CF-Bin Bin-DT744-Xóm Bến- Thanh Tuyền-TT.Dầu Tiếng-Bình Dương (11.163167, 106.454356)
+     - `osm_7404329685`: CF-Thu Vân-DT744-Xóm Bến- Thanh Tuyền-TT.Dầu Tiếng-Bình Dương (11.163181, 106.454757)
+     - `osm_7404329885`: QA-Cô Nga-DT744-Xóm Bến- Thanh Tuyền-TT.Dầu Tiếng-Bình Dương (11.163046, 106.461584)
+     - `osm_7404336185`: CF-Thảo-DT74-Suối Cát- Thanh Tuyền-TT.Dầu Tiếng-Bình Dương (11.160947, 106.469586)
+2. **1 Quán Thuộc Khu Vực Bến Cát / Dầu Tiếng (Bình Dương) Bị Gán Vào `Huyện Củ Chi`:**
+   - `osm_5731903243`: cafe thảo nguyên (vĩ độ 11.165025, kinh độ 106.577766) nằm sâu trong địa phận tỉnh Bình Dương.
+3. **2 Quán Thuộc TP. Thuận An, Bình Dương Bị Gán Vào `Huyện Hóc Môn`:**
+   - `osm_4451809196`: Sữa đậu xanh Bình dương (10.980496, 106.653824)
+   - `osm_11841770551`: Gỏi đu đủ Ty Thy Bình Dương (10.983989, 106.654549)
+4. **2 Quán Thuộc TP. Thuận An, Bình Dương (QL13) Bị Gán Vào `Quận 12`:**
+   - `osm_4092040193`: Pizza Hut (10.987184, 106.664671)
+   - `osm_5333193823`: Whisk Cheese and Teas (10.988518, 106.664558)
+
+*Đề xuất Đắc:* Đây là bằng chứng rõ ràng (có tên đường, tên tỉnh và tọa độ nằm ngoài ranh giới TP.HCM). Đắc có thể đưa danh sách 20 quán này vào danh sách loại bỏ (hoặc lọc boundary TP.HCM) khi xuất bản dataset v6. Toàn bộ mã nguồn AI Service đã sẵn sàng thích ứng với số lượng mới mà không cần sửa code.
 
 ### 12.7. Danh Mục Cần Phối Hợp Kiểm Thử Hai Máy Với Đắc
 1. **Kiểm thử `AI_DATA_DIR`:** Đắc trỏ `AI_DATA_DIR` tới thư mục chứa bộ dữ liệu v2 unzipped trên máy Đắc và chạy `python tests/run_all_tests.py`.

@@ -52,11 +52,14 @@ def build_candidate_context(
         else:
             price_str = "Chưa có thông tin giá niêm yết"
 
-        # Cuisine & Tags (allowed factual attributes, strictly exclude subjective review claims)
+        # Cuisine & Tags (allowed factual attributes, strictly exclude review-derived claims & couple_score per BR-PLC-21)
         forbidden_words = (
-            "lãng mạn", "view đẹp", "tầm nhìn đẹp", "yên tĩnh", "riêng tư",
+            "hẹn hò", "lãng mạn", "view đẹp", "tầm nhìn đẹp", "yên tĩnh", "riêng tư",
             "đánh giá cao", "thực khách yêu thích", "được yêu thích", "phục vụ tốt",
-            "ấm cúng", "sang trọng", "view", "romantic", "quiet", "privacy"
+            "ấm cúng", "sang trọng", "view", "romantic", "quiet", "privacy", "chill",
+            "thơ mộng", "thân mật", "tinh tế", "chu đáo", "nhiệt tình", "thân thiện",
+            "ngon miệng", "tuyệt vời", "đậm đà", "chuẩn vị", "hẹn hò lý tưởng",
+            "điểm hẹn hò", "không gian hẹn hò"
         )
         cuisine = str(r.get("cuisine", "")).strip() if pd.notna(r.get("cuisine")) else ""
         clean_cuisine = cuisine if (cuisine and not any(f in cuisine.lower() for f in forbidden_words)) else ""
@@ -66,7 +69,7 @@ def build_candidate_context(
             if t.strip() and t.strip().lower() not in ("nan", "none", cat.lower())
             and not any(f in t.strip().lower() for f in forbidden_words)
         ]
-        tag_str = ", ".join(clean_tags[:4]) if clean_tags else (clean_cuisine if clean_cuisine else cat)
+        tag_str = ", ".join(clean_tags[:4]) if clean_tags else (clean_cuisine if clean_cuisine else "")
 
         # Opening hours (allowed factual attribute when available)
         hours = str(r.get("opening_hours", "")).strip() if pd.notna(r.get("opening_hours")) else ""
@@ -78,7 +81,7 @@ def build_candidate_context(
             "uuid": v_uuid,
             "name": name,
             "category": cat,
-            "cuisine": cuisine,
+            "cuisine": clean_cuisine,
             "tags": tag_str,
             "district": dist,
             "address": addr,
@@ -93,8 +96,8 @@ def build_candidate_context(
 
         dist_tag = f"[{dist}]" + (" (Quận lân cận)" if is_neighbor else "")
         info_parts = [f"Thể loại: {cat}", f"Khoảng giá: {price_str}"]
-        if tag_str:
-            info_parts.append(f"Ẩm thực/đặc trưng: {tag_str}")
+        if tag_str and tag_str.lower() != cat.lower():
+            info_parts.append(f"Ẩm thực/món: {tag_str}")
         if hours_str:
             info_parts.append(hours_str)
 

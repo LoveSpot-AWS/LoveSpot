@@ -202,22 +202,13 @@ def build_venues_master(source_dir: Optional[Path] = None, output_dir: Optional[
             aesthetic = int(t_data["aesthetic"]) if pd.notna(t_data.get("aesthetic")) else None
             reliable = int(t_data["reliable"]) if pd.notna(t_data.get("reliable")) else None
 
-        # Tags construction (derived from cuisine, category, aspects)
+        # Tags construction (strictly factual: category and cuisine/dish tags only per BR-PLC-21)
+        # Review-derived aspects (romantic, view, quiet, privacy) and couple_score are NOT converted to tags
         tags = []
         if pd.notna(r.get("category")):
             tags.append(str(r["category"]).strip().lower())
         if cuisines:
             tags.extend([c.strip().lower() for c in cuisines.split(",") if c.strip()])
-        if romantic_pct is not None and romantic_pct >= 0.70:
-            tags.append("lãng mạn")
-        if view_pct is not None and view_pct >= 0.70:
-            tags.append("view đẹp")
-        if quiet_pct is not None and quiet_pct >= 0.70:
-            tags.append("yên tĩnh")
-        if privacy_pct is not None and privacy_pct >= 0.70:
-            tags.append("riêng tư")
-        if couple_score is not None and couple_score >= 0.75:
-            tags.append("hẹn hò")
 
         rec = {
             "venue_id": sid,

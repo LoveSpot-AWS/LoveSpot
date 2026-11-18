@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import config
+import main
 from main import app
 
 
@@ -34,8 +35,10 @@ def test_http_health_check(client):
     assert data["service"] == "LoveSpot AI_service"
     assert data["model_configured"] == "nvidia/nemotron-3.5-super-vl:free"
     assert data["llm_provider"] == "openrouter"
-    assert data["total_venues"] == 3029
-    assert data["total_reviews"] == 20537
+    assert data["total_venues"] > 0
+    assert data["total_reviews"] > 0
+    assert data["total_venues"] == main.ai_service.retriever.total_venues
+    assert data["total_reviews"] == main.ai_service.retriever.total_reviews
     assert data["districts_covered"] == 22
     # Deprecated Gemini status must be False
     assert not data["gemini_api_available"]

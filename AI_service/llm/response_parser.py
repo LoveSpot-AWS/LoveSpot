@@ -17,23 +17,37 @@ import pandas as pd
 # Patterns forbidden by BR-PLC-19 and BR-PLC-21
 FORBIDDEN_REASON_PATTERNS = [
     re.compile(r"đánh giá cao", re.IGNORECASE),
-    re.compile(r"thực khách yêu thích", re.IGNORECASE),
-    re.compile(r"được yêu thích", re.IGNORECASE),
-    re.compile(r"lãng mạn", re.IGNORECASE),
-    re.compile(r"view đẹp|tầm nhìn đẹp", re.IGNORECASE),
-    re.compile(r"yên tĩnh", re.IGNORECASE),
-    re.compile(r"phục vụ tốt|phục vụ chu đáo", re.IGNORECASE),
+    re.compile(r"thực khách yêu thích|được (nhiều )?thực khách yêu thích|được yêu thích", re.IGNORECASE),
+    re.compile(r"lãng mạn|romantic", re.IGNORECASE),
+    re.compile(r"view đẹp|tầm nhìn đẹp|view đỉnh|view thoáng", re.IGNORECASE),
+    re.compile(r"yên tĩnh|quiet", re.IGNORECASE),
+    re.compile(r"riêng tư|privacy", re.IGNORECASE),
+    re.compile(r"ấm cúng|ấm áp|cozy", re.IGNORECASE),
+    re.compile(r"sang trọng|luxury", re.IGNORECASE),
+    re.compile(r"phục vụ tốt|phục vụ chu đáo|phục vụ tận tình|nhân viên nhiệt tình|thân thiện", re.IGNORECASE),
+    re.compile(r"chuyên hẹn hò|hợp hẹn hò|phù hợp hẹn hò|thích hợp hẹn hò|không gian hẹn hò|lý tưởng cho hẹn hò|buổi hẹn hò|chuyên về hẹn hò", re.IGNORECASE),
+    re.compile(r"thưởng thức đồ uống và trò chuyện|dạo chơi và kết thúc lịch trình", re.IGNORECASE),
+    re.compile(r"chill|thơ mộng|thân mật|tinh tế", re.IGNORECASE),
+    re.compile(r"ngon miệng|tuyệt vời|chuẩn vị|đậm đà", re.IGNORECASE),
     re.compile(r"điểm tổng hợp", re.IGNORECASE),
     re.compile(r"\b\d+(\.\d+)?/10\b"),
+    re.compile(r"\b\d+(\.\d+)?\s*(sao|star)\b", re.IGNORECASE),
 ]
 
 
-def is_reason_compliant(reason: str) -> bool:
-    """Check if reason strictly complies with BR-PLC-19 and BR-PLC-21."""
+def is_reason_compliant(reason: str, venue_name: Optional[str] = None) -> bool:
+    """Check if reason strictly complies with BR-PLC-19 and BR-PLC-21.
+
+    If venue_name is provided, its official literal brand name is masked so official names
+    containing keywords (e.g. 'Cà Phê Lãng Mạn') do not trigger false rejections.
+    """
     if not reason or not reason.strip():
         return False
+    check_text = reason
+    if venue_name and venue_name.strip():
+        check_text = check_text.replace(venue_name.strip(), "[OFFICIAL_VENUE_NAME]")
     for pat in FORBIDDEN_REASON_PATTERNS:
-        if pat.search(reason):
+        if pat.search(check_text):
             return False
     return True
 
@@ -46,7 +60,7 @@ def build_factual_reason_for_venue(venue_data: dict) -> str:
     - Factual price range (if verified)
     - District / neighbor geographic proximity
     - Factual opening hours (if verified)
-    - Cuisine / dish tags (if present)
+    - Cuisine / dish tags (if present and factual, strictly excluding review-derived claims)
     """
     name = str(venue_data.get("name", "Địa điểm")).strip()
     cat = str(venue_data.get("category", "ẩm thực")).strip()
@@ -71,11 +85,13 @@ def build_factual_reason_for_venue(venue_data: dict) -> str:
     hours = str(venue_data.get("opening_hours", "")).strip() if pd.notna(venue_data.get("opening_hours")) else ""
     has_hours = bool(hours and hours.lower() not in ("nan", "none", ""))
 
-    # Clean tags / cuisine - strictly exclude subjective review terms (BR-PLC-21)
+    # Clean tags / cuisine - strictly exclude subjective review & couple_score terms (BR-PLC-21)
     forbidden_tag_words = (
-        "lãng mạn", "view đẹp", "tầm nhìn đẹp", "yên tĩnh", "riêng tư",
+        "hẹn hò", "lãng mạn", "view đẹp", "tầm nhìn đẹp", "yên tĩnh", "riêng tư",
         "đánh giá cao", "thực khách yêu thích", "được yêu thích", "phục vụ tốt",
-        "ấm cúng", "sang trọng", "view", "romantic", "quiet", "privacy"
+        "ấm cúng", "sang trọng", "view", "romantic", "quiet", "privacy",
+        "chill", "thơ mộng", "thân mật", "tinh tế", "chu đáo", "nhiệt tình",
+        "thân thiện", "ngon miệng", "tuyệt vời", "đậm đà", "chuẩn vị"
     )
     raw_tags = str(venue_data.get("tags", "")).strip() if pd.notna(venue_data.get("tags")) else ""
     clean_tags = [
@@ -86,11 +102,15 @@ def build_factual_reason_for_venue(venue_data: dict) -> str:
     clean_cuisine = (
         cuisine if (cuisine and not any(f in cuisine.lower() for f in forbidden_tag_words)) else ""
     )
-    tag_label = clean_cuisine if clean_cuisine else (clean_tags[0] if clean_tags else "")
 
     parts = []
-    if tag_label:
-        parts.append(f"{cat_vn} chuyên {tag_label} tại {dist}")
+    if clean_cuisine:
+        if "ẩm thực" in clean_cuisine.lower() or "món" in clean_cuisine.lower():
+            parts.append(f"{cat_vn} chuyên {clean_cuisine} tại {dist}")
+        else:
+            parts.append(f"{cat_vn} chuyên ẩm thực {clean_cuisine} tại {dist}")
+    elif clean_tags:
+        parts.append(f"{cat_vn} với đặc trưng {clean_tags[0]} tại {dist}")
     else:
         parts.append(f"{cat_vn} tại {dist}")
 
@@ -184,10 +204,11 @@ def parse_and_validate_suggestions(
 
         seen_ids.add(pid)
         reason = str(item.get("reason", "")).strip()
+        c_info = candidate_lookup.get(pid, {}) if candidate_lookup else {}
+        c_name = str(c_info.get("name", "")).strip()
 
         # BR-PLC-21 & BR-PLC-19: Enforce factual compliance
-        if not is_reason_compliant(reason):
-            c_info = candidate_lookup.get(pid, {}) if candidate_lookup else {}
+        if not is_reason_compliant(reason, c_name):
             reason = build_factual_reason_for_venue(c_info)
 
         validated.append({
@@ -243,17 +264,17 @@ def parse_and_validate_plan(
 
         seen_ids.add(pid)
         reason = str(stop.get("reason", "")).strip()
+        c_info = candidate_lookup.get(pid, {}) if candidate_lookup else {}
+        c_name = str(c_info.get("name", "Điểm hẹn")).strip()
+        c_cat = str(c_info.get("category", "ẩm thực")).strip()
+        c_dist = str(c_info.get("district", "TP.HCM")).strip()
 
         # BR-PLC-21 & BR-PLC-19: Enforce factual compliance for stops
-        if not is_reason_compliant(reason):
-            c_info = candidate_lookup.get(pid, {}) if candidate_lookup else {}
-            c_name = str(c_info.get("name", "Điểm hẹn")).strip()
-            c_cat = str(c_info.get("category", "ẩm thực")).strip()
-            c_dist = str(c_info.get("district", "TP.HCM")).strip()
+        if not is_reason_compliant(reason, c_name):
             if idx == 0:
                 reason = f"Khởi đầu lịch trình tại {c_name} ({c_cat}) tại {c_dist}."
             else:
-                reason = f"Chặng tiếp nối tại {c_name} ({c_cat}) tại {c_dist} theo lịch trình."
+                reason = f"Chặng tiếp nối tại {c_name} ({c_cat}) tại {c_dist} theo lịch trình di chuyển thuận tiện."
 
         validated_stops.append({
             "stop_order": len(validated_stops) + 1,
@@ -316,10 +337,10 @@ def generate_fallback_plan(
         "is_fixed": True,
     })
 
-    # Additional stops from TOPSIS satellites
+    # Additional stops from TOPSIS satellites (time slots with factual reasons per BR-PLC-21)
     time_slots = [
-        ("19:50", "21:15", "thưởng thức đồ uống và trò chuyện"),
-        ("21:30", "22:30", "dạo chơi và kết thúc lịch trình"),
+        ("19:50", "21:15"),
+        ("21:30", "22:30"),
     ]
 
     needed = stops - 1
@@ -331,13 +352,13 @@ def generate_fallback_plan(
         s_dist = str(s_row.get("district", "")).strip()
         s_cat = str(s_row.get("category", "ẩm thực")).strip()
 
-        slot_start, slot_end, action = time_slots[min(i, len(time_slots) - 1)]
+        slot_start, slot_end = time_slots[min(i, len(time_slots) - 1)]
         stops_list.append({
             "stop_order": len(stops_list) + 1,
             "place_id": s_id,
             "scheduled_start_time": slot_start,
             "scheduled_end_time": slot_end,
-            "reason": f"Chặng tiếp nối tại {s_name} ({s_cat}) tại {s_dist} để {action}.",
+            "reason": f"Chặng tiếp nối tại {s_name} ({s_cat}) tại {s_dist} theo lịch trình di chuyển thuận tiện.",
             "is_fixed": False,
         })
 

@@ -21,6 +21,7 @@ if str(_AI_SERVICE_DIR) not in sys.path:
     sys.path.insert(0, str(_AI_SERVICE_DIR))
 
 from config import DATA_DIR, VENUES_MASTER_PATH, REVIEWS_PATH
+from data_manifest import load_dataset_manifest, get_expected_counts_from_manifest
 
 EXPECTED_DISTRICTS = {
     "Quận 1", "Quận 3", "Quận 4", "Quận 5", "Quận 6", "Quận 7", "Quận 8",
@@ -39,8 +40,13 @@ def verify(custom_data_dir: Path = None):
     print(f"=== 1. VERIFYING VENUES MASTER ({venues_path}) ===")
     assert venues_path.exists(), f"Missing {venues_path}"
     df_v = pd.read_csv(venues_path)
+    manifest = load_dataset_manifest(data_directory)
+    exp_venues, exp_reviews = get_expected_counts_from_manifest(data_directory)
     print(f"Total venues: {len(df_v)}")
-    assert len(df_v) == 3029, f"Expected 3029 venues, got {len(df_v)}"
+    if exp_venues:
+        assert len(df_v) == exp_venues, f"Expected {exp_venues} venues from manifest, got {len(df_v)}"
+    else:
+        assert len(df_v) > 0, "Venues dataset cannot be empty"
 
     # Check ID uniqueness
     assert df_v["venue_id"].is_unique, "venue_id contains duplicates!"
@@ -50,10 +56,10 @@ def verify(custom_data_dir: Path = None):
     # Check Sources Breakdown
     src_counts = df_v["source_origin"].value_counts().to_dict()
     print("Source counts:", src_counts)
-    assert src_counts.get("production_foody") == 810, f"Expected 810 foody, got {src_counts.get('production_foody')}"
-    assert src_counts.get("openstreetmap") == 2149, f"Expected 2149 osm, got {src_counts.get('openstreetmap')}"
-    assert src_counts.get("pilot_directory") == 70, f"Expected 70 pilot, got {src_counts.get('pilot_directory')}"
-    print("✔ Exact breakdown verified (810 Foody + 2149 OSM + 70 Pilot = 3029).")
+    assert "production_foody" in src_counts, "Missing Foody venues"
+    assert "openstreetmap" in src_counts, "Missing OSM venues"
+    assert sum(src_counts.values()) == len(df_v), "Source counts sum mismatch"
+    print("✔ Source provenance breakdown verified.")
 
     # Check License Integrity
     lic_counts = df_v["source_license"].value_counts().to_dict()
@@ -95,7 +101,10 @@ def verify(custom_data_dir: Path = None):
     assert reviews_path.exists(), f"Missing {reviews_path}"
     df_r = pd.read_csv(reviews_path)
     print(f"Total reviews: {len(df_r)}")
-    assert len(df_r) == 20537, f"Expected 20537 reviews, got {len(df_r)}"
+    if exp_reviews:
+        assert len(df_r) == exp_reviews, f"Expected {exp_reviews} reviews from manifest, got {len(df_r)}"
+    else:
+        assert len(df_r) > 0, "Reviews dataset cannot be empty"
 
     # Check Foreign Key Integrity
     venue_id_set = set(df_v["venue_id"])

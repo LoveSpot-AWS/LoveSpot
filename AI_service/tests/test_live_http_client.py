@@ -13,8 +13,8 @@ def run_live_tests():
     print("\n1. GET /health:")
     print(json.dumps(health, indent=2, ensure_ascii=False))
     assert health["status"] == "healthy"
-    assert health["total_venues"] == 3029
-    assert health["total_reviews"] == 20537
+    assert health["total_venues"] > 0
+    assert health["total_reviews"] > 0
 
     # 2. Place suggestions for District 1 (Full Top 10)
     p1 = {

@@ -366,7 +366,8 @@ class LoveSpotAiService:
 
             # BR-PLC-21: Enforce factual reasons without review-derived claims
             reason_str = item["reason"]
-            if not is_reason_compliant(reason_str):
+            v_name = str(v_data.get("name", ""))
+            if not is_reason_compliant(reason_str, v_name):
                 v_dict = v_data.to_dict() if hasattr(v_data, "to_dict") else dict(v_data)
                 reason_str = build_factual_reason_for_venue(v_dict)
 
@@ -504,7 +505,8 @@ class LoveSpotAiService:
 
             # BR-PLC-21: Enforce factual reasons without review-derived claims
             reason_str = item["reason"]
-            if not is_reason_compliant(reason_str):
+            v_name = str(v_data.get("name", ""))
+            if not is_reason_compliant(reason_str, v_name):
                 v_dict = v_data.to_dict() if hasattr(v_data, "to_dict") else dict(v_data)
                 reason_str = build_factual_reason_for_venue(v_dict)
 
@@ -674,15 +676,15 @@ class LoveSpotAiService:
             s_start = current_time
             s_end = add_minutes_to_time(s_start, duration)
 
+            v_name = str(v_info.get("name", "Điểm hẹn")).strip()
+            v_cat = str(v_info.get("category", "ẩm thực")).strip()
+            v_dist = str(v_info.get("district", anchor_dist)).strip()
             reason_str = s["reason"]
-            if not is_reason_compliant(reason_str):
-                v_name = str(v_info.get("name", "Điểm hẹn")).strip()
-                v_cat = str(v_info.get("category", "ẩm thực")).strip()
-                v_dist = str(v_info.get("district", anchor_dist)).strip()
+            if not is_reason_compliant(reason_str, v_name):
                 if idx == 0:
                     reason_str = f"Khởi đầu lịch trình tại {v_name} ({v_cat}) tại {v_dist}."
                 else:
-                    reason_str = f"Chặng tiếp nối tại {v_name} ({v_cat}) tại {v_dist} theo lịch trình."
+                    reason_str = f"Chặng tiếp nối tại {v_name} ({v_cat}) tại {v_dist} theo lịch trình di chuyển thuận tiện."
 
             stop_items.append(
                 PlanStopItem(
@@ -833,15 +835,15 @@ class LoveSpotAiService:
             lat = float(c_info["latitude"]) if pd.notna(c_info.get("latitude")) else None
             lon = float(c_info["longitude"]) if pd.notna(c_info.get("longitude")) else None
 
+            c_name = str(c_info.get("name", "Điểm hẹn")).strip()
+            c_cat = str(c_info.get("category", "ẩm thực")).strip()
+            c_dist = str(c_info.get("district", target_dist)).strip()
             reason_str = s["reason"]
-            if not is_reason_compliant(reason_str):
-                c_name = str(c_info.get("name", "Điểm hẹn")).strip()
-                c_cat = str(c_info.get("category", "ẩm thực")).strip()
-                c_dist = str(c_info.get("district", target_dist)).strip()
+            if not is_reason_compliant(reason_str, c_name):
                 if idx == 0:
                     reason_str = f"Khởi đầu lịch trình tại {c_name} ({c_cat}) tại {c_dist}."
                 else:
-                    reason_str = f"Chặng tiếp nối tại {c_name} ({c_cat}) tại {c_dist} theo lịch trình."
+                    reason_str = f"Chặng tiếp nối tại {c_name} ({c_cat}) tại {c_dist} theo lịch trình di chuyển thuận tiện."
 
             stop_items.append(
                 PlanStopItem(
