@@ -42,6 +42,26 @@ AI là service FastAPI riêng `AI_service` (quyết định 17/11/2026, thay quy
 - [ ] `AI_service`: câu lý do không trích review, điểm của nguồn ngoài (BR-PLC-19, BR-PLC-21); trao đổi với nhóm AI.
 - [ ] Bảng `profiles`, `ai_suggestion_results` chưa có trong ERD bản 12 (cấu trúc chưa chốt); làm khi chốt dữ liệu phân tích người dùng.
 
+## Dữ liệu quán (sau gói v5)
+
+Gói v5 (3.024 quán, 20.517 review) chốt cho giai đoạn test (18/11/2026): không lọc thêm, không đóng gói bản mới. Các quán dưới
+đây nghi sai tọa độ hoặc nằm ngoài TP.HCM; chờ nhóm AI kiểm rồi gom một lượt vào bản sau (thêm vào `data/exclude-venues.json` kèm lý
+do, hoặc sửa tọa độ ở nguồn). Máy đã nạp gói thì ẩn bằng chức năng Staff như 6 quán của v5.
+
+- [ ] 3 quán Thảo Điền (Quận 2, nay TP. Thủ Đức), tọa độ cách tọa độ dự phòng sát 244 Cống Quỳnh, Quận 1 khoảng 213–287 m:
+  `prod_r_757ecb714966` (Ngon Restaurant - Thảo Điền Village), `prod_r_28c98843b807` (Village Romaine - Thảo Điền Village),
+  `prod_r_5355560380a0`. Hai quán đầu đã hiện trong gợi ý khu vực Quận 1 khi chạy thử web (18/11/2026), plan tính đường đi 0,1 km từ
+  quán Quận 1 sang quán Quận 2.
+- [ ] 15 quán OSM ở thị trấn Dầu Tiếng, Bình Dương (tên có "TT.Dầu Tiếng-Bình Dương", gán nhầm Huyện Củ Chi, vĩ độ 11,16–11,18):
+  `osm_7404133785`, `osm_7404149485`, `osm_7404149785`, `osm_7404189985`, `osm_7404193685`, `osm_7404193785`, `osm_7404232085`,
+  `osm_7404282687`, `osm_7404282987`, `osm_7404282988`, `osm_7404283185`, `osm_7404329385`, `osm_7404329685`, `osm_7404329885`,
+  `osm_7404336185`.
+- [ ] 3 quán OSM nghi thuộc Bình Dương (vĩ độ 10,98–10,99, địa chỉ "Đại lộ Bình Dương" hoặc tên có "Bình Dương"):
+  `osm_11841770551` (gán Huyện Hóc Môn), `osm_4092040193`, `osm_5333193823` (gán Quận 12).
+- [ ] Khi đóng gói bản sau: `test_data_integrity.py`, `data_manifest.py` của nhóm AI (`e31d5de`) đọc `files` trong `manifest.json` như
+  object theo tên file, còn `data/manifest.json` là mảng `{path, ...}`: 4 bài kiểm dữ liệu lỗi `'list' object has no attribute 'get'`.
+  Thống nhất một định dạng với nhóm AI trước khi đóng gói.
+
 ## Khi chốt cấu trúc open_hours
 
 - [ ] Đặt chỗ: kiểm giờ hẹn nằm trong giờ mở cửa của quán (hiện chỉ kiểm BR-BKG-17).
