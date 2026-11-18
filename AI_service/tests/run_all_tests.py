@@ -5,6 +5,18 @@ Can be run with standard Python without external test runners:
 """
 import sys
 from pathlib import Path
+try:
+    import pytest
+except ImportError:
+    class DummyMonkeyPatch:
+        def setattr(self, target, name, value):
+            setattr(target, name, value)
+        def delenv(self, name, raising=True):
+            import os
+            os.environ.pop(name, None)
+    class DummyPytest:
+        MonkeyPatch = DummyMonkeyPatch
+    pytest = DummyPytest()
 
 # Setup path
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -63,12 +75,11 @@ from tests.test_http_endpoints import (
     test_http_place_suggestions_can_gio_expansion,
     test_http_place_suggestions_couple_budget_resolution,
     test_http_date_plans_generation,
-    client as http_client_fixture,
 )
 from tests.test_deduplication import (
     test_gio_long_coffee_deduplicated_in_can_gio,
     test_deduplicate_physical_venues_logic,
-    test_raw_master_data_remains_3030,
+    test_raw_master_data_remains_3029,
 )
 from tests.test_itinerary_feasibility import (
     test_transit_buffer_calculation,
@@ -84,7 +95,17 @@ from tests.test_integration_readiness import (
     test_ai_data_dir_default_resolution,
     test_llm_prompt_privacy_no_raw_reviews,
     test_date_plan_order_and_starttime_contract,
-    test_dataset_integrity_3030_venues_20542_reviews,
+    test_dataset_integrity_3029_venues_20537_reviews,
+    test_br_plc_19_no_external_ratings_in_response,
+    test_br_plc_19_no_rating_signals_in_prompt,
+    test_br_plc_21_factual_reasons_only,
+    test_br_plc_21_fallback_reasons_compliance,
+    test_br_plc_21_intercept_and_sanitize_non_compliant_llm_reason,
+    test_x_api_key_fail_closed_when_key_not_configured,
+    test_cors_no_wildcard_in_dev_or_prod,
+    test_http_500_generic_error_no_leaks,
+    test_unused_get_top_reviews_removed,
+    test_foody_hcm_removed_integrity,
 )
 import tempfile
 import config
@@ -106,7 +127,7 @@ def _run_v2_author_test():
         v2_df.to_csv(tmp_path / "reviews.csv", index=False)
 
         retriever = VenueRetriever(venues_path=tmp_path / "venues_master.csv", reviews_path=tmp_path / "reviews.csv")
-        assert retriever.total_venues == 3030
+        assert retriever.total_venues == 3029
         assert retriever.total_reviews == 1
         assert "author" not in retriever.df_reviews.columns
         service = LoveSpotAiService(retriever=retriever)
@@ -118,6 +139,7 @@ def _run_x_api_key_test(client):
     old_key = config.AI_SERVICE_API_KEY
     try:
         config.AI_SERVICE_API_KEY = "test-secret-runner-key"
+
         # 1. Missing key -> 401
         r1 = client.post("/v1/place-suggestions", json={"district": "Quận 1", "limit": 2})
         assert r1.status_code == 401, f"Expected 401, got {r1.status_code}"
@@ -129,6 +151,11 @@ def _run_x_api_key_test(client):
         # 3. Valid key -> 200
         r3 = client.post("/v1/place-suggestions", json={"district": "Quận 1", "limit": 2}, headers={"X-Api-Key": "test-secret-runner-key"})
         assert r3.status_code == 200, f"Expected 200, got {r3.status_code}"
+
+        # 4. Fail-closed when key unconfigured -> 401
+        config.AI_SERVICE_API_KEY = ""
+        r4 = client.post("/v1/place-suggestions", json={"district": "Quận 1", "limit": 2}, headers={"X-Api-Key": "any-key"})
+        assert r4.status_code == 401, f"Expected 401 fail-closed, got {r4.status_code}"
     finally:
         config.AI_SERVICE_API_KEY = old_key
 
@@ -154,14 +181,14 @@ def _run_demo_policy_test(client):
 def run():
     tests = [
         # 1. Data Integrity & Provenance
-        ("Data Integrity: 3,030 venues and unique IDs", test_master_venues_count_and_uniqueness),
+        ("Data Integrity: 3,029 venues and unique IDs", test_master_venues_count_and_uniqueness),
         ("Data Integrity: Source & License breakdown", test_data_source_and_license_breakdown),
         ("Data Integrity: No fabricated scores for OSM", test_no_fabricated_scores_for_osm),
         ("Data Integrity: Authentic Foody ABSA & Bayesian", test_authentic_foody_absa_and_reviews),
-        ("Data Integrity: 20,542 reviews with 0 orphans", test_reviews_integrity),
+        ("Data Integrity: 20,537 reviews with 0 orphans", test_reviews_integrity),
         ("Data Integrity: Missing data transparency flags", test_missing_data_transparency_flags),
-        ("Data Integrity: Foody 793 vs 811 explanation (18 zero-review venues)", test_foody_venues_without_reviews_explanation),
-        ("Data Integrity: UUID v5 determinism & stability across 3,030 venues", test_uuid_v5_determinism_and_stability),
+        ("Data Integrity: Foody 792 vs 810 explanation (18 zero-review venues)", test_foody_venues_without_reviews_explanation),
+        ("Data Integrity: UUID v5 determinism & stability across 3,029 venues", test_uuid_v5_determinism_and_stability),
 
         # 2. District Filter & Spatial Adjacency
         ("District Filter: Normalization & aliases", test_district_normalization_and_aliases),
@@ -170,7 +197,7 @@ def run():
         ("District Filter: 7 primary candidates (+ 3 neighbors)", test_district_filter_seven_primary_candidates),
         ("District Filter: 3 primary candidates (+ 7 neighbors)", test_district_filter_three_primary_candidates),
         ("District Filter: Remote district (< 10 total, no fake venues)", test_district_filter_sparse_district_no_fake_venues),
-        ("District Filter (Real Master): District 1 (143 venues, strictly no neighbors)", test_real_master_district_1_abundant),
+        ("District Filter (Real Master): District 1 (142 venues, strictly no neighbors)", test_real_master_district_1_abundant),
         ("District Filter (Real Master): Can Gio (4 venues, supplemented from Nha Be)", test_real_master_can_gio_supplemented_by_nha_be),
 
         # 3. TOPSIS & Fair Ranking
@@ -204,9 +231,12 @@ def run():
     from main import app
     from fastapi.testclient import TestClient
     http_client = TestClient(app)
+    # Set test API key on http_client for endpoints requiring auth
+    config.AI_SERVICE_API_KEY = "test-shared-key-123"
+    http_client.headers.update({"X-Api-Key": "test-shared-key-123"})
 
     http_tests = [
-        ("HTTP Endpoint: GET /health (status, 3030 venues, 20542 reviews)", lambda: test_http_health_check(http_client)),
+        ("HTTP Endpoint: GET /health (status, 3029 venues, 20537 reviews)", lambda: test_http_health_check(http_client)),
         ("HTTP Endpoint: POST /v1/place-suggestions (District 1, UUID v5, 10 places)", lambda: test_http_place_suggestions_district_1(http_client)),
         ("HTTP Endpoint: POST /v1/place-suggestions (Can Gio, expansion to Nha Be)", lambda: test_http_place_suggestions_can_gio_expansion(http_client)),
         ("HTTP Endpoint: POST /v1/place-suggestions (Couple budget split)", lambda: test_http_place_suggestions_couple_budget_resolution(http_client)),
@@ -224,7 +254,7 @@ def run():
         # 5. Physical Deduplication
         ("Deduplication: Gio long coffee deduplicated in Can Gio", test_gio_long_coffee_deduplicated_in_can_gio),
         ("Deduplication: Deduplicate physical venues logic (chains preserved)", test_deduplicate_physical_venues_logic),
-        ("Deduplication: Raw master data preserved at 3030 venues", test_raw_master_data_remains_3030),
+        ("Deduplication: Raw master data preserved at 3029 venues", test_raw_master_data_remains_3029),
 
         # 6. Itinerary Feasibility
         ("Feasibility: Transit buffer calculation based on Saigon distance", test_transit_buffer_calculation),
@@ -238,12 +268,24 @@ def run():
 
         # 8. Integration Readiness, Security & Data v2
         ("Integration: AI_DATA_DIR default resolution", test_ai_data_dir_default_resolution),
-        ("Integration: Dataset integrity (3,030 venues, 20,542 reviews, 0 orphans)", test_dataset_integrity_3030_venues_20542_reviews),
+        ("Integration: Dataset integrity (3,029 venues, 20,537 reviews, 0 orphans)", test_dataset_integrity_3029_venues_20537_reviews),
         ("Integration: Privacy & LLM safety (zero raw reviews in prompt)", test_llm_prompt_privacy_no_raw_reviews),
         ("Integration: Date plan Order & StartTime non-nullable contract", test_date_plan_order_and_starttime_contract),
         ("Integration: Cleaned v2 dataset without author column support", lambda: _run_v2_author_test()),
         ("Integration: X-Api-Key authentication validation", lambda: _run_x_api_key_test(http_client)),
         ("Integration: Demo endpoint disabled outside development", lambda: _run_demo_policy_test(http_client)),
+
+        # 9. BR-PLC-19, BR-PLC-21, Fail-Closed & Error Handling
+        ("BR-PLC-19: No external rating or review count in suggestions response", test_br_plc_19_no_external_ratings_in_response),
+        ("BR-PLC-19: No rating signals or summary scores in prompt", test_br_plc_19_no_rating_signals_in_prompt),
+        ("BR-PLC-21: Factual reasons only (no subjective review claims)", test_br_plc_21_factual_reasons_only),
+        ("BR-PLC-21: Fallback reasons & plan stop reasons compliance", test_br_plc_21_fallback_reasons_compliance),
+        ("BR-PLC-21: Intercept & sanitize non-compliant LLM reasons", test_br_plc_21_intercept_and_sanitize_non_compliant_llm_reason),
+        ("Security: X-Api-Key fail-closed across all environments when key unset", lambda: test_x_api_key_fail_closed_when_key_not_configured(pytest.MonkeyPatch())),
+        ("Security: CORS no wildcard in any environment", test_cors_no_wildcard_in_dev_or_prod),
+        ("Security: HTTP 500 generic error with zero str(e) leaks", lambda: test_http_500_generic_error_no_leaks(pytest.MonkeyPatch())),
+        ("Clean Code: Unused get_top_reviews_for_venue removed", test_unused_get_top_reviews_removed),
+        ("Data Integrity: Foody HCM removed and 0 orphans verified", test_foody_hcm_removed_integrity),
     ]
 
     for name, fn in tests + e2e_tests + http_tests + qa_tests:

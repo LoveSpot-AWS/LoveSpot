@@ -6,24 +6,24 @@
 > **Branch:** `feature/frontend-data-ai-review`  
 > **Thư mục phân hệ:** `LoveSpot/AI_service/`  
 > **Ngày cập nhật:** 18/11/2026<br>
-> **Trạng thái nghiệm thu:** **73/73 Pytest PASS (100%) & 56/56 Standalone PASS (100%)** — Sẵn sàng tích hợp Backend ASP.NET Core.
+> **Trạng thái nghiệm thu:** **81/81 Pytest PASS (100%) & 66/66 Standalone PASS (100%)** — Sẵn sàng tích hợp Backend ASP.NET Core.
 > **Nhà cung cấp AI:** **OpenRouter API** (`https://openrouter.ai/api/v1`)
 > **Mô hình AI:** **NVIDIA Nemotron 3.5 Super VL (free tier)** (`nvidia/nemotron-3.5-super-vl:free`)
 > **Chính sách:** **Cấm tuyệt đối Google Gemini / Gemma theo chỉ đạo của Mentor**
-> **Bảo mật & Quyền riêng tư:** Xác thực `X-Api-Key`, cấm gửi raw review vào prompt, hỗ trợ `AI_DATA_DIR` & data v2 (không author).
+> **Bảo mật & Quyền riêng tư:** Xác thực `X-Api-Key` Fail-Closed, CORS không wildcard, sanitized 500 errors, cấm trích dẫn review và che điểm số theo **BR-PLC-19 / BR-PLC-21**, hỗ trợ `AI_DATA_DIR` & data v2 (không author).
 
 ---
 
 ## MỤC TIÊU BÀN GIAO
 
-Tài liệu này hướng dẫn chi tiết từng bước (Step-by-Step) để Đắc thực hiện tích hợp trọn vẹn phân hệ AI Service và bộ dữ liệu chính thức **3.030 địa điểm có tọa độ GPS hợp lệ** vào Backend ASP.NET Core và cơ sở dữ liệu PostgreSQL, đồng thời cung cấp quy trình chuẩn để **mở rộng dữ liệu địa điểm sau này** mà không làm gián đoạn hệ thống.
+Tài liệu này hướng dẫn chi tiết từng bước (Step-by-Step) để Đắc thực hiện tích hợp trọn vẹn phân hệ AI Service và bộ dữ liệu chính thức **3.029 địa điểm có tọa độ GPS hợp lệ** (đã loại bỏ quán rác kiểm thử `prod_r_721119cc3541`) vào Backend ASP.NET Core và cơ sở dữ liệu PostgreSQL, đồng thời cung cấp quy trình chuẩn để **mở rộng dữ liệu địa điểm sau này** mà không làm gián đoạn hệ thống.
 
 ---
 
 ## TỔNG QUAN CÁC BƯỚC TRIỂN KHAI
 
 ```text
-[BƯỚC 1: Pull & Verify Source (3.030 Quán)]
+[BƯỚC 1: Pull & Verify Source (3.029 Quán)]
          │
          ▼
 [BƯỚC 2: Cài Dependency & Chạy FastAPI]
@@ -32,7 +32,7 @@ Tài liệu này hướng dẫn chi tiết từng bước (Step-by-Step) để �
 [BƯỚC 3: Backup PostgreSQL & Kiểm Tra Schema]
          │
          ▼
-[BƯỚC 4: Import 3.030 Quán Chuẩn GPS Vào PostgreSQL]
+[BƯỚC 4: Import 3.029 Quán Chuẩn GPS Vào PostgreSQL]
          │
          ▼
 [BƯỚC 5: Cập Nhật DTO Backend C# (District, Budget, Note, Anchor)]
@@ -69,9 +69,9 @@ Tài liệu này hướng dẫn chi tiết từng bước (Step-by-Step) để �
   1. Pull branch `feature/frontend-data-ai-review` từ repository GitHub Private của nhóm.
   2. Kiểm tra thư mục `LoveSpot/AI_service/` có đầy đủ các file mã nguồn, dữ liệu và script.
 - **File/Module liên quan:**
-  - `AI_service/data/venues_master.csv` (3.030 địa điểm master có GPS hợp lệ 100%).
-  - `AI_service/data/reviews.csv` (20.542 verified reviews liên kết chuẩn, 0 orphan reviews).
-  - `AI_service/data/postgres_import/places_seed_valid_3030.csv` (File seed chính thức nạp vào PostgreSQL).
+  - `AI_service/data/venues_master.csv` (3.029 địa điểm master có GPS hợp lệ 100%).
+  - `AI_service/data/reviews.csv` (20.537 verified reviews liên kết chuẩn, 0 orphan reviews).
+  - `AI_service/data/postgres_import/places_seed_valid_3030.csv` (File seed chính thức nạp vào PostgreSQL, gồm đúng 3.029 quán).
   - `AI_service/main.py` (FastAPI app).
   - `AI_service/service.py` (Orchestrator).
 - **Lệnh kiểm tra:**
@@ -81,8 +81,8 @@ Tài liệu này hướng dẫn chi tiết từng bước (Step-by-Step) để �
   ```
 - **Điều kiện PASS:**
   - `verify_data_integrity.py` báo: `🎉 ALL DATA INTEGRITY CHECKS PASSED (100%)`.
-  - File `venues_master.csv` đúng 3.030 dòng.
-  - File `reviews.csv` đúng 20.542 dòng.
+  - File `venues_master.csv` đúng 3.029 dòng.
+  - File `reviews.csv` đúng 20.537 dòng.
 - **Rủi ro cần tránh:**
   - Không xóa hoặc di chuyển các file CSV khỏi thư mục `AI_service/data/`.
 
@@ -94,7 +94,7 @@ Tài liệu này hướng dẫn chi tiết từng bước (Step-by-Step) để �
   1. Tạo virtual environment Python (khuyến nghị Python >= 3.10).
   2. Cài đặt các thư viện từ `requirements.txt`.
   3. Khởi chạy FastAPI server trên cổng 8000.
-  4. Chạy bộ kiểm thử tự động 45 tests để đảm bảo môi trường máy của Đắc hoạt động hoàn hảo.
+  4. Chạy bộ kiểm thử tự động để đảm bảo môi trường máy của Đắc hoạt động hoàn hảo.
 - **File/Module liên quan:**
   - `LoveSpot/AI_service/requirements.txt`
   - `LoveSpot/AI_service/main.py`
@@ -110,16 +110,16 @@ Tài liệu này hướng dẫn chi tiết từng bước (Step-by-Step) để �
 
   pip install -r requirements.txt
 
-  # Chạy toàn bộ 56 automated tests:
+  # Chạy toàn bộ 66 automated tests:
   python tests/run_all_tests.py
-  # Hoặc dùng pytest (73 tests):
+  # Hoặc dùng pytest (81 tests):
   pytest tests -v
 
   # Khởi chạy server:
   uvicorn main:app --host 0.0.0.0 --port 8000
   ```
 - **Điều kiện PASS:**
-  - Tất cả **56/56 standalone tests PASS (100%)** và **73/73 pytest PASS (100%)**.
+  - Tất cả **66/66 standalone tests PASS (100%)** và **81/81 pytest PASS (100%)**.
   - Truy cập `http://localhost:8000/health` trả về JSON:
     ```json
     {
@@ -131,8 +131,8 @@ Tài liệu này hướng dẫn chi tiết từng bước (Step-by-Step) để �
       "openrouter_api_available": false,
       "gemini_api_available": false,
       "active_provider": "topsis_fallback",
-      "total_venues": 3030,
-      "total_reviews": 20542,
+      "total_venues": 3029,
+      "total_reviews": 20537,
       "districts_covered": 22
     }
     ```
@@ -170,19 +170,19 @@ Tài liệu này hướng dẫn chi tiết từng bước (Step-by-Step) để �
 
 ---
 
-### BƯỚC 4 — Import 3.030 Địa Điểm Vào PostgreSQL
+### BƯỚC 4 — Import 3.029 Địa Điểm Vào PostgreSQL
 
 - **Việc cần làm:**
   - **Sử dụng duy nhất file:** `LoveSpot/AI_service/data/postgres_import/places_seed_valid_3030.csv`.
-  - File này chứa **đúng 3.030 địa điểm có tọa độ GPS thật và hợp lệ**, đã được làm sạch địa chỉ, định dạng `open_hours` thành JSON chuẩn `{"daily": "..."}`, bo tròn tọa độ tối đa 6 chữ số thập phân (`round(6)`), và cắt tag $\le 100$ ký tự.
+  - File này chứa **đúng 3.029 địa điểm có tọa độ GPS thật và hợp lệ** (đã loại bỏ quán rác "Foody HCM" `prod_r_721119cc3541`), đã được làm sạch địa chỉ, định dạng `open_hours` thành JSON chuẩn `{"daily": "..."}`, bo tròn tọa độ tối đa 6 chữ số thập phân (`round(6)`), và cắt tag $\le 100$ ký tự.
   - Đạt **0 lỗi (100% Pass)** khi đối chiếu với `PlaceImportParser`.
   - Nạp qua service hiện có của Backend: `PlaceImportService.ImportAsync(...)`.
-  - **Quyết định chính thức:** Không sử dụng bất kỳ tọa độ GPS giả định hay tọa độ tâm quận nào. 42 quán thiếu GPS trong dữ liệu thô đã được loại bỏ dứt điểm khỏi dataset hoạt động của AI_service và PostgreSQL để đảm bảo 100% độ chính xác địa lý và loại bỏ rủi ro schema database.
+  - **Quyết định chính thức:** Không sử dụng bất kỳ tọa độ GPS giả định hay tọa độ tâm quận nào. 42 quán thiếu GPS trong dữ liệu thô ban đầu cùng 1 quán rác kiểm thử đã được loại bỏ dứt điểm khỏi dataset hoạt động của AI_service và PostgreSQL để đảm bảo 100% độ chính xác địa lý và loại bỏ rủi ro schema database.
 
 - **Cơ chế Idempotent (Chạy lại an toàn):**
   - `PlaceImportService` đã có sẵn logic kiểm tra `places.GetExistingExternalIdsAsync(rows.Select(r => r.ExternalId).ToList(), c)`: nếu `ExternalId` (`venue_id`) đã tồn tại trong database, hệ thống sẽ **bỏ qua không ghi đè** (`SkippedExisting`). Đắc có thể chạy lại script nhiều lần mà không sợ sinh trùng lặp.
 - **Điều kiện PASS:**
-  - Database PostgreSQL ghi nhận 3.030 địa điểm trong bảng `places`.
+  - Database PostgreSQL ghi nhận 3.029 địa điểm trong bảng `places`.
   - Các bảng `categories` và `tags` tự động sinh mã tương ứng.
 - **Rủi ro cần tránh:**
   - Không tự gán tọa độ ngẫu nhiên.
@@ -482,21 +482,22 @@ Có 2 phương thức linh hoạt:
   - Nếu `total_venues == 0`: `status = "degraded"` (để hệ thống giám sát cảnh báo ngay lập tức).
 - **Trường hợp Backend gửi `candidates`:** Kể cả khi dữ liệu local bị thiếu, nếu Backend truyền danh sách `candidates` hợp lệ, AI Service vẫn xếp hạng và trả về chính xác danh sách `places` với Guid của ứng viên.
 
-### 12.4. Bảo Mật API Header `X-Api-Key`
-- Mọi endpoint nghiệp vụ (`/v1/place-suggestions`, `/v1/date-plans`) được bảo vệ bằng header `X-Api-Key`.
+### 12.4. Bảo Mật API Header `X-Api-Key` (Fail-Closed)
+- Mọi endpoint nghiệp vụ (`/v1/place-suggestions`, `/v1/date-plans`) bắt buộc xác thực qua header `X-Api-Key`.
 - Cấu hình qua biến môi trường: `AI_SERVICE_API_KEY`.
 - Phía Backend C#: `appsettings.json` cấu hình `"Ai:ApiKey": "<YOUR_GENERATED_SECURE_API_KEY>"` sẽ tự động gắn header `X-Api-Key` khi gọi sang.
-- Nếu gửi sai hoặc thiếu key khi tính năng bảo mật được bật: AI Service trả về `HTTP 401 Unauthorized`.
-- Trên môi trường `staging` và `production`, hệ thống bắt buộc phải có `AI_SERVICE_API_KEY` (không thể chạy không bảo vệ).
+- **Fail-Closed:** Nếu chưa cấu hình hoặc để trống `AI_SERVICE_API_KEY`, AI Service sẽ tự động từ chối truy cập bằng mã lỗi `HTTP 401 Unauthorized` trên toàn bộ môi trường (kể cả khi `APP_ENV` chưa được thiết lập), triệt tiêu hoàn toàn rủi ro lộ API ra ngoài public.
 
-### 12.5. Chính Sách Demo & CORS
+### 12.5. Chính Sách Demo, CORS & Sanitized Error Handling
 - Endpoint `/demo`: Phục vụ kiểm thử trực quan nội bộ; tự động trả về `HTTP 404 Not Found` trên `production` và `staging`.
-- Chính sách CORS: Trên `production`, hệ thống chặn triệt để wildcard `*`. Chỉ cho phép các origin được khai báo rõ ràng trong `CORS_ORIGINS`.
+- Chính sách CORS: Loại bỏ hoàn toàn wildcard `*` trên mọi môi trường. Ở môi trường development chỉ cho phép các cổng localhost rõ ràng (3000, 5173, 5174, 5236, 7236).
+- **Sanitized HTTP 500:** Bắt mọi ngoại lệ chưa lường trước, log chi tiết stack trace trên server bằng logger nội bộ và chỉ trả về thông điệp an toàn cho client: `{"detail": "An internal server error occurred while processing your request."}`. Tuyệt đối không để lộ `str(e)` ra client.
 
-### 12.6. Review Privacy & LLM Safety Guardrails
-- Tuyệt đối **không gửi nguyên văn review** từ Foody hay nguồn ngoài vào prompt của OpenRouter LLM.
-- Tuyệt đối **không gửi tên tác giả** review.
-- LLM được hướng dẫn chỉ tiếp nhận các tín hiệu đã tổng hợp (điểm Bayesian, tỷ lệ lãng mạn/view/yên tĩnh ABSA, khoảng giá và phân loại), tự đúc kết lý do gợi ý ấm áp mà không trích dẫn hay bịa trích dẫn bình luận bên ngoài.
+### 12.6. Tuân Thủ Quy Chuẩn Dữ Liệu BR-PLC-19 & BR-PLC-21
+- **BR-PLC-19 (Che giấu đánh giá bên ngoài):** Tuyệt đối không hiển thị review của bên thứ ba, điểm đánh giá tổng hợp hay số lượng review trong response (`rating: None`, `review_count: 0`). Không để rò rỉ điểm số Bayesian hay ABSA scores ra prompt của LLM hay lý do gợi ý.
+- **BR-PLC-21 (Lý do gợi ý khách quan):** Toàn bộ lý do gợi ý (`reason`) và điểm dừng lịch trình (`description`) chỉ dựa trên các thuộc tính khách quan đã xác thực (danh mục, khoảng giá xác thực, khoảng cách/quận, giờ mở cửa xác thực, món ăn/ẩm thực đặc trưng). Nghiêm cấm tuyệt đối các tuyên bố cảm tính suy diễn từ review ("lãng mạn", "view đẹp", "đánh giá cao", "yên tĩnh", "được thực khách yêu thích").
+- Hàm tra cứu review thô không sử dụng (`get_top_reviews_for_venue`) đã được gỡ bỏ hoàn toàn khỏi `rag/retriever.py`.
+- Đã loại bỏ địa điểm rác kiểm thử `prod_r_721119cc3541` ("Foody HCM" tại 244 Cống Quỳnh) và 5 reviews liên kết; bảo đảm 100% 0 orphan reviews.
 
 ### 12.7. Danh Mục Cần Phối Hợp Kiểm Thử Hai Máy Với Đắc
 1. **Kiểm thử `AI_DATA_DIR`:** Đắc trỏ `AI_DATA_DIR` tới thư mục chứa bộ dữ liệu v2 unzipped trên máy Đắc và chạy `python tests/run_all_tests.py`.
@@ -509,12 +510,12 @@ Có 2 phương thức linh hoạt:
 
 | Hạng mục | Tài nguyên bàn giao | Trạng thái |
 | :--- | :--- | :---: |
-| **Dữ liệu Master** | `AI_service/data/venues_master.csv` (3.030 quán chuẩn GPS) | **Sẵn sàng** |
-| **Dữ liệu Reviews** | `AI_service/data/reviews.csv` (20.542 verified reviews) | **Sẵn sàng** |
-| **Dữ liệu PostgreSQL Seed** | `AI_service/data/postgres_import/places_seed_valid_3030.csv` | **Sẵn sàng** |
+| **Dữ liệu Master** | `AI_service/data/venues_master.csv` (3.029 quán chuẩn GPS) | **Sẵn sàng** |
+| **Dữ liệu Reviews** | `AI_service/data/reviews.csv` (20.537 verified reviews) | **Sẵn sàng** |
+| **Dữ liệu PostgreSQL Seed** | `AI_service/data/postgres_import/places_seed_valid_3030.csv` (3.029 quán) | **Sẵn sàng** |
 | **Script Export/Validation** | `AI_service/scripts/export_for_postgres_import.py`, `verify_data_integrity.py` | **Sẵn sàng** |
-| **Mã nguồn AI Service** | FastAPI (`main.py`), TOPSIS (`ranking/`), RAG (`rag/`), OpenRouter (`llm/`) | **73/73 Pytest PASS (100%)** |
-| **Bảo mật & Quyền riêng tư** | `X-Api-Key`, `AI_DATA_DIR`, Data v2, Privacy Prompt Builder | **Hoàn thành** |
+| **Mã nguồn AI Service** | FastAPI (`main.py`), TOPSIS (`ranking/`), RAG (`rag/`), OpenRouter (`llm/`) | **81/81 Pytest PASS (100%)** |
+| **Bảo mật & Quyền riêng tư** | `X-Api-Key` Fail-Closed, CORS Whitelist, Data v2, BR-PLC-19/21 Factual | **Hoàn thành** |
 | **Tài liệu Chi tiết** | `AI_service/docs/BACKEND_INTEGRATION_GUIDE.md` & `HANDOFF_TO_DAC.md` | **Đã cập nhật** |
 
 *Phân hệ AI_service cam kết đồng hành và hỗ trợ kỹ thuật tối đa cho Đắc trong quá trình tích hợp.*

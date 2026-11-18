@@ -58,48 +58,37 @@ ai_service: Optional[LoveSpotAiService] = None
 API_KEY_HEADER = APIKeyHeader(name="X-Api-Key", auto_error=False)
 
 
-async def verify_api_key(api_key: Optional[str] = Security(API_KEY_HEADER)) -> Optional[str]:
-    """Verify X-Api-Key header against AI_SERVICE_API_KEY.
+async def verify_api_key(api_key: Optional[str] = Security(API_KEY_HEADER)) -> str:
+    """Verify X-Api-Key header against configured AI_SERVICE_API_KEY.
 
-    Security Policies:
-    1. In Staging/Production:
-       - AI_SERVICE_API_KEY is strictly mandatory.
-       - Missing or non-matching key returns HTTP 401 Unauthorized.
-    2. In Development:
-       - If AI_SERVICE_API_KEY is configured: enforces exact match, else HTTP 401.
-       - If AI_SERVICE_API_KEY is unset/empty: permits request with a logged warning.
+    STRICT FAIL-CLOSED POLICY (All environments):
+    1. If AI_SERVICE_API_KEY is not configured or empty on the server:
+       Reject immediately with HTTP 401 Unauthorized (never fall back to public).
+    2. If header X-Api-Key is missing or does not match AI_SERVICE_API_KEY:
+       Reject with HTTP 401 Unauthorized.
+    3. Health check remains independently accessible without API key.
+    4. Secrets are never logged or hardcoded.
     """
-    configured_key = (getattr(config, "AI_SERVICE_API_KEY", "") or os.environ.get("AI_SERVICE_API_KEY", "")).strip()
+    configured_key = (
+        getattr(config, "AI_SERVICE_API_KEY", "") or os.environ.get("AI_SERVICE_API_KEY", "")
+    ).strip()
 
-    if config.is_production():
-        if not configured_key:
-            logger.error("Production security alert: AI_SERVICE_API_KEY is not configured!")
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Unauthorized: Server requires AI_SERVICE_API_KEY configuration.",
-                headers={"WWW-Authenticate": "ApiKey"},
-            )
-        if not api_key or not secrets.compare_digest(api_key, configured_key):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid or missing X-Api-Key header.",
-                headers={"WWW-Authenticate": "ApiKey"},
-            )
-        return api_key
+    if not configured_key:
+        logger.error("Authentication rejected: AI_SERVICE_API_KEY is not configured on server (fail-closed).")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Unauthorized: Server requires AI_SERVICE_API_KEY configuration.",
+            headers={"WWW-Authenticate": "ApiKey"},
+        )
 
-    # Development mode
-    if configured_key:
-        if not api_key or not secrets.compare_digest(api_key, configured_key):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid or missing X-Api-Key header.",
-                headers={"WWW-Authenticate": "ApiKey"},
-            )
-        return api_key
+    if not api_key or not secrets.compare_digest(api_key, configured_key):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing X-Api-Key header.",
+            headers={"WWW-Authenticate": "ApiKey"},
+        )
 
-    # Development mode without configured key: permit with debug log
-    logger.debug("Development mode: request permitted without API key enforcement.")
-    return None
+    return api_key
 
 
 @asynccontextmanager
@@ -119,25 +108,24 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Configure CORS based on deployment environment
-if is_production():
-    # Production: strictly explicit origins (no wildcard), server-to-server calls do not require CORS
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=CORS_ORIGINS,
-        allow_credentials=True,
-        allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type", "X-Api-Key", "Authorization"],
-    )
-else:
-    # Development: allow local frontend origins
-    dev_origins = CORS_ORIGINS if CORS_ORIGINS else ["*"]
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=dev_origins,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+# Configure CORS based on deployment environment (strictly no wildcard "*")
+effective_origins = [orig for orig in getattr(config, "CORS_ORIGINS", []) if orig != "*"]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=effective_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "X-Api-Key", "Authorization"],
+)
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request, exc: Exception):
+    """Ensure unhandled server exceptions never leak stack trace or internal details to clients."""
+    logger.exception("Unhandled server exception occurred while processing request:")
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Internal server error. Please check server logs for details."},
     )
 
 
@@ -194,10 +182,13 @@ async def suggest_places(request: PlaceSuggestionRequest) -> PlaceSuggestionsRes
     try:
         response = ai_service.suggest_places(request)
         return response
-    except Exception as e:
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Internal server error executing place suggestions:")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error executing place suggestions: {str(e)}",
+            detail="Error executing place suggestions. Please check server logs for details.",
         )
 
 
@@ -217,10 +208,13 @@ async def generate_date_plan(request: PlanGenerationRequest) -> PlanGenerationRe
     try:
         response = ai_service.generate_plan(request)
         return response
-    except Exception as e:
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Internal server error generating date plan:")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error generating date plan: {str(e)}",
+            detail="Error generating date plan. Please check server logs for details.",
         )
 
 

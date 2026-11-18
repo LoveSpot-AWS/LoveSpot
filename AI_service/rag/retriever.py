@@ -132,28 +132,3 @@ class VenueRetriever:
         if not match.empty:
             return match.iloc[0].to_dict()
         return None
-
-    def get_top_reviews_for_venue(self, venue_id: str, query: Optional[str] = None, max_reviews: int = 2) -> List[str]:
-        """Retrieve top representative reviews for a venue matching query keywords."""
-        reviews = self._reviews_by_venue.get(venue_id, [])
-        if not reviews:
-            return []
-
-        if not query:
-            # Sort by rating descending and return top
-            sorted_revs = sorted(reviews, key=lambda x: x.get("rating") or 0.0, reverse=True)
-            return [r["text"][:220] + ("..." if len(r["text"]) > 220 else "") for r in sorted_revs[:max_reviews] if r["text"]]
-
-        # Score reviews by keyword match
-        keywords = [k.lower() for k in re.split(r"[,\s]+", query) if len(k) > 2]
-        scored = []
-        for r in reviews:
-            txt = r["text"].lower()
-            if not txt:
-                continue
-            k_score = sum(1 for k in keywords if k in txt)
-            r_val = r.get("rating") or 7.0
-            scored.append((k_score * 2.0 + (r_val / 10.0), r["text"]))
-
-        scored.sort(key=lambda x: x[0], reverse=True)
-        return [t[:220] + ("..." if len(t) > 220 else "") for _, t in scored[:max_reviews]]

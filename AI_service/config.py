@@ -33,22 +33,29 @@ _default_enable_demo = "true" if not is_production() else "false"
 ENABLE_DEMO = os.environ.get("ENABLE_DEMO", _default_enable_demo).lower() in ("true", "1", "yes")
 
 # CORS Origin Whitelist Configuration
-# Staging/production rejects wildcard origins (*) by default
-_raw_cors = os.environ.get("CORS_ORIGINS", "")
+# Staging, production, and development all reject wildcard origins (*)
+_raw_cors = os.environ.get("CORS_ORIGINS", "").strip()
 if _raw_cors:
-    CORS_ORIGINS: List[str] = [orig.strip() for orig in _raw_cors.split(",") if orig.strip()]
+    parsed_origins = [orig.strip() for orig in _raw_cors.split(",") if orig.strip()]
+    if "*" in parsed_origins and is_production():
+        raise ValueError("CRITICAL SECURITY ERROR: Wildcard CORS origin (*) is strictly forbidden in production/staging.")
+    CORS_ORIGINS: List[str] = [orig for orig in parsed_origins if orig != "*"]
 elif is_production():
     # Production default: strictly require explicit origins or empty (backend calls are server-to-server)
     CORS_ORIGINS = []
 else:
-    # Development default: allow common local dev server origins
+    # Development default: allowlist explicit local dev server origins (never wildcard)
     CORS_ORIGINS = [
         "http://localhost:3000",
         "http://localhost:5173",
         "http://localhost:5174",
+        "http://localhost:5200",
+        "http://localhost:5000",
         "http://127.0.0.1:3000",
         "http://127.0.0.1:5173",
         "http://127.0.0.1:5174",
+        "http://127.0.0.1:5200",
+        "http://127.0.0.1:5000",
     ]
 
 # OpenRouter LLM Settings

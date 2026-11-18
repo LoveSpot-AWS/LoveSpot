@@ -81,9 +81,9 @@ def test_deduplicate_physical_venues_logic():
     assert len(deduped) == 3
 
 
-def test_raw_master_data_remains_3030():
-    """Verify raw master dataset remains strictly 3,030 venues with valid GPS."""
+def test_raw_master_data_remains_3029():
+    """Verify raw master dataset remains strictly 3,029 venues with valid GPS."""
     service = LoveSpotAiService()
     df = service.retriever.df_venues
-    assert len(df) == 3030, f"venues_master.csv must retain exactly 3,030 rows, found {len(df)}"
+    assert len(df) == 3029, f"venues_master.csv must retain exactly 3,029 rows, found {len(df)}"
 

@@ -2,13 +2,18 @@
 from typing import Optional, List
 
 SYSTEM_SUGGESTION_PROMPT = """Bạn là Chuyên gia Cố vấn Hẹn hò LoveSpot tại TP.HCM.
-Nhiệm vụ của bạn là chọn ra danh sách gợi ý địa điểm hẹn hò tối ưu nhất và viết lý do thuyết phục, ấm áp (Warm Light Saigon tone) dựa TRỰC TIẾP trên danh sách ứng viên có sẵn.
+Nhiệm vụ của bạn là chọn ra danh sách gợi ý địa điểm hẹn hò tối ưu nhất và viết lý do thuyết phục, khách quan dựa TRỰC TIẾP trên danh sách ứng viên có sẵn.
 
-QUY TẮC BẤT DI BẤT DỊCH (ANTI-HALLUCINATION & PRIVACY RULES):
+QUY TẮC BẤT DI BẤT DỊCH (ANTI-HALLUCINATION & COMPLIANCE RULES):
 1. Bạn CHỈ ĐƯỢC CHỌN các địa điểm có ID nằm trong danh sách ỨNG VIÊN ĐÃ CHO bên dưới.
-2. TUYỆT ĐỐI KHÔNG tự sáng tác địa điểm mới, không đổi ID, không bịa tên quán, không bịa khoảng giá.
-3. Lý do (reason) phải ngắn gọn 1-2 câu tiếng Việt tự nhiên, giải thích vì sao quán này hợp với mong muốn của người dùng và bầu không khí hẹn hò.
-4. BẢO VỆ DỮ LIỆU & QUYỀN RIÊNG TƯ: Tuyệt đối KHÔNG trích dẫn nguyên văn đánh giá của khách hàng, không bịa đặt trích dẫn hay nhắc tên người dùng cá nhân. Bạn hãy tự diễn đạt cảm nhận tinh tế bằng ngôn từ của mình.
+2. TUYỆT ĐỐI KHÔNG tự sáng tác địa điểm mới, không đổi ID, không bịa tên quán, không bịa khoảng giá hay giờ mở cửa.
+3. QUY ĐỊNH VỀ LÝ DO GỢI Ý (BR-PLC-21):
+   - Lý do (reason) CHỈ ĐƯỢC nêu các thuộc tính thực tế có dữ liệu: danh mục quán, mức giá niêm yết, vị trí quận/khoảng cách di chuyển, giờ mở cửa, tag ẩm thực/món ăn.
+   - TUYỆT ĐỐI KHÔNG sử dụng các nhận xét suy diễn từ đánh giá nguồn ngoài như: 'lãng mạn', 'view đẹp', 'đánh giá cao', 'được thực khách yêu thích', 'không gian yên tĩnh', 'phục vụ tốt'.
+   - Nếu quán chưa có giá hoặc giờ mở cửa, KHÔNG tự suy đoán mà chỉ tập trung vào thể loại, ẩm thực và vị trí địa lý.
+4. BẢO VỆ DỮ LIỆU & QUYỀN RIÊNG TƯ (BR-PLC-19):
+   - Tuyệt đối KHÔNG trích dẫn nguyên văn review từ bên ngoài.
+   - Tuyệt đối KHÔNG đưa điểm số đánh giá (ví dụ: '8.5/10', 'điểm tổng hợp') hay số lượng review vào lý do.
 5. Kết quả BẮT BUỘC trả về đúng định dạng JSON Schema. Không kèm bất kỳ văn bản markdown nào ngoài JSON.
 """
 
@@ -20,7 +25,7 @@ QUY TẮC BẤT DI BẤT DỊCH:
 2. Các chặng tiếp theo PHẢI lấy từ danh sách ứng viên vệ tinh được cung cấp (chọn ID hợp lệ).
 3. Sắp xếp thứ tự thời gian logic: ăn uống -> cà phê / ngắm cảnh / dạo chơi, đệm di chuyển 15-20 phút giữa các chặng.
 4. TUYỆT ĐỐI KHÔNG bịa địa điểm ngoài danh sách.
-5. BẢO VỆ DỮ LIỆU & QUYỀN RIÊNG TƯ: Tự diễn đạt lý do cho từng chặng, không trích dẫn hay bịa trích dẫn bình luận bên ngoài.
+5. LÝ DO CHẶNG (BR-PLC-21 & BR-PLC-19): Tự viết lý do ngắn gọn dựa trên loại hình quán (ẩm thực, cà phê, tráng miệng), vị trí và thời gian, không suy diễn từ review nguồn ngoài ('lãng mạn', 'view đẹp', 'đánh giá cao'), không trích dẫn review.
 6. BẮT BUỘC trả về JSON Schema.
 """
 
@@ -32,7 +37,7 @@ def build_place_suggestion_prompt(
     budget_per_person: Optional[int],
     limit: int = 10
 ) -> str:
-    note_str = user_note if user_note else "Không gian hẹn hò lãng mạn, ấm cúng"
+    note_str = user_note if user_note else "Không gian hẹn hò ấm cúng"
     interests_str = ", ".join(user_interests) if user_interests else "Tự do"
     budget_str = f"{budget_per_person:,} đ/người" if budget_per_person else "Tự do"
 
@@ -51,7 +56,7 @@ Hãy chọn tối đa {limit} địa điểm phù hợp nhất từ danh sách t
     {{
       "place_id": "<ID chính xác từ danh sách>",
       "rank": 1,
-      "reason": "<1-2 câu lý do ấm áp, thuyết phục, tự diễn đạt>"
+      "reason": "<1-2 câu lý do khách quan dựa trên danh mục, ẩm thực, khoảng giá, vị trí theo BR-PLC-21>"
     }}
   ]
 }}
@@ -66,7 +71,7 @@ def build_plan_generation_prompt(
     user_note: Optional[str] = None,
     user_interests: Optional[List[str]] = None,
 ) -> str:
-    note_str = user_note if user_note else "Lịch trình hẹn hò trọn vẹn, lãng mạn"
+    note_str = user_note if user_note else "Lịch trình hẹn hò phù hợp"
     interests_str = ", ".join(user_interests) if user_interests else "Tự do"
     anchor_id = anchor_venue.get("venue_id", anchor_venue.get("id", ""))
     anchor_name = anchor_venue.get("name", "Quán Neo")
@@ -87,25 +92,5 @@ QUY TẮC:
 1. Chặng 1 là {anchor_id} ({anchor_name}).
 2. Chọn thêm {stops - 1} chặng từ danh sách ứng viên vệ tinh.
 3. Chia khung giờ hợp lý (mỗi chặng 60-90 phút, cách nhau 15-20 phút di chuyển).
-4. Tự viết lý do ngắn gọn cho mỗi chặng, không trích dẫn review.
-5. Trả về JSON theo schema:
-{{
-  "title": "<Tên gợi cảm hứng cho buổi hẹn>",
-  "stops": [
-    {{
-      "stop_order": 1,
-      "place_id": "{anchor_id}",
-      "scheduled_start_time": "{start_time}",
-      "scheduled_end_time": "19:30",
-      "reason": "<Lý do bắt đầu tại đây>"
-    }},
-    {{
-      "stop_order": 2,
-      "place_id": "<ID từ danh sách vệ tinh>",
-      "scheduled_start_time": "19:50",
-      "scheduled_end_time": "21:15",
-      "reason": "<Lý do tiếp nối chặng 2>"
-    }}
-  ]
-}}
+4. Tự viết lý do ngắn gọn cho mỗi chặng dựa trên thuộc tính thực tế (BR-PLC-21), không trích dẫn review.
 """

@@ -1,14 +1,119 @@
-"""Response Parser and Anti-Hallucination Validator for Gemini LLM.
+"""Response Parser and Anti-Hallucination Validator for OpenRouter LLM.
 
 Ensures LLM responses are strictly compliant with LoveSpot schemas:
 - Strips markdown formatting if present.
 - Discards any place_id not in the verified candidate list.
 - Fallback generation from TOPSIS rankings when LLM output is unavailable or invalid.
+- STRICT BR-PLC-19 & BR-PLC-21 COMPLIANCE:
+  - Intercepts and sanitizes any reasons containing forbidden review-derived terms.
+  - Constructs factual reasons strictly based on allowed venue attributes: category, cuisine/tags,
+    price range, district/address, and opening hours.
 """
 import json
 import re
 from typing import Dict, List, Optional, Set, Tuple
 import pandas as pd
+
+# Patterns forbidden by BR-PLC-19 and BR-PLC-21
+FORBIDDEN_REASON_PATTERNS = [
+    re.compile(r"đánh giá cao", re.IGNORECASE),
+    re.compile(r"thực khách yêu thích", re.IGNORECASE),
+    re.compile(r"được yêu thích", re.IGNORECASE),
+    re.compile(r"lãng mạn", re.IGNORECASE),
+    re.compile(r"view đẹp|tầm nhìn đẹp", re.IGNORECASE),
+    re.compile(r"yên tĩnh", re.IGNORECASE),
+    re.compile(r"phục vụ tốt|phục vụ chu đáo", re.IGNORECASE),
+    re.compile(r"điểm tổng hợp", re.IGNORECASE),
+    re.compile(r"\b\d+(\.\d+)?/10\b"),
+]
+
+
+def is_reason_compliant(reason: str) -> bool:
+    """Check if reason strictly complies with BR-PLC-19 and BR-PLC-21."""
+    if not reason or not reason.strip():
+        return False
+    for pat in FORBIDDEN_REASON_PATTERNS:
+        if pat.search(reason):
+            return False
+    return True
+
+
+def build_factual_reason_for_venue(venue_data: dict) -> str:
+    """Construct a clean, factual reason strictly adhering to BR-PLC-21.
+
+    Allowed attributes:
+    - Venue category (Nhà hàng, Quán cà phê, Bar...)
+    - Factual price range (if verified)
+    - District / neighbor geographic proximity
+    - Factual opening hours (if verified)
+    - Cuisine / dish tags (if present)
+    """
+    name = str(venue_data.get("name", "Địa điểm")).strip()
+    cat = str(venue_data.get("category", "ẩm thực")).strip()
+    dist = str(venue_data.get("district", "TP.HCM")).strip()
+    cuisine = str(venue_data.get("cuisine", "")).strip() if pd.notna(venue_data.get("cuisine")) else ""
+    is_neighbor = bool(venue_data.get("is_neighbor_district", False))
+
+    cat_map = {
+        "restaurant": "Nhà hàng",
+        "cafe": "Quán cà phê",
+        "bar": "Quán bar",
+        "pub": "Quán pub",
+        "bakery": "Tiệm bánh",
+        "fast_food": "Quán ăn nhanh",
+    }
+    cat_vn = cat_map.get(cat.lower(), cat if cat else "Địa điểm ẩm thực")
+
+    p_min = venue_data.get("price_min")
+    p_max = venue_data.get("price_max")
+    has_price = pd.notna(p_min) and float(p_min) > 0
+
+    hours = str(venue_data.get("opening_hours", "")).strip() if pd.notna(venue_data.get("opening_hours")) else ""
+    has_hours = bool(hours and hours.lower() not in ("nan", "none", ""))
+
+    # Clean tags / cuisine - strictly exclude subjective review terms (BR-PLC-21)
+    forbidden_tag_words = (
+        "lãng mạn", "view đẹp", "tầm nhìn đẹp", "yên tĩnh", "riêng tư",
+        "đánh giá cao", "thực khách yêu thích", "được yêu thích", "phục vụ tốt",
+        "ấm cúng", "sang trọng", "view", "romantic", "quiet", "privacy"
+    )
+    raw_tags = str(venue_data.get("tags", "")).strip() if pd.notna(venue_data.get("tags")) else ""
+    clean_tags = [
+        t.strip() for t in raw_tags.replace(";", ",").replace("|", ",").split(",")
+        if t.strip() and t.strip().lower() not in ("nan", "none", cat.lower())
+        and not any(f in t.strip().lower() for f in forbidden_tag_words)
+    ]
+    clean_cuisine = (
+        cuisine if (cuisine and not any(f in cuisine.lower() for f in forbidden_tag_words)) else ""
+    )
+    tag_label = clean_cuisine if clean_cuisine else (clean_tags[0] if clean_tags else "")
+
+    parts = []
+    if tag_label:
+        parts.append(f"{cat_vn} chuyên {tag_label} tại {dist}")
+    else:
+        parts.append(f"{cat_vn} tại {dist}")
+
+    if has_price:
+        p_min_val = int(p_min)
+        p_max_val = int(p_max) if pd.notna(p_max) else p_min_val
+        if p_max_val > p_min_val:
+            parts.append(f"khoảng giá {p_min_val:,} - {p_max_val:,} đ")
+        else:
+            parts.append(f"mức giá từ {p_min_val:,} đ")
+
+    if has_hours:
+        parts.append(f"mở cửa {hours}")
+
+    if len(parts) > 1:
+        reason = f"{parts[0]} với {', '.join(parts[1:])}."
+    else:
+        reason = f"{parts[0]} phù hợp với vị trí và tiêu chí lựa chọn."
+
+    if is_neighbor:
+        reason += f" (Gợi ý mở rộng từ khu vực lân cận {dist} thuận tiện di chuyển)."
+
+    return reason
 
 
 def extract_json_from_text(text: str) -> Optional[dict]:
@@ -47,9 +152,10 @@ def extract_json_from_text(text: str) -> Optional[dict]:
 def parse_and_validate_suggestions(
     raw_response: str,
     valid_candidate_ids: Set[str],
-    target_count: int = 10
+    target_count: int = 10,
+    candidate_lookup: Optional[Dict[str, dict]] = None,
 ) -> Tuple[List[dict], bool]:
-    """Parse place suggestions from LLM and filter out hallucinated IDs.
+    """Parse place suggestions from LLM, filter out hallucinated IDs, and sanitize reasons.
 
     Returns:
         (validated_items, is_valid_llm_result)
@@ -78,13 +184,16 @@ def parse_and_validate_suggestions(
 
         seen_ids.add(pid)
         reason = str(item.get("reason", "")).strip()
-        if not reason:
-            reason = "Điểm hẹn phù hợp với tiêu chí và không gian yêu cầu."
+
+        # BR-PLC-21 & BR-PLC-19: Enforce factual compliance
+        if not is_reason_compliant(reason):
+            c_info = candidate_lookup.get(pid, {}) if candidate_lookup else {}
+            reason = build_factual_reason_for_venue(c_info)
 
         validated.append({
             "place_id": pid,
             "rank": len(validated) + 1,
-            "reason": reason
+            "reason": reason,
         })
 
         if len(validated) >= target_count:
@@ -99,9 +208,10 @@ def parse_and_validate_plan(
     raw_response: str,
     anchor_id: str,
     valid_satellite_ids: Set[str],
-    stops_count: int = 3
+    stops_count: int = 3,
+    candidate_lookup: Optional[Dict[str, dict]] = None,
 ) -> Tuple[dict, bool]:
-    """Parse date plan from LLM and validate stop sequence.
+    """Parse date plan from LLM and validate stop sequence with factual reason compliance.
 
     Returns:
         (plan_dict, is_valid)
@@ -110,7 +220,7 @@ def parse_and_validate_plan(
     if not data or not isinstance(data, dict):
         return {}, False
 
-    title = str(data.get("title", "")).strip() or "Buổi Hẹn Lãng Mạn Tại Sài Gòn"
+    title = str(data.get("title", "")).strip() or "Hành Trình Hẹn Hò Tại Sài Gòn"
     stops_raw = data.get("stops")
     if not isinstance(stops_raw, list) or len(stops_raw) == 0:
         return {}, False
@@ -132,13 +242,26 @@ def parse_and_validate_plan(
                 continue
 
         seen_ids.add(pid)
+        reason = str(stop.get("reason", "")).strip()
+
+        # BR-PLC-21 & BR-PLC-19: Enforce factual compliance for stops
+        if not is_reason_compliant(reason):
+            c_info = candidate_lookup.get(pid, {}) if candidate_lookup else {}
+            c_name = str(c_info.get("name", "Điểm hẹn")).strip()
+            c_cat = str(c_info.get("category", "ẩm thực")).strip()
+            c_dist = str(c_info.get("district", "TP.HCM")).strip()
+            if idx == 0:
+                reason = f"Khởi đầu lịch trình tại {c_name} ({c_cat}) tại {c_dist}."
+            else:
+                reason = f"Chặng tiếp nối tại {c_name} ({c_cat}) tại {c_dist} theo lịch trình."
+
         validated_stops.append({
             "stop_order": len(validated_stops) + 1,
             "place_id": pid,
             "scheduled_start_time": str(stop.get("scheduled_start_time", "18:00")).strip(),
             "scheduled_end_time": str(stop.get("scheduled_end_time", "19:30")).strip(),
-            "reason": str(stop.get("reason", "Chặng tiếp nối trong lịch trình.")).strip(),
-            "is_fixed": (idx == 0)
+            "reason": reason,
+            "is_fixed": (idx == 0),
         })
 
         if len(validated_stops) >= stops_count:
@@ -150,41 +273,19 @@ def parse_and_validate_plan(
 
 def generate_fallback_suggestion_reasons(
     ranked_candidates_df: pd.DataFrame,
-    limit: int = 10
+    limit: int = 10,
 ) -> List[dict]:
-    """Generate deterministic, human-like reasons directly from TOPSIS rankings and metadata."""
+    """Generate deterministic reasons strictly based on factual attributes (BR-PLC-21)."""
     results = []
     top_candidates = ranked_candidates_df.head(limit)
 
     for rank, (_, r) in enumerate(top_candidates.iterrows(), 1):
         pid = str(r["venue_id"]).strip()
-        name = str(r["name"]).strip()
-        district = str(r.get("district", "TP.HCM")).strip()
-        cat = str(r.get("category", "ẩm thực")).strip()
-        is_neighbor = bool(r.get("is_neighbor_district", False))
-
-        # Check ABSA qualities
-        romantic = float(r["romantic_pct"]) if pd.notna(r.get("romantic_pct")) else 0.0
-        view = float(r["view_pct"]) if pd.notna(r.get("view_pct")) else 0.0
-        quiet = float(r["quiet_pct"]) if pd.notna(r.get("quiet_pct")) else 0.0
-
-        if romantic >= 0.70:
-            reason = f"{name} sở hữu bầu không khí lãng mạn, ấm cúng lý tưởng cho buổi hẹn hò cặp đôi tại {district}."
-        elif view >= 0.70:
-            reason = f"{name} có tầm nhìn đẹp và thoáng đãng, mang đến trải nghiệm khó quên cho hai bạn tại {district}."
-        elif quiet >= 0.70:
-            reason = f"{name} ghi điểm với không gian riêng tư, yên tĩnh, rất phù hợp cho những cuộc trò chuyện sâu lắng."
-        else:
-            cat_desc = "ẩm thực" if cat in ["restaurant", "food"] else "thưởng thức cà phê & đồ uống"
-            reason = f"Điểm hẹn {cat_desc} nổi bật tại {district} với không gian thanh lịch và đánh giá cao từ thực khách."
-
-        if is_neighbor:
-            reason += f" (Gợi ý mở rộng từ khu vực lân cận {district} thuận tiện di chuyển)."
-
+        reason = build_factual_reason_for_venue(r.to_dict())
         results.append({
             "place_id": pid,
             "rank": rank,
-            "reason": reason
+            "reason": reason,
         })
 
     return results
@@ -194,27 +295,31 @@ def generate_fallback_plan(
     anchor_venue: dict,
     satellite_candidates_df: pd.DataFrame,
     start_time: str = "18:00",
-    stops: int = 3
+    stops: int = 3,
 ) -> dict:
-    """Generate clean fallback date itinerary anchored at the selected venue."""
-    title = f"Hành Trình Hẹn Hò Tinh Tế Tại {anchor_venue.get('district', 'Sài Gòn')}"
+    """Generate clean fallback date itinerary strictly adhering to BR-PLC-21."""
+    anchor_dist = str(anchor_venue.get("district", "Sài Gòn")).strip()
+    title = f"Hành Trình Hẹn Hò Tại {anchor_dist}"
     stops_list = []
 
     # Stop 1: Anchor
     anchor_id = str(anchor_venue.get("venue_id", anchor_venue.get("id", "")))
+    anchor_name = str(anchor_venue.get("name", "điểm hẹn")).strip()
+    anchor_cat = str(anchor_venue.get("category", "ẩm thực")).strip()
+
     stops_list.append({
         "stop_order": 1,
         "place_id": anchor_id,
         "scheduled_start_time": start_time,
         "scheduled_end_time": "19:30",
-        "reason": f"Khởi đầu trọn vẹn tại {anchor_venue.get('name', 'điểm neo')} với bữa tối và không gian ấm cúng.",
-        "is_fixed": True
+        "reason": f"Khởi đầu lịch trình tại {anchor_name} ({anchor_cat}) tại {anchor_dist}.",
+        "is_fixed": True,
     })
 
     # Additional stops from TOPSIS satellites
     time_slots = [
-        ("19:50", "21:15", "Tiếp nối buổi tối với tách cà phê hoặc cocktail nhẹ nhàng."),
-        ("21:30", "22:30", "Dạo chơi thư giãn và kết thúc buổi hẹn ngọt ngào.")
+        ("19:50", "21:15", "thưởng thức đồ uống và trò chuyện"),
+        ("21:30", "22:30", "dạo chơi và kết thúc lịch trình"),
     ]
 
     needed = stops - 1
@@ -222,15 +327,18 @@ def generate_fallback_plan(
 
     for i, (_, s_row) in enumerate(available_satellites.iterrows()):
         s_id = str(s_row["venue_id"]).strip()
-        slot_start, slot_end, default_reason = time_slots[min(i, len(time_slots) - 1)]
+        s_name = str(s_row["name"]).strip()
+        s_dist = str(s_row.get("district", "")).strip()
+        s_cat = str(s_row.get("category", "ẩm thực")).strip()
+
+        slot_start, slot_end, action = time_slots[min(i, len(time_slots) - 1)]
         stops_list.append({
             "stop_order": len(stops_list) + 1,
             "place_id": s_id,
             "scheduled_start_time": slot_start,
             "scheduled_end_time": slot_end,
-            "reason": f"Chặng tiếp nối tại {s_row['name']} ({s_row['district']}): {default_reason}",
-            "is_fixed": False
+            "reason": f"Chặng tiếp nối tại {s_name} ({s_cat}) tại {s_dist} để {action}.",
+            "is_fixed": False,
         })
 
     return {"title": title, "stops": stops_list}
-

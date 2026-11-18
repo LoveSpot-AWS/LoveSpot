@@ -1,6 +1,6 @@
 """Comprehensive Integration Readiness Tests for LoveSpot AI_service.
 
-Validates all 17 criteria required before backend merge with ASP.NET Core:
+Validates all 17+ criteria required before backend merge with ASP.NET Core:
 1. AI_DATA_DIR default resolution
 2. AI_DATA_DIR custom directory resolution
 3. Missing CSV error logging & graceful degraded behavior (0 fake venues)
@@ -9,20 +9,28 @@ Validates all 17 criteria required before backend merge with ASP.NET Core:
 6. X-Api-Key authorization: Valid key -> HTTP 200
 7. X-Api-Key authorization: Missing key when auth enabled -> HTTP 401
 8. X-Api-Key authorization: Invalid key -> HTTP 401
-9. X-Api-Key authorization: Production enforcement (cannot run unauthenticated)
+9. X-Api-Key authorization: Fail-closed when AI_SERVICE_API_KEY is empty/unset across all environments (including unset APP_ENV)
 10. /demo endpoint: Disabled in production / staging (HTTP 404)
 11. /demo endpoint: Enabled in local development (HTTP 200)
-12. CORS policy: Staging/Production strictly rejects wildcard (*)
-13. Privacy & LLM Safety: Prompt builder contains ZERO raw reviews or author names
-14. TOPSIS fallback offline readiness
-15. District Top 10 & neighbor expansion (10/7/3)
-16. Backend candidate GUID compatibility
-17. Date plan non-nullable Order & StartTime C# serialization compatibility
+12. CORS policy: No wildcard (*) origins in development or production
+13. BR-PLC-19: No external rating or review count in suggestions response or prompts
+14. BR-PLC-21: Factual reasons only (no subjective review terms: lãng mạn, view đẹp, đánh giá cao, yên tĩnh, phục vụ tốt)
+15. BR-PLC-21: Fallback reasons & date plan stop reasons compliance
+16. BR-PLC-21: Intercept and sanitize non-compliant LLM reasons
+17. Error Handling: HTTP 500 returns generic message, never leaks str(e) or sensitive internals
+18. Clean Code: Unused get_top_reviews_for_venue is removed from retriever
+19. Data Integrity: Foody HCM (prod_r_721119cc3541) removed, exactly 3,029 venues, 20,537 reviews, 0 orphans
+20. TOPSIS fallback offline readiness
+21. District Top 10 & neighbor expansion (10/7/3)
+22. Backend candidate GUID compatibility
+23. Date plan non-nullable Order & StartTime C# serialization compatibility
 """
 import os
+import re
 import sys
 import uuid
 from pathlib import Path
+from unittest.mock import patch
 import pytest
 import pandas as pd
 from fastapi.testclient import TestClient
@@ -38,6 +46,13 @@ from main import app, verify_api_key
 from rag.retriever import VenueRetriever
 from rag.context_builder import build_candidate_context
 from llm.prompts import build_place_suggestion_prompt
+from llm.response_parser import (
+    is_reason_compliant,
+    build_factual_reason_for_venue,
+    generate_fallback_suggestion_reasons,
+    generate_fallback_plan,
+    parse_and_validate_suggestions,
+)
 from service import LoveSpotAiService
 from schemas import PlaceSuggestionRequest, PlanGenerationRequest
 
@@ -63,7 +78,7 @@ def test_ai_data_dir_custom_path_resolution(tmp_path):
     venues_df = pd.DataFrame([{
         "venue_id": "custom_v_001",
         "uuid": str(uuid.uuid4()),
-        "name": "Custom Romantic Cafe",
+        "name": "Custom Cafe",
         "district": "Quận 1",
         "category": "cafe",
         "latitude": 10.7769,
@@ -81,7 +96,7 @@ def test_ai_data_dir_custom_path_resolution(tmp_path):
         "review_id": "rev_001",
         "venue_id": "custom_v_001",
         "rating": 9.5,
-        "review_text": "Không gian rất ấm cúng và riêng tư",
+        "review_text": "Không gian ẩm thực tại Quận 1",
         "review_date": "2026-10-15"
     }])
     reviews_df.to_csv(custom_dir / "reviews.csv", index=False)
@@ -95,7 +110,7 @@ def test_ai_data_dir_custom_path_resolution(tmp_path):
     assert retriever.total_reviews == 1
     venue = retriever.get_venue_by_id("custom_v_001")
     assert venue is not None
-    assert venue["name"] == "Custom Romantic Cafe"
+    assert venue["name"] == "Custom Cafe"
 
 
 # ===========================================================================
@@ -124,12 +139,12 @@ def test_health_status_healthy_and_degraded(tmp_path):
     """Verify GET /health reports 'degraded' when total_venues == 0 and 'healthy' when loaded."""
     client = TestClient(app)
 
-    # Normal health check with preloaded 3,030 venues
+    # Normal health check with preloaded 3,029 venues
     resp = client.get("/health")
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "healthy"
-    assert data["total_venues"] == 3030
+    assert data["total_venues"] == 3029
     assert data["districts_covered"] == 22
 
     # Degraded check: simulate service with empty retriever
@@ -166,7 +181,7 @@ def test_cleaned_data_v2_without_author_column(tmp_path):
             "review_id": "rev_v2_001",
             "venue_id": "prod_r_014deacaab7d",
             "rating": 9.0,
-            "review_text": "Không gian lãng mạn, phục vụ chu đáo [phone-hidden].",
+            "review_text": "Không gian ẩm thực [phone-hidden].",
             "review_date": "2026-11-01"
             # Note: No author column!
         },
@@ -174,7 +189,7 @@ def test_cleaned_data_v2_without_author_column(tmp_path):
             "review_id": "rev_v2_002",
             "venue_id": "prod_r_014deacaab7d",
             "rating": 8.5,
-            "review_text": "Đồ ăn ngon, view sông thoáng mát.",
+            "review_text": "Đồ ăn ngon tại quận 1.",
             "review_date": "2026-11-02"
         }
     ])
@@ -182,7 +197,7 @@ def test_cleaned_data_v2_without_author_column(tmp_path):
     v2_reviews_df.to_csv(v2_reviews, index=False)
 
     retriever = VenueRetriever(venues_path=v2_venues, reviews_path=v2_reviews)
-    assert retriever.total_venues == 3030
+    assert retriever.total_venues == 3029
     assert retriever.total_reviews == 2
     assert "author" not in retriever.df_reviews.columns
 
@@ -192,11 +207,10 @@ def test_cleaned_data_v2_without_author_column(tmp_path):
     resp = service.suggest_places(req)
     assert resp.total_found == 5
     assert len(resp.places) == 5
-    # Verify no exception was raised due to missing author
 
 
 # ===========================================================================
-# 6, 7, 8, 9. FASTAPI X-API-KEY SECURITY TESTS
+# 6, 7, 8, 9. FASTAPI X-API-KEY SECURITY & FAIL-CLOSED TESTS
 # ===========================================================================
 
 def test_x_api_key_valid_authorized(monkeypatch):
@@ -243,30 +257,24 @@ def test_x_api_key_invalid_unauthorized(monkeypatch):
     assert resp.status_code == 401
 
 
-def test_x_api_key_production_enforcement(monkeypatch):
-    """Verify that in production mode, endpoints require AI_SERVICE_API_KEY and reject empty/invalid calls."""
-    monkeypatch.setattr(config, "APP_ENV", "production")
-    monkeypatch.setattr(config, "AI_SERVICE_API_KEY", "prod-strict-key-999")
-    monkeypatch.setenv("AI_SERVICE_API_KEY", "prod-strict-key-999")
+def test_x_api_key_fail_closed_when_key_not_configured(monkeypatch):
+    """Verify fail-closed policy: when AI_SERVICE_API_KEY is empty, access is rejected (HTTP 401) in all environments."""
+    monkeypatch.setattr(config, "AI_SERVICE_API_KEY", "")
+    monkeypatch.delenv("AI_SERVICE_API_KEY", raising=False)
 
-    client = TestClient(app)
-    payload = {"district": "Quận 1", "limit": 3}
+    for env_setting in ["development", "staging", "production", ""]:
+        monkeypatch.setattr(config, "APP_ENV", env_setting)
+        client = TestClient(app)
+        payload = {"district": "Quận 1", "limit": 3}
 
-    # 1. Missing key in production -> 401
-    resp1 = client.post("/v1/place-suggestions", json=payload)
-    assert resp1.status_code == 401
-
-    # 2. Invalid key in production -> 401
-    resp2 = client.post("/v1/place-suggestions", json=payload, headers={"X-Api-Key": "fake"})
-    assert resp2.status_code == 401
-
-    # 3. Valid key in production -> 200
-    resp3 = client.post("/v1/place-suggestions", json=payload, headers={"X-Api-Key": "prod-strict-key-999"})
-    assert resp3.status_code == 200
+        # Any request must be rejected because server lacks configured secret
+        resp = client.post("/v1/place-suggestions", json=payload, headers={"X-Api-Key": "any-key"})
+        assert resp.status_code == 401
+        assert "Server requires AI_SERVICE_API_KEY" in resp.json()["detail"]
 
 
 # ===========================================================================
-# 10 & 11. DEMO ENDPOINT & CORS RESTRICTIONS
+# 10, 11, 12. DEMO ENDPOINT & CORS RESTRICTIONS
 # ===========================================================================
 
 def test_demo_endpoint_disabled_in_production(monkeypatch):
@@ -292,51 +300,205 @@ def test_demo_endpoint_enabled_in_development(monkeypatch):
     assert "LoveSpot AI" in resp.text
 
 
-def test_cors_production_no_wildcard(monkeypatch):
-    """Verify production CORS configuration does not allow wildcard (*) origins."""
-    monkeypatch.setattr(config, "APP_ENV", "production")
-    assert config.is_production() is True
-    # Production origins must not contain '*'
+def test_cors_no_wildcard_in_dev_or_prod():
+    """Verify CORS configuration strictly excludes wildcard (*) origins in all environments."""
     assert "*" not in config.CORS_ORIGINS
+    for orig in config.CORS_ORIGINS:
+        assert orig.startswith("http://") or orig.startswith("https://")
 
 
 # ===========================================================================
-# 12. REVIEW PRIVACY & LLM SAFETY (NO RAW REVIEWS IN PROMPTS)
+# 13, 14, 15, 16. BR-PLC-19 & BR-PLC-21 COMPLIANCE TESTS
 # ===========================================================================
 
-def test_llm_prompt_privacy_no_raw_reviews():
-    """Verify context builder and prompt generator do NOT contain raw review texts or author names."""
+def test_br_plc_19_no_external_ratings_in_response():
+    """Verify BR-PLC-19: rating is None and review_count is 0 for external venues in suggestions response."""
+    service = LoveSpotAiService()
+    req = PlaceSuggestionRequest(district="Quận 1", limit=10)
+    resp = service.suggest_places(req)
+
+    assert resp.total_found == 10
+    for place in resp.places:
+        # All master data venues are external (production_foody, openstreetmap, etc.)
+        assert place.rating is None, f"Leaked rating: {place.rating} for {place.name}"
+        assert place.review_count == 0, f"Leaked review_count: {place.review_count} for {place.name}"
+        # No Bayesian or ABSA scores leaked in reason
+        assert not re.search(r"\b\d+(\.\d+)?/10\b", place.reason)
+        assert "điểm tổng hợp" not in place.reason.lower()
+
+
+def test_br_plc_19_no_rating_signals_in_prompt():
+    """Verify BR-PLC-19: Context builder and prompts contain ZERO 'Điểm tổng hợp x/10' or external ratings."""
     retriever = VenueRetriever()
-    assert retriever.total_venues > 0
-
     candidates_df = retriever.df_venues.head(5)
     candidates, formatted_str = build_candidate_context(
         candidates_df=candidates_df,
         retriever=retriever,
-        user_note="hẹn hò lãng mạn",
+        user_note="hẹn hò",
         max_candidates=5
     )
 
-    # 1. Formatted context string must not have "Trích review"
+    assert "Điểm tổng hợp" not in formatted_str
+    assert "Đánh giá:" not in formatted_str
+    assert not re.search(r"\b\d+(\.\d+)?/10\b", formatted_str)
     assert "Trích review" not in formatted_str
-    # 2. Must not contain author names
     assert "author" not in formatted_str.lower()
-    # 3. Must contain aggregated rating and aspects
-    assert "Đặc điểm không gian & hẹn hò:" in formatted_str
 
-    # 4. Final prompt must be clean of external customer comments
-    prompt = build_place_suggestion_prompt(
-        formatted_context=formatted_str,
-        user_note="hẹn hò lãng mạn",
-        user_interests=["lãng mạn"],
-        budget_per_person=200000,
-        limit=5
+
+def test_llm_prompt_privacy_no_raw_reviews():
+    """Verify context builder and prompt generator do NOT contain raw review texts or author names (backward compatibility test)."""
+    test_br_plc_19_no_rating_signals_in_prompt()
+
+
+def test_br_plc_21_factual_reasons_only():
+    """Verify BR-PLC-21: Returned place reasons contain strictly allowed attributes, no subjective review claims."""
+    service = LoveSpotAiService()
+    req = PlaceSuggestionRequest(district="Quận 1", limit=10)
+    resp = service.suggest_places(req)
+
+    forbidden_terms = [
+        "lãng mạn", "view đẹp", "tầm nhìn đẹp", "đánh giá cao",
+        "thực khách yêu thích", "được yêu thích", "yên tĩnh", "phục vụ tốt"
+    ]
+
+    for place in resp.places:
+        reason_lower = place.reason.lower()
+        for term in forbidden_terms:
+            assert term not in reason_lower, f"Forbidden term '{term}' found in reason: '{place.reason}'"
+
+        # Reason must mention category and/or district
+        assert any(k in place.reason for k in ["Quận", "Huyện", "Nhà hàng", "Quán cà phê", "Quán bar", "Địa điểm"])
+
+
+def test_br_plc_21_fallback_reasons_compliance():
+    """Verify fallback reasons for suggestions and date plan stops satisfy BR-PLC-21 compliance."""
+    retriever = VenueRetriever()
+    df = retriever.df_venues.head(10)
+
+    # 1. Test suggestion fallback reasons
+    fallback_suggestions = generate_fallback_suggestion_reasons(df, limit=10)
+    assert len(fallback_suggestions) == 10
+    for item in fallback_suggestions:
+        assert is_reason_compliant(item["reason"]), f"Non-compliant fallback reason: {item['reason']}"
+
+    # 2. Test date plan fallback reasons
+    anchor = df.iloc[0].to_dict()
+    satellites = df.iloc[1:4]
+    fallback_plan = generate_fallback_plan(anchor, satellites, start_time="18:30", stops=3)
+    assert len(fallback_plan["stops"]) == 3
+    for stop in fallback_plan["stops"]:
+        assert is_reason_compliant(stop["reason"]), f"Non-compliant stop reason: {stop['reason']}"
+
+
+def test_br_plc_21_intercept_and_sanitize_non_compliant_llm_reason():
+    """Verify that if LLM returns a non-compliant reason, it is intercepted and sanitized to a factual reason."""
+    mock_llm_response = """{
+      "places": [
+        {
+          "place_id": "prod_r_014deacaab7d",
+          "rank": 1,
+          "reason": "Không gian vô cùng lãng mạn với view đẹp và đánh giá cao từ thực khách 9.8/10."
+        }
+      ]
+    }"""
+    valid_ids = {"prod_r_014deacaab7d"}
+    retriever = VenueRetriever()
+    v_data = retriever.get_venue_by_id("prod_r_014deacaab7d") or {}
+
+    validated, is_valid = parse_and_validate_suggestions(
+        raw_response=mock_llm_response,
+        valid_candidate_ids=valid_ids,
+        target_count=1,
+        candidate_lookup={"prod_r_014deacaab7d": v_data}
     )
-    assert "Trích review" not in prompt
+
+    assert is_valid is True
+    assert len(validated) == 1
+    sanitized_reason = validated[0]["reason"]
+
+    # Must NOT contain forbidden terms
+    assert "lãng mạn" not in sanitized_reason.lower()
+    assert "view đẹp" not in sanitized_reason.lower()
+    assert "đánh giá cao" not in sanitized_reason.lower()
+    assert "9.8/10" not in sanitized_reason
+    # Must be compliant
+    assert is_reason_compliant(sanitized_reason)
 
 
 # ===========================================================================
-# 13, 14, 15, 16. TOPSIS, DISTRICTS, GUIDS & CONTRACT VERIFICATION
+# 17. HTTP 500 GENERIC ERROR HANDLING (NO STR(E) LEAK)
+# ===========================================================================
+
+def test_http_500_generic_error_no_leaks(monkeypatch):
+    """Verify that HTTP 500 returns generic message and does not leak internal exception details."""
+    test_key = "test_key_500"
+    monkeypatch.setattr(config, "AI_SERVICE_API_KEY", test_key)
+
+    client = TestClient(app)
+    headers = {"X-Api-Key": test_key}
+
+    with patch("main.ai_service.suggest_places", side_effect=RuntimeError("Secret database path /etc/ssl/priv.key failed")):
+        resp = client.post("/v1/place-suggestions", json={"district": "Quận 1"}, headers=headers)
+        assert resp.status_code == 500
+        detail = resp.json()["detail"]
+        assert "priv.key" not in detail
+        assert "Secret database" not in detail
+        assert detail == "Error executing place suggestions. Please check server logs for details."
+
+
+# ===========================================================================
+# 18. CLEAN CODE: UNUSED GET_TOP_REVIEWS_FOR_VENUE REMOVED
+# ===========================================================================
+
+def test_unused_get_top_reviews_removed():
+    """Verify get_top_reviews_for_venue is completely removed from VenueRetriever."""
+    assert not hasattr(VenueRetriever, "get_top_reviews_for_venue"), (
+        "VenueRetriever still has get_top_reviews_for_venue! Must be deleted."
+    )
+
+
+# ===========================================================================
+# 19. FOODY HCM REMOVED & DATA INTEGRITY TESTS
+# ===========================================================================
+
+def test_foody_hcm_removed_integrity():
+    """Verify Foody HCM (prod_r_721119cc3541) is removed, exactly 3,029 venues, 20,537 reviews, 0 orphans."""
+    retriever = VenueRetriever()
+    assert retriever.total_venues == 3029, (
+        f"[DATA V4 REQUIREMENT] Expected 3,029 venues, found {retriever.total_venues}. "
+        f"Point AI_DATA_DIR to directory containing v4 dataset."
+    )
+    assert retriever.total_reviews == 20537, (
+        f"[DATA V4 REQUIREMENT] Expected 20,537 reviews, found {retriever.total_reviews}. "
+        f"Point AI_DATA_DIR to directory containing v4 dataset."
+    )
+
+    # prod_r_721119cc3541 must NOT exist
+    assert "prod_r_721119cc3541" not in set(retriever.df_venues["venue_id"])
+    assert "6a7915a4-27dd-5071-bcdb-2e8dffcda412" not in set(retriever.df_venues["uuid"])
+
+    # Reviews linking to prod_r_721119cc3541 must NOT exist
+    assert "prod_r_721119cc3541" not in set(retriever.df_reviews["venue_id"])
+
+    # 100% GPS valid
+    assert retriever.df_venues["latitude"].notna().all()
+    assert retriever.df_venues["longitude"].notna().all()
+    assert (retriever.df_venues["latitude"] != 0.0).all()
+
+    # Zero orphan reviews
+    v_ids = set(retriever.df_venues["venue_id"])
+    r_vids = set(retriever.df_reviews["venue_id"])
+    orphans = r_vids - v_ids
+    assert len(orphans) == 0, f"Found orphan reviews: {orphans}"
+
+
+def test_dataset_integrity_3029_venues_20537_reviews():
+    """Verify retention: exactly 3,029 valid GPS venues and 20,537 reviews with 0 orphans."""
+    test_foody_hcm_removed_integrity()
+
+
+# ===========================================================================
+# 20, 21, 22, 23. TOPSIS, DISTRICTS, GUIDS & CONTRACT VERIFICATION
 # ===========================================================================
 
 def test_topsis_fallback_offline_works():
@@ -388,7 +550,7 @@ def test_backend_candidates_guid_compatibility():
             "price_max": 250000,
             "lat": 10.7769,
             "lng": 106.7009,
-            "tags": ["romantic", "dinner"]
+            "tags": ["ẩm thực", "dinner"]
         },
         {
             "id": c_guid_2,
@@ -398,14 +560,14 @@ def test_backend_candidates_guid_compatibility():
             "price_max": 90000,
             "lat": 10.7780,
             "lng": 106.7020,
-            "tags": ["cafe", "view"]
+            "tags": ["cafe", "đồ uống"]
         }
     ]
 
     service = LoveSpotAiService()
     req = PlaceSuggestionRequest(
         candidates=candidates,
-        user_interests=["romantic"],
+        user_interests=["ẩm thực"],
         limit=2
     )
     resp = service.suggest_places(req)
@@ -435,21 +597,3 @@ def test_date_plan_order_and_starttime_contract():
         assert stop.start_time == stop.scheduled_start_time
         # Must have valid UUID place_id
         assert uuid.UUID(stop.place_id)
-
-
-def test_dataset_integrity_3030_venues_20542_reviews():
-    """Verify dataset retention: 3,030 valid GPS venues and 20,542 reviews with 0 orphans."""
-    retriever = VenueRetriever()
-    assert retriever.total_venues == 3030
-    assert retriever.total_reviews == 20542
-
-    # Check GPS validity across 100% of venues
-    assert retriever.df_venues["latitude"].notna().all()
-    assert retriever.df_venues["longitude"].notna().all()
-    assert (retriever.df_venues["latitude"] != 0.0).all()
-
-    # Check 0 orphan reviews
-    venue_ids = set(retriever.df_venues["venue_id"])
-    rev_venue_ids = set(retriever.df_reviews["venue_id"])
-    orphans = rev_venue_ids - venue_ids
-    assert len(orphans) == 0, f"Found orphan reviews: {orphans}"

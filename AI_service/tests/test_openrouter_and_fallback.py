@@ -138,16 +138,16 @@ def test_anti_hallucination_rejects_fake_ids():
 
 
 def test_fallback_suggestion_reasons_generation():
-    """Verify fallback reasons are generated cleanly from TOPSIS candidate metadata."""
+    """Verify fallback reasons are generated cleanly from factual candidate metadata (BR-PLC-21)."""
     mock_candidates = pd.DataFrame([
         {
             "venue_id": "v_deck",
             "name": "The Deck Saigon",
             "district": "TP. Thủ Đức",
             "category": "restaurant",
-            "romantic_pct": 0.88,
-            "view_pct": 0.92,
-            "quiet_pct": 0.65,
+            "cuisine": "Món Âu",
+            "price_min": 250000,
+            "price_max": 600000,
             "is_neighbor_district": False,
         },
         {
@@ -155,9 +155,9 @@ def test_fallback_suggestion_reasons_generation():
             "name": "Chidori Coffee in Bed",
             "district": "Quận 1",
             "category": "cafe",
-            "romantic_pct": 0.60,
-            "view_pct": 0.40,
-            "quiet_pct": 0.85,
+            "cuisine": "Cà phê & Tráng miệng",
+            "price_min": 50000,
+            "price_max": 90000,
             "is_neighbor_district": True,
         }
     ])
@@ -166,10 +166,15 @@ def test_fallback_suggestion_reasons_generation():
 
     assert len(fallback_reasons) == 2
     assert fallback_reasons[0]["place_id"] == "v_deck"
-    assert "lãng mạn" in fallback_reasons[0]["reason"].lower() or "view" in fallback_reasons[0]["reason"].lower()
+    assert "Nhà hàng" in fallback_reasons[0]["reason"] or "TP. Thủ Đức" in fallback_reasons[0]["reason"]
+    # Strictly no review-derived terms
+    assert "lãng mạn" not in fallback_reasons[0]["reason"].lower()
+    assert "view đẹp" not in fallback_reasons[0]["reason"].lower()
+    assert "đánh giá cao" not in fallback_reasons[0]["reason"].lower()
 
     assert fallback_reasons[1]["place_id"] == "v_quiet_cafe"
-    assert "yên tĩnh" in fallback_reasons[1]["reason"].lower() or "riêng tư" in fallback_reasons[1]["reason"].lower()
+    assert "Quán cà phê" in fallback_reasons[1]["reason"] or "Quận 1" in fallback_reasons[1]["reason"]
+    assert "yên tĩnh" not in fallback_reasons[1]["reason"].lower()
     assert "lân cận" in fallback_reasons[1]["reason"]
 
 

@@ -147,7 +147,7 @@ def export_postgres_seeds(
     print(f"Reading master dataset from {input_csv}...")
     df = pd.read_csv(input_csv)
     total_venues = len(df)
-    assert total_venues == 3030, f"Expected 3030 venues, found {total_venues}"
+    assert total_venues == 3029, f"Expected 3029 venues, found {total_venues}"
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
