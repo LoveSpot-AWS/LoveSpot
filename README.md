@@ -81,18 +81,47 @@ cd admin && npm install && npm run dev           # Web quản trị, http://loca
 
 ## Chạy trên máy mới (backend + AI_service + dữ liệu quán)
 
-Cho máy chưa cài gì, chạy đủ: PostgreSQL, API, AI_service (FastAPI, chế độ TOPSIS, không cần khóa model), 3.030 quán nạp sẵn.
-Dữ liệu cào **không có trong git** (quyết định 17/11/2026): tải một file zip theo `data/manifest.json` (bản v3, review đã làm sạch; chỉ dùng cho dev, staging, demo theo BR-PLC-23), script kiểm sha256
-rồi giải nén vào `data/`. Chi tiết: [data/README.md](data/README.md).
+Cho máy chưa cài gì, chạy đủ: PostgreSQL, API, AI_service (FastAPI), 3.030 quán nạp sẵn. Không có khóa model ngôn ngữ thì
+AI_service xếp hạng bằng TOPSIS. Model ngôn ngữ dùng **OpenRouter (NVIDIA Nemotron) ở mọi môi trường**; khóa OpenRouter chỉ đặt
+trong `.env` hoặc kho bí mật, không ghi vào code.
 
-**Cài trước:** Git, **.NET SDK 10.0.x**, **Docker Desktop** (Postgres và AI_service), Node 22 (chỉ khi chạy web). Không cần Python:
-AI_service chạy trong container. Cần **một** trong hai nguồn dữ liệu, hỏi người giữ dữ liệu:
+Dữ liệu cào **không có trong git** (quyết định 17/11/2026): tải một file zip theo `data/manifest.json` (bản v3, review đã làm sạch;
+chỉ dùng cho dev, staging, demo theo BR-PLC-23), script kiểm sha256 rồi giải nén vào `data/`. Chi tiết: [data/README.md](data/README.md).
 
-- `LOVESPOT_DATA_URL`: link tải thẳng file zip (link chia sẻ, presigned URL của S3). Không cần AWS.
+Hai cách chạy AI_service, chọn một:
+
+- **(a) Docker Compose**: Postgres và AI_service chạy trong container. Cần Docker Desktop, không cần Python.
+- **(b) Python venv, không cần Docker**: AI_service chạy bằng `uvicorn` trong venv; PostgreSQL cài trên máy (hoặc vẫn dùng
+  container `postgres` của compose).
+
+**Cài trước:** Git, **.NET SDK 10.0.x**, Node 22 (chỉ khi chạy web). Cách (a): Docker Desktop. Cách (b): Python 3.12
+(`winget install Python.Python.3.12`, hoặc python.org; Linux, macOS: trình quản lý gói) và PostgreSQL 16 trở lên. Cần **một**
+trong hai nguồn dữ liệu, hỏi người giữ dữ liệu:
+
+- `LOVESPOT_DATA_URL`: link tải thẳng file zip (link chia sẻ, presigned URL của S3, hoặc `file:///...`). Không cần AWS.
 - `LOVESPOT_DATA_BUCKET`: bucket S3 riêng tư; cần AWS CLI v2 và quyền đọc bucket (`aws configure` hoặc `aws sso login`).
 
-**Số kiểm tra mong đợi:** `data/` có 3 file đúng sha256; `/health` của AI_service báo `total_venues` = **3030**, `total_reviews` =
-**20542**, `active_provider` = `topsis_fallback`; lần nạp đầu tạo **3030** quán, chạy lại thì bỏ qua 3030.
+### Biến môi trường và cấu hình
+
+| Biến | Ai đọc | Giá trị | Đặt ở đâu |
+| --- | --- | --- | --- |
+| `LOVESPOT_DATA_URL` hoặc `LOVESPOT_DATA_BUCKET` | `scripts/fetch-data.*` | Nguồn gói zip | `.env` ở gốc repo |
+| `AI_DATA_DIR` | AI_service | Thư mục có `venues_master.csv`, `reviews.csv`. Compose đặt `/data`; venv đặt `<repo>/data`. Bỏ trống là `AI_service/data` | compose; biến môi trường khi chạy venv |
+| `AI_SERVICE_API_KEY` | AI_service | Khóa nội bộ, tự sinh (64 ký tự hex). Backend gửi cùng giá trị ở header `X-Api-Key`; sai hoặc thiếu thì 401 | `.env` (compose đọc); biến môi trường khi chạy venv |
+| `APP_ENV` | AI_service | `development` (mặc định), `staging`, `production`. Ngoài development: bắt buộc có khóa, tắt `/demo`, CORS chỉ nhận origin khai báo | biến môi trường |
+| `OPENROUTER_API_KEY` | AI_service | Trống: TOPSIS, không gọi model | `.env`; kho bí mật ở staging, production |
+| `Ai:Client` (`Ai__Client`) | API | `Http`: gọi AI_service; bỏ trống là `Fake` (AI giả lập) | user-secrets hoặc biến môi trường |
+| `Ai:BaseUrl` (`Ai__BaseUrl`) | API | `http://localhost:8000/` | user-secrets hoặc biến môi trường |
+| `Ai:ApiKey` (`Ai__ApiKey`) | API | Bằng `AI_SERVICE_API_KEY` | user-secrets hoặc biến môi trường |
+| `ConnectionStrings:Default` | API, `dotnet-ef` | Mặc định trong `appsettings.Development.json` khớp Postgres của compose (user, mật khẩu `lovespot`). Postgres khác mật khẩu thì đặt bằng user-secrets | user-secrets của API |
+| `DOTNET_ENVIRONMENT` | `Lovespot.Tools` | `Development` khi nạp quán ở máy dev. Bỏ trống thì .NET coi là Production | biến môi trường |
+
+Trên Windows, user-secrets nằm ở `%APPDATA%\Microsoft\UserSecrets\lovespot-api\secrets.json`, ngoài repo.
+
+**Số kiểm tra mong đợi:** `data/` có 3 file đúng sha256; `/health` của AI_service báo `status` = `healthy`, `total_venues` =
+**3030**, `total_reviews` = **20542**, `districts_covered` = 22, `active_provider` = `topsis_fallback` (khi không có khóa
+OpenRouter); gọi AI_service không có khóa hoặc sai khóa trả **401**; lần nạp đầu tạo **3030** quán, chạy lại thì 0 tạo mới, bỏ qua
+3030; gợi ý qua API trả 5 quán, tạo plan trả 3 chặng, mọi `place.id` đều mở được bằng `GET /api/places/{id}`.
 
 ### PowerShell (Windows)
 
@@ -103,40 +132,66 @@ Copy-Item .env.example .env
 $key = -join ((1..32) | ForEach-Object { '{0:x2}' -f (Get-Random -Maximum 256) })
 (Get-Content .env) -replace '^AI_SERVICE_API_KEY=.*', "AI_SERVICE_API_KEY=$key" | Set-Content .env -Encoding utf8
 notepad .env    # điền LOVESPOT_DATA_URL (hoặc LOVESPOT_DATA_BUCKET, AWS_PROFILE)
+# Cửa sổ mới thì đọc lại khóa từ .env:
+# $key = (Select-String -Path .env -Pattern '^AI_SERVICE_API_KEY=(.+)$').Matches[0].Groups[1].Value
 
 # 1. Tải dữ liệu: kiểm sha256 của zip và từng file; đã có đúng phiên bản thì bỏ qua
 powershell -ExecutionPolicy Bypass -File scripts/fetch-data.ps1
 
-# 2. PostgreSQL và AI_service (cổng 127.0.0.1:8000), đợi ai-service "healthy"
+# 2a. Cách (a) Docker Compose: PostgreSQL và AI_service (cổng 127.0.0.1:8000), đợi ai-service "healthy"
 docker compose --profile ai up -d --build
 docker compose ps
-Invoke-RestMethod http://localhost:8000/health        # total_venues 3030, total_reviews 20542, active_provider topsis_fallback
 
-# 3. Tạo bảng (migration), bật trigger nhật ký, dữ liệu nền dev
+# 2b. Cách (b) Python venv (cửa sổ riêng, để chạy). venv để NGOÀI repo; PostgreSQL: cài trên máy hoặc "docker compose up -d postgres"
+py -3.12 -m venv ..\lovespot-ai-venv
+..\lovespot-ai-venv\Scripts\python -m pip install -r AI_service\requirements.txt
+$env:AI_DATA_DIR = (Resolve-Path data).Path
+$env:AI_SERVICE_API_KEY = $key
+$env:APP_ENV = 'development'
+..\lovespot-ai-venv\Scripts\python -m uvicorn main:app --app-dir AI_service --host 127.0.0.1 --port 8000
+
+# 3. Kiểm AI_service (cửa sổ khác)
+Invoke-RestMethod http://localhost:8000/health        # healthy, total_venues 3030, total_reviews 20542
+foreach ($k in @($null, 'sai-khoa')) {                 # không khóa, sai khóa: cả hai phải là 401
+  $h = @{}; if ($k) { $h['X-Api-Key'] = $k }
+  try { Invoke-WebRequest -UseBasicParsing -Method Post http://localhost:8000/v1/place-suggestions -Headers $h -ContentType 'application/json' -Body '{}' | Out-Null; 'KHÔNG CHẶN' }
+  catch { $_.Exception.Response.StatusCode.value__ }
+}
+
+# 4. Tạo bảng (migration), bật trigger nhật ký, dữ liệu nền dev
 cd backend
 dotnet tool restore
+# Postgres khác mật khẩu mặc định: dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=lovespot;Username=lovespot;Password=<mật khẩu>" --project src/Lovespot.Api
 $env:ConnectionStrings__Default = 'Host=localhost;Port=5432;Database=lovespot;Username=lovespot;Password=lovespot'
 dotnet tool run dotnet-ef database update -p src/Lovespot.DataAccess -s src/Lovespot.Api
+Remove-Item Env:ConnectionStrings__Default
 cd ..
+# Cách (a):
 Get-Content backend/db/sql/002_enable_audit.sql -Raw | docker compose exec -T postgres psql -U lovespot -d lovespot
 Get-Content backend/db/sql/dev_seed.sql -Raw | docker compose exec -T postgres psql -U lovespot -d lovespot
+# Cách (b), Postgres cài trên máy: chạy 001 trước migration, 002 và dev_seed sau migration
+# psql -h localhost -U lovespot -d lovespot -f backend/db/sql/001_audit_logs.sql   (tương tự với 002_enable_audit.sql, dev_seed.sql)
 
-# 4. Nạp quán (BR-PLC-17): chạy thử rồi nạp thật; chạy lại không nhân đôi
+# 5. Nạp quán (BR-PLC-17): chạy thử rồi nạp thật; chạy lại không nhân đôi
 cd backend
 $env:DOTNET_ENVIRONMENT = 'Development'
 dotnet run --project src/Lovespot.Tools -- import-places ../data/postgres_import/places_seed_valid_3030.csv --map scraped --dry-run
 dotnet run --project src/Lovespot.Tools -- import-places ../data/postgres_import/places_seed_valid_3030.csv --map scraped   # tạo mới 3030
 
-# 5. API dùng AI_service: khóa giữ ở user-secrets, không ghi vào repo
+# 6. API dùng AI_service: khóa giữ ở user-secrets, không ghi vào repo
+#    (hoặc chỉ cho phiên này: $env:Ai__Client='Http'; $env:Ai__BaseUrl='http://localhost:8000/'; $env:Ai__ApiKey=$key)
 dotnet user-secrets set "Ai:Client" "Http" --project src/Lovespot.Api
 dotnet user-secrets set "Ai:BaseUrl" "http://localhost:8000/" --project src/Lovespot.Api
 dotnet user-secrets set "Ai:ApiKey" $key --project src/Lovespot.Api
 dotnet run --project src/Lovespot.Api                   # http://localhost:5080
 
-# 6. Gọi thử một gợi ý TOPSIS (cửa sổ khác; Guest, không cần đăng nhập): trả 5 quán trong khung Quận 1
-$body = @{ area = @{ minLat = 10.76; maxLat = 10.79; minLng = 106.69; maxLng = 106.71 }; limit = 5 } | ConvertTo-Json
-(Invoke-RestMethod -Method Post http://localhost:5080/api/ai/place-suggestions -ContentType 'application/json' -Body $body).places |
-  Select-Object rank, @{ n = 'name'; e = { $_.place.name } }, reason
+# 7. Gọi thử qua API (cửa sổ khác; Guest, không cần đăng nhập, 3 lượt mỗi ngày mỗi IP)
+$area = @{ minLat = 10.76; maxLat = 10.79; minLng = 106.69; maxLng = 106.71 }
+$s = Invoke-RestMethod -Method Post http://localhost:5080/api/ai/place-suggestions -ContentType 'application/json' -Body (@{ area = $area; limit = 5 } | ConvertTo-Json)
+$s.places | Select-Object rank, @{ n = 'name'; e = { $_.place.name } }, reason          # 5 quán trong khung Quận 1
+$p = Invoke-RestMethod -Method Post http://localhost:5080/api/ai/plans -ContentType 'application/json' -Body (@{ planDate = (Get-Date).AddDays(3).ToString('yyyy-MM-dd'); area = $area; stops = 3; startTime = '18:00' } | ConvertTo-Json)
+$p.items | Select-Object startTime, @{ n = 'name'; e = { $_.place.name } }              # 3 chặng
+@($s.places.place.id) + @($p.items.place.id) | ForEach-Object { (Invoke-WebRequest -UseBasicParsing "http://localhost:5080/api/places/$_").StatusCode }   # toàn 200
 ```
 
 ### bash (Linux, macOS, Git Bash)
@@ -145,39 +200,53 @@ $body = @{ area = @{ minLat = 10.76; maxLat = 10.79; minLng = 106.69; maxLng = 1
 # 0. Lấy code, tạo .env và khóa nội bộ
 git clone https://github.com/LoveSpot-AWS/LoveSpot.git && cd LoveSpot
 cp .env.example .env
-key="$(openssl rand -hex 32)"
+key="$(openssl rand -hex 32 | tr -d '\r\n')"
 sed -i.bak "s/^AI_SERVICE_API_KEY=.*/AI_SERVICE_API_KEY=$key/" .env && rm .env.bak
 "${EDITOR:-nano}" .env    # điền LOVESPOT_DATA_URL (hoặc LOVESPOT_DATA_BUCKET, AWS_PROFILE)
+# Terminal mới thì đọc lại khóa: key="$(sed -n 's/^AI_SERVICE_API_KEY=//p' .env | tr -d '\r')"
 
 # 1. Tải dữ liệu (cần curl, unzip, sha256sum hoặc shasum)
 bash scripts/fetch-data.sh
 
-# 2. PostgreSQL và AI_service
+# 2a. Cách (a) Docker Compose
 docker compose --profile ai up -d --build
-curl -s http://localhost:8000/health                  # total_venues 3030, total_reviews 20542
 
-# 3. Migration, trigger nhật ký, dữ liệu nền
+# 2b. Cách (b) Python venv (terminal riêng). Git Bash trên Windows: thay bin/ bằng Scripts/
+python3.12 -m venv ../lovespot-ai-venv
+../lovespot-ai-venv/bin/python -m pip install -r AI_service/requirements.txt
+AI_DATA_DIR="$PWD/data" AI_SERVICE_API_KEY="$key" APP_ENV=development \
+  ../lovespot-ai-venv/bin/python -m uvicorn main:app --app-dir AI_service --host 127.0.0.1 --port 8000
+
+# 3. Kiểm AI_service (terminal khác)
+curl -s http://localhost:8000/health                  # healthy, total_venues 3030, total_reviews 20542
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://localhost:8000/v1/place-suggestions -H 'Content-Type: application/json' -d '{}'                         # 401
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://localhost:8000/v1/place-suggestions -H 'Content-Type: application/json' -H 'X-Api-Key: sai' -d '{}'   # 401
+
+# 4. Migration, trigger nhật ký, dữ liệu nền (Postgres khác mật khẩu: đặt ConnectionStrings:Default bằng user-secrets như bản PowerShell)
 ( cd backend && dotnet tool restore && \
   ConnectionStrings__Default='Host=localhost;Port=5432;Database=lovespot;Username=lovespot;Password=lovespot' \
   dotnet tool run dotnet-ef database update -p src/Lovespot.DataAccess -s src/Lovespot.Api )
-docker compose exec -T postgres psql -U lovespot -d lovespot < backend/db/sql/002_enable_audit.sql
+docker compose exec -T postgres psql -U lovespot -d lovespot < backend/db/sql/002_enable_audit.sql   # cách (b): psql -h localhost -U lovespot -d lovespot -f ...
 docker compose exec -T postgres psql -U lovespot -d lovespot < backend/db/sql/dev_seed.sql
 
-# 4. Nạp quán: chạy thử rồi nạp thật
+# 5. Nạp quán: chạy thử rồi nạp thật
 ( cd backend && export DOTNET_ENVIRONMENT=Development && \
   dotnet run --project src/Lovespot.Tools -- import-places ../data/postgres_import/places_seed_valid_3030.csv --map scraped --dry-run && \
   dotnet run --project src/Lovespot.Tools -- import-places ../data/postgres_import/places_seed_valid_3030.csv --map scraped )
 
-# 5. API dùng AI_service
+# 6. API dùng AI_service (hoặc chỉ cho lệnh này: Ai__Client=Http Ai__BaseUrl=http://localhost:8000/ Ai__ApiKey="$key" dotnet run ...)
 cd backend
 dotnet user-secrets set "Ai:Client" "Http" --project src/Lovespot.Api
 dotnet user-secrets set "Ai:BaseUrl" "http://localhost:8000/" --project src/Lovespot.Api
 dotnet user-secrets set "Ai:ApiKey" "$key" --project src/Lovespot.Api
 dotnet run --project src/Lovespot.Api
 
-# 6. Gọi thử một gợi ý TOPSIS (terminal khác)
-curl -s -X POST http://localhost:5080/api/ai/place-suggestions -H 'Content-Type: application/json' \
-  -d '{"area":{"minLat":10.76,"maxLat":10.79,"minLng":106.69,"maxLng":106.71},"limit":5}'
+# 7. Gọi thử qua API (terminal khác). Git Bash trên Windows: nội dung JSON có dấu tiếng Việt thì ghi vào file rồi --data-binary @file
+area='"area":{"minLat":10.76,"maxLat":10.79,"minLng":106.69,"maxLng":106.71}'
+curl -s -X POST http://localhost:5080/api/ai/place-suggestions -H 'Content-Type: application/json' -d "{$area,\"limit\":5}"            # 5 quán
+curl -s -X POST http://localhost:5080/api/ai/plans -H 'Content-Type: application/json' \
+  -d "{$area,\"planDate\":\"$(date -d '+3 days' +%F 2>/dev/null || date -v+3d +%F)\",\"stops\":3,\"startTime\":\"18:00\"}"             # 3 chặng
+# Kiểm id: curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5080/api/places/<place.id>   # 200
 ```
 
 **Ghi chú:**
@@ -185,16 +254,21 @@ curl -s -X POST http://localhost:5080/api/ai/place-suggestions -H 'Content-Type:
 - Bước 1 dừng và báo lỗi rõ khi: chưa đặt biến nguồn, link hỏng hoặc hết hạn, sha256 của zip hay của một file không khớp manifest,
   bucket không có hoặc không có quyền, chưa đăng nhập AWS. Lỗi thì không ghi gì vào `data/`. Kiểm script:
   `powershell -ExecutionPolicy Bypass -File scripts/tests/fetch-data.test.ps1`, `bash scripts/tests/fetch-data.test.sh`.
-- Bước 2: compose mount `./data` vào `/data` (chỉ đọc) và đặt `AI_DATA_DIR=/data`. `total_venues` = 0 nghĩa là AI_service không thấy
-  dữ liệu: chạy lại bước 1 rồi `docker compose --profile ai restart ai-service`.
-- Bước 4 in số quán tạo mới, bỏ qua (đã có), dòng lỗi kèm lý do, tag nguồn không nhập. `--map scraped` đổi danh mục
+- AI_service đọc `AI_DATA_DIR` và kiểm `X-Api-Key` từ bản của nhóm AI ngày 18/11/2026 (commit `4350a42`, nhánh
+  `feature/frontend-data-ai-review`). Bản AI_service đang có trong nhánh này cũ hơn: đọc cứng `AI_service/data` và không kiểm khóa;
+  vì vậy compose tạm mount thêm `./data` vào `/app/data`, bỏ khi gộp bản mới.
+- `total_venues` = 0 hoặc `status` = `degraded`: AI_service không thấy dữ liệu (log ghi đường dẫn đang tìm). Chạy lại bước 1, kiểm
+  `AI_DATA_DIR`, rồi khởi động lại (`docker compose --profile ai restart ai-service` hoặc chạy lại `uvicorn`).
+- Bước 4 ở nhánh này đặt `ConnectionStrings__Default` vì `dotnet-ef` ở đây chưa đọc user-secrets; trên `main` đã sửa
+  (`DesignTimeDbContextFactory` đọc appsettings, user-secrets, biến môi trường như API).
+- Bước 5 in số quán tạo mới, bỏ qua (đã có), dòng lỗi kèm lý do, tag nguồn không nhập. `--map scraped` đổi danh mục
   (restaurant, fast_food, food_court → Nhà hàng; cafe → Cà phê; bakery, ice_cream → Bánh & tráng miệng) và chỉ giữ tag món ăn
   tiếng Việt. Id quán = UUID v5 của `external_id` (namespace `uuid5(NAMESPACE_DNS, "lovespot.app")`, xem `PlaceIds`), trùng với
-  `uuid` trong `venues_master.csv` của AI_service.
-- Bước 3 đặt `ConnectionStrings__Default` vì `dotnet-ef` ở nhánh này chưa đọc mật khẩu từ `appsettings.Development.json`
-  (đã sửa ở nhánh `fix/ef-design-time-connection`).
+  `uuid` trong `venues_master.csv` của AI_service. Trên `main`, bộ nhập chỉ nạp nguồn trong `Places:AllowedDataProviders` của môi
+  trường (BR-PLC-23): quên `DOTNET_ENVIRONMENT=Development` thì chỉ nạp được quán OSM.
 - Quay về AI giả lập (không cần AI_service): `dotnet user-secrets remove "Ai:Client" --project src/Lovespot.Api`.
-- Có khóa OpenRouter (chỉ dev/demo): điền `OPENROUTER_API_KEY` trong `.env` rồi `docker compose --profile ai up -d ai-service`.
+- Có khóa OpenRouter: điền `OPENROUTER_API_KEY` trong `.env` rồi `docker compose --profile ai up -d ai-service` (cách a), hoặc đặt
+  biến `OPENROUTER_API_KEY` trước khi chạy `uvicorn` (cách b). `/health` khi đó báo `active_provider` là tên model.
 - Người giữ dữ liệu đóng gói phiên bản mới bằng `scripts/pack-data.*` (zip để ngoài repo, chỉ commit `data/manifest.json`).
 
 ## Nguồn của web/

@@ -27,7 +27,7 @@ services:
     environment:
       # Thiếu thì container dừng với thông báo (deploy/ai-service/start.sh).
       AI_SERVICE_API_KEY: ${AI_SERVICE_API_KEY:-}
-      # Trống: chế độ TOPSIS. OpenRouter chỉ dùng khi dev/demo; không dùng model của Google.
+      # Trống: chế độ TOPSIS. Model ngôn ngữ dùng OpenRouter ở mọi môi trường; không dùng model của Google.
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENROUTER_MODEL: ${OPENROUTER_MODEL:-nvidia/nemotron-3.5-super-vl:free}
       # Thư mục dữ liệu của AI_service (venues_master.csv, reviews.csv).
