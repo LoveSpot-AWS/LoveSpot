@@ -104,8 +104,11 @@
           <p>Local AI Service Engine & Warm Light Verification Interface</p>
         </div>
       </div>
-      <div id="healthBadge" class="badge-status">
-        Đang nạp 3.030 địa điểm GPS...
+      <div style="display:flex; align-items:center; gap:12px;">
+        <input type="password" id="apiKeyInput" placeholder="X-Api-Key (nếu bật bảo mật)" style="padding:6px 12px; font-size:12px; width:180px; border-radius:8px; border:1px solid var(--border-color); background:#FFF;">
+        <div id="healthBadge" class="badge-status">
+          Đang nạp 3.030 địa điểm GPS...
+        </div>
       </div>
     </header>
 
@@ -286,11 +289,19 @@
           limit: 10
         };
 
+        const apiKey = document.getElementById('apiKeyInput')?.value?.trim();
+        const headers = {'Content-Type': 'application/json'};
+        if (apiKey) headers['X-Api-Key'] = apiKey;
+
         const res = await fetch('/v1/place-suggestions', {
           method: 'POST',
-          headers: {'Content-Type': 'application/json'},
+          headers: headers,
           body: JSON.stringify(payload)
         });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.detail || `HTTP ${res.status}`);
+        }
         const data = await res.json();
 
         renderPlaces(data);
@@ -399,11 +410,19 @@
           user_interests: interests
         };
 
+        const apiKey = document.getElementById('apiKeyInput')?.value?.trim();
+        const headers = {'Content-Type': 'application/json'};
+        if (apiKey) headers['X-Api-Key'] = apiKey;
+
         const res = await fetch('/v1/date-plans', {
           method: 'POST',
-          headers: {'Content-Type': 'application/json'},
+          headers: headers,
           body: JSON.stringify(payload)
         });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.detail || `HTTP ${res.status}`);
+        }
         const data = await res.json();
         renderPlan(data);
       } catch (e) {

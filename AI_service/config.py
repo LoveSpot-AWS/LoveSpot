@@ -1,12 +1,55 @@
 """Configuration settings for LoveSpot AI_service."""
 import os
 from pathlib import Path
+from typing import List
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
+
+# Data directory resolution (supports AI_DATA_DIR environment variable)
+DATA_DIR = Path(
+    os.environ.get("AI_DATA_DIR") or (BASE_DIR / "data")
+).resolve()
 
 VENUES_MASTER_PATH = DATA_DIR / "venues_master.csv"
 REVIEWS_PATH = DATA_DIR / "reviews.csv"
+
+# Environment & Deployment Mode
+# Values: development, staging, production
+APP_ENV = os.environ.get("APP_ENV", os.environ.get("AI_SERVICE_ENV", "development")).lower().strip()
+
+
+def is_production() -> bool:
+    """Return True if running in staging or production mode."""
+    return APP_ENV in ("production", "staging", "prod")
+
+
+# Security & Authentication Settings
+# Header: X-Api-Key
+AI_SERVICE_API_KEY = os.environ.get("AI_SERVICE_API_KEY", "").strip()
+
+# Internal Demo Interface Configuration
+# In production/staging, demo is permanently disabled by default
+_default_enable_demo = "true" if not is_production() else "false"
+ENABLE_DEMO = os.environ.get("ENABLE_DEMO", _default_enable_demo).lower() in ("true", "1", "yes")
+
+# CORS Origin Whitelist Configuration
+# Staging/production rejects wildcard origins (*) by default
+_raw_cors = os.environ.get("CORS_ORIGINS", "")
+if _raw_cors:
+    CORS_ORIGINS: List[str] = [orig.strip() for orig in _raw_cors.split(",") if orig.strip()]
+elif is_production():
+    # Production default: strictly require explicit origins or empty (backend calls are server-to-server)
+    CORS_ORIGINS = []
+else:
+    # Development default: allow common local dev server origins
+    CORS_ORIGINS = [
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:5174",
+    ]
 
 # OpenRouter LLM Settings
 # Primary Model: NVIDIA Nemotron 3.5 Super VL (Free tier via OpenRouter)
@@ -35,4 +78,3 @@ TOPSIS_WEIGHTS = {
     "budget_fit": 0.18,          # Price suitability for couple (0.50 for unpriced)
     "spatial_proximity": 0.17,   # Distance / district priority
 }
-

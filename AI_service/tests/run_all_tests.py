@@ -80,6 +80,75 @@ from tests.test_backend_candidates_mode import (
     test_suggest_places_with_backend_candidates,
     test_generate_plan_with_backend_candidates,
 )
+from tests.test_integration_readiness import (
+    test_ai_data_dir_default_resolution,
+    test_llm_prompt_privacy_no_raw_reviews,
+    test_date_plan_order_and_starttime_contract,
+    test_dataset_integrity_3030_venues_20542_reviews,
+)
+import tempfile
+import config
+from rag.retriever import VenueRetriever
+from service import LoveSpotAiService
+from schemas import PlaceSuggestionRequest
+import pandas as pd
+
+
+def _run_v2_author_test():
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_path = Path(tmpdir)
+        v_path = config.VENUES_MASTER_PATH
+        (tmp_path / "venues_master.csv").write_bytes(v_path.read_bytes())
+
+        v2_df = pd.DataFrame([
+            {"review_id": "r1", "venue_id": "prod_r_014deacaab7d", "rating": 9.0, "review_text": "Good", "review_date": "2026-11-01"}
+        ])
+        v2_df.to_csv(tmp_path / "reviews.csv", index=False)
+
+        retriever = VenueRetriever(venues_path=tmp_path / "venues_master.csv", reviews_path=tmp_path / "reviews.csv")
+        assert retriever.total_venues == 3030
+        assert retriever.total_reviews == 1
+        assert "author" not in retriever.df_reviews.columns
+        service = LoveSpotAiService(retriever=retriever)
+        resp = service.suggest_places(PlaceSuggestionRequest(district="Quận 1", limit=3))
+        assert len(resp.places) == 3
+
+
+def _run_x_api_key_test(client):
+    old_key = config.AI_SERVICE_API_KEY
+    try:
+        config.AI_SERVICE_API_KEY = "test-secret-runner-key"
+        # 1. Missing key -> 401
+        r1 = client.post("/v1/place-suggestions", json={"district": "Quận 1", "limit": 2})
+        assert r1.status_code == 401, f"Expected 401, got {r1.status_code}"
+
+        # 2. Wrong key -> 401
+        r2 = client.post("/v1/place-suggestions", json={"district": "Quận 1", "limit": 2}, headers={"X-Api-Key": "bad"})
+        assert r2.status_code == 401, f"Expected 401, got {r2.status_code}"
+
+        # 3. Valid key -> 200
+        r3 = client.post("/v1/place-suggestions", json={"district": "Quận 1", "limit": 2}, headers={"X-Api-Key": "test-secret-runner-key"})
+        assert r3.status_code == 200, f"Expected 200, got {r3.status_code}"
+    finally:
+        config.AI_SERVICE_API_KEY = old_key
+
+
+def _run_demo_policy_test(client):
+    old_env = config.APP_ENV
+    old_demo = config.ENABLE_DEMO
+    try:
+        config.APP_ENV = "production"
+        config.ENABLE_DEMO = False
+        r_prod = client.get("/demo")
+        assert r_prod.status_code == 404, f"Expected 404 in production, got {r_prod.status_code}"
+
+        config.APP_ENV = "development"
+        config.ENABLE_DEMO = True
+        r_dev = client.get("/demo")
+        assert r_dev.status_code == 200, f"Expected 200 in development, got {r_dev.status_code}"
+    finally:
+        config.APP_ENV = old_env
+        config.ENABLE_DEMO = old_demo
 
 
 def run():
@@ -166,6 +235,15 @@ def run():
         # 7. Backend C# Candidate Guid Compatibility
         ("Backend Compatibility: Suggest places with C# candidate GUIDs", test_suggest_places_with_backend_candidates),
         ("Backend Compatibility: Generate date plan with C# candidate GUIDs", test_generate_plan_with_backend_candidates),
+
+        # 8. Integration Readiness, Security & Data v2
+        ("Integration: AI_DATA_DIR default resolution", test_ai_data_dir_default_resolution),
+        ("Integration: Dataset integrity (3,030 venues, 20,542 reviews, 0 orphans)", test_dataset_integrity_3030_venues_20542_reviews),
+        ("Integration: Privacy & LLM safety (zero raw reviews in prompt)", test_llm_prompt_privacy_no_raw_reviews),
+        ("Integration: Date plan Order & StartTime non-nullable contract", test_date_plan_order_and_starttime_contract),
+        ("Integration: Cleaned v2 dataset without author column support", lambda: _run_v2_author_test()),
+        ("Integration: X-Api-Key authentication validation", lambda: _run_x_api_key_test(http_client)),
+        ("Integration: Demo endpoint disabled outside development", lambda: _run_demo_policy_test(http_client)),
     ]
 
     for name, fn in tests + e2e_tests + http_tests + qa_tests:

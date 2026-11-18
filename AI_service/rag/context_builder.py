@@ -1,7 +1,13 @@
-"""RAG Context Builder for Gemini LLM.
+"""RAG Context Builder for LoveSpot LLM.
 
-Packages factual, structured venue candidates with authentic review excerpts
-and ABSA scores into a clean, hallucination-resistant prompt context.
+Packages factual, structured venue candidates with aggregated signals:
+- Bayesian quality rating and overall rating
+- Aggregated ABSA aspect percentages (romantic, view, quiet, privacy)
+- Price range and district / neighborhood information
+
+STRICT PRIVACY & NON-INFRINGEMENT GUARDRAILS:
+- Never includes raw customer review texts or author names in LLM prompts.
+- Employs solely aggregated statistics to protect customer privacy and comply with data fair-use.
 """
 from typing import Dict, List, Optional, Tuple
 import pandas as pd
@@ -35,9 +41,9 @@ def build_candidate_context(
 
         p_min = int(r["price_min"]) if pd.notna(r.get("price_min")) else None
         p_max = int(r["price_max"]) if pd.notna(r.get("price_max")) else None
-        price_str = f"{p_min:,} - {p_max:,} đ" if p_min and p_max else ("Chưa có giá niêm yết")
+        price_str = f"{p_min:,} - {p_max:,} đ" if p_min and p_max else "Chưa có giá niêm yết"
 
-        # ABSA highlights
+        # Aggregated ABSA quality highlights
         aspects = []
         if pd.notna(r.get("romantic_pct")) and float(r["romantic_pct"]) >= 0.70:
             aspects.append(f"lãng mạn: {int(float(r['romantic_pct'])*100)}%")
@@ -50,9 +56,15 @@ def build_candidate_context(
 
         aspect_str = ", ".join(aspects) if aspects else "Không gian hẹn hò ấm cúng"
 
-        # Customer reviews from RAG retriever
-        sample_revs = retriever.get_top_reviews_for_venue(vid, query=user_note, max_reviews=1)
-        review_quote = f'"{sample_revs[0]}"' if sample_revs else "Chưa có đánh giá chi tiết."
+        # Aggregated Rating Signals (Privacy-preserving, no raw review text)
+        bayes_val = r.get("rating_bayes")
+        rating_val = r.get("rating")
+        if pd.notna(bayes_val):
+            rating_desc = f"Điểm tổng hợp: {float(bayes_val):.1f}/10"
+        elif pd.notna(rating_val):
+            rating_desc = f"Đánh giá: {float(rating_val):.1f}/10"
+        else:
+            rating_desc = "Đánh giá: Đang cập nhật"
 
         c_info = {
             "id": vid,
@@ -65,7 +77,7 @@ def build_candidate_context(
             "price_max": p_max,
             "price_display": price_str,
             "aspect_highlights": aspect_str,
-            "sample_review": review_quote,
+            "rating_signal": rating_desc,
             "is_neighbor_district": is_neighbor,
             "topsis_score": float(r.get("topsis_score", 0.5)),
         }
@@ -74,9 +86,8 @@ def build_candidate_context(
         dist_tag = f"[{dist}]" + (" (Quận lân cận)" if is_neighbor else "")
         lines.append(
             f"{idx}. ID: {vid} | {name} {dist_tag}\n"
-            f"   - Thể loại: {cat} | Khoảng giá: {price_str}\n"
-            f"   - Đặc điểm: {aspect_str}\n"
-            f"   - Trích review: {review_quote}"
+            f"   - Thể loại: {cat} | Khoảng giá: {price_str} | {rating_desc}\n"
+            f"   - Đặc điểm không gian & hẹn hò: {aspect_str}"
         )
 
     return candidates, "\n".join(lines)

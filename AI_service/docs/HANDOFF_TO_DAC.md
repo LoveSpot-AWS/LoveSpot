@@ -5,11 +5,12 @@
 > **Dự án:** `LoveSpot`  
 > **Branch:** `feature/frontend-data-ai-review`  
 > **Thư mục phân hệ:** `LoveSpot/AI_service/`  
-> **Ngày cập nhật:** 17/11/2026  
-> **Trạng thái nghiệm thu:** **55/55 Tests PASS (100%)** — Đã kiểm thử live socket trên cổng 8000.
+> **Ngày cập nhật:** 18/11/2026<br>
+> **Trạng thái nghiệm thu:** **73/73 Pytest PASS (100%) & 56/56 Standalone PASS (100%)** — Sẵn sàng tích hợp Backend ASP.NET Core.
 > **Nhà cung cấp AI:** **OpenRouter API** (`https://openrouter.ai/api/v1`)
 > **Mô hình AI:** **NVIDIA Nemotron 3.5 Super VL (free tier)** (`nvidia/nemotron-3.5-super-vl:free`)
 > **Chính sách:** **Cấm tuyệt đối Google Gemini / Gemma theo chỉ đạo của Mentor**
+> **Bảo mật & Quyền riêng tư:** Xác thực `X-Api-Key`, cấm gửi raw review vào prompt, hỗ trợ `AI_DATA_DIR` & data v2 (không author).
 
 ---
 
@@ -109,24 +110,33 @@ Tài liệu này hướng dẫn chi tiết từng bước (Step-by-Step) để �
 
   pip install -r requirements.txt
 
-  # Chạy toàn bộ 45 automated tests:
+  # Chạy toàn bộ 56 automated tests:
   python tests/run_all_tests.py
+  # Hoặc dùng pytest (73 tests):
+  pytest tests -v
 
   # Khởi chạy server:
   uvicorn main:app --host 0.0.0.0 --port 8000
   ```
 - **Điều kiện PASS:**
-  - Tất cả **45/45 tests PASS (100%)**.
+  - Tất cả **56/56 standalone tests PASS (100%)** và **73/73 pytest PASS (100%)**.
   - Truy cập `http://localhost:8000/health` trả về JSON:
     ```json
     {
       "status": "healthy",
       "service": "LoveSpot AI_service",
+      "version": "1.0.0",
+      "model_configured": "nvidia/nemotron-3.5-super-vl:free",
+      "llm_provider": "openrouter",
+      "openrouter_api_available": false,
+      "gemini_api_available": false,
+      "active_provider": "topsis_fallback",
       "total_venues": 3030,
       "total_reviews": 20542,
       "districts_covered": 22
     }
     ```
+    *(Lưu ý: Nếu chưa nạp dataset hoặc dataset trống, `status` sẽ tự động hiển thị `"degraded"` để cảnh báo hệ thống giám sát).*
 - **Rủi ro cần tránh:**
   - Không chạy lệnh `uvicorn` ngoài thư mục `AI_service` nếu chưa thiết lập `PYTHONPATH`.
 
@@ -255,11 +265,12 @@ Tài liệu này hướng dẫn chi tiết từng bước (Step-by-Step) để �
   {
     "Ai": {
       "BaseUrl": "http://127.0.0.1:8000/",
-      "ApiKey": "",
+      "ApiKey": "<YOUR_GENERATED_SECURE_API_KEY>",
       "TimeoutSeconds": 30
     }
   }
   ```
+  *(Lưu ý bảo mật: Không dùng khóa mẫu yếu. Hãy tạo một chuỗi ngẫu nhiên mạnh, ví dụ: `python -c "import secrets; print(secrets.token_hex(32))"`. Cấu hình chuỗi này vào biến `AI_SERVICE_API_KEY` bên FastAPI và `"Ai:ApiKey"` bên Backend C#. Khi `ApiKey` được thiết lập, `HttpAiClient.Configure` tự động thêm header `X-Api-Key` tương ứng. Nếu sai hoặc thiếu key khi bật bảo mật, AI Service sẽ trả HTTP 401 Unauthorized).*
 - **QUY TẮC DOCKER NETWORKING (LƯU Ý CỰC KỲ QUAN TRỌNG):**
   - **Trường hợp 1 (Chạy qua Docker Compose):** Nếu Backend và AI Service cùng được khai báo trong `docker-compose.yml`, Backend **KHÔNG ĐƯỢC DÙNG `127.0.0.1`** (vì sẽ trỏ vào chính container backend). Đặt URL là:
     `http://ai-service:8000/` (với `ai-service` là tên container service của AI).
@@ -447,6 +458,53 @@ Có 2 phương thức linh hoạt:
 
 ---
 
+## 12. HƯỚNG DẪN MỞ RỘNG: AI_DATA_DIR, DATA V2, BẢO MẬT X-API-KEY & PRIVACY
+
+### 12.1. Đọc Dữ Liệu Qua Biến Môi Trường `AI_DATA_DIR`
+- Mặc định, nếu không đặt `AI_DATA_DIR`, AI Service tự động đọc từ thư mục nội bộ `LoveSpot/AI_service/data/`.
+- Khi Đắc muốn đặt dataset ở thư mục ngoài (ví dụ giải nén `lovespot-data-v2.zip`), chỉ cần đặt biến môi trường:
+  ```bash
+  export AI_DATA_DIR=/path/to/external/lovespot-data-v2
+  # Hoặc trên Windows PowerShell:
+  $env:AI_DATA_DIR="D:\data\lovespot-data-v2"
+  ```
+- Các script `verify_data_integrity.py`, `export_for_postgres_import.py`, `build_venues_master.py` đều đọc chung cấu hình `config.DATA_DIR`.
+
+### 12.2. Hỗ Trợ Dataset V2 (Không Cột `author` & Che Dữ Liệu Cá Nhân)
+- `VenueRetriever` và toàn bộ thuật toán ranking/TOPSIS/RAG được cập nhật để **hoàn toàn không phụ thuộc vào cột `author`**.
+- Dataset v2 loại bỏ cột `author` và che thông tin số điện thoại/email/URL sẽ được nạp trơn tru, không gây lỗi cú pháp và không làm sai lệch kết quả xếp hạng.
+- Ba file CSV gốc trong repository (`venues_master.csv`, `reviews.csv`, `places_seed_valid_3030.csv`) được giữ nguyên vẹn trên branch này để đảm bảo test luôn chạy được ngay khi clone về.
+
+### 12.3. Xử Lý Thiếu Dữ Liệu & Health Check Degraded
+- Khi khởi động, nếu thiếu file CSV bắt buộc hoặc file bị lỗi, AI Service sẽ ghi log `ERROR` rõ ràng tên file và đường dẫn, không âm thầm nuốt lỗi và không tự tạo dữ liệu quán giả.
+- Endpoint `GET /health` phản ánh chính xác tình trạng:
+  - Nếu `total_venues > 0`: `status = "healthy"`.
+  - Nếu `total_venues == 0`: `status = "degraded"` (để hệ thống giám sát cảnh báo ngay lập tức).
+- **Trường hợp Backend gửi `candidates`:** Kể cả khi dữ liệu local bị thiếu, nếu Backend truyền danh sách `candidates` hợp lệ, AI Service vẫn xếp hạng và trả về chính xác danh sách `places` với Guid của ứng viên.
+
+### 12.4. Bảo Mật API Header `X-Api-Key`
+- Mọi endpoint nghiệp vụ (`/v1/place-suggestions`, `/v1/date-plans`) được bảo vệ bằng header `X-Api-Key`.
+- Cấu hình qua biến môi trường: `AI_SERVICE_API_KEY`.
+- Phía Backend C#: `appsettings.json` cấu hình `"Ai:ApiKey": "<YOUR_GENERATED_SECURE_API_KEY>"` sẽ tự động gắn header `X-Api-Key` khi gọi sang.
+- Nếu gửi sai hoặc thiếu key khi tính năng bảo mật được bật: AI Service trả về `HTTP 401 Unauthorized`.
+- Trên môi trường `staging` và `production`, hệ thống bắt buộc phải có `AI_SERVICE_API_KEY` (không thể chạy không bảo vệ).
+
+### 12.5. Chính Sách Demo & CORS
+- Endpoint `/demo`: Phục vụ kiểm thử trực quan nội bộ; tự động trả về `HTTP 404 Not Found` trên `production` và `staging`.
+- Chính sách CORS: Trên `production`, hệ thống chặn triệt để wildcard `*`. Chỉ cho phép các origin được khai báo rõ ràng trong `CORS_ORIGINS`.
+
+### 12.6. Review Privacy & LLM Safety Guardrails
+- Tuyệt đối **không gửi nguyên văn review** từ Foody hay nguồn ngoài vào prompt của OpenRouter LLM.
+- Tuyệt đối **không gửi tên tác giả** review.
+- LLM được hướng dẫn chỉ tiếp nhận các tín hiệu đã tổng hợp (điểm Bayesian, tỷ lệ lãng mạn/view/yên tĩnh ABSA, khoảng giá và phân loại), tự đúc kết lý do gợi ý ấm áp mà không trích dẫn hay bịa trích dẫn bình luận bên ngoài.
+
+### 12.7. Danh Mục Cần Phối Hợp Kiểm Thử Hai Máy Với Đắc
+1. **Kiểm thử `AI_DATA_DIR`:** Đắc trỏ `AI_DATA_DIR` tới thư mục chứa bộ dữ liệu v2 unzipped trên máy Đắc và chạy `python tests/run_all_tests.py`.
+2. **Kiểm thử xác thực `X-Api-Key`:** Đắc đặt cùng một secret key trong `AI_SERVICE_API_KEY` và `appsettings.json` ("Ai:ApiKey") và kiểm tra luồng từ Backend.
+3. **Kiểm thử E2E liên thông:** Chạy Frontend (`npm run dev`), Backend (`dotnet run`) và AI Service (`uvicorn main:app --port 8000`) để hoàn tất vòng kiểm thử cuối cùng.
+
+---
+
 ## TỔNG KẾT BÀN GIAO CHO ĐẮC
 
 | Hạng mục | Tài nguyên bàn giao | Trạng thái |
@@ -454,10 +512,10 @@ Có 2 phương thức linh hoạt:
 | **Dữ liệu Master** | `AI_service/data/venues_master.csv` (3.030 quán chuẩn GPS) | **Sẵn sàng** |
 | **Dữ liệu Reviews** | `AI_service/data/reviews.csv` (20.542 verified reviews) | **Sẵn sàng** |
 | **Dữ liệu PostgreSQL Seed** | `AI_service/data/postgres_import/places_seed_valid_3030.csv` | **Sẵn sàng** |
-| **Script Export/Validation** | `AI_service/scripts/export_for_postgres_import.py` | **Sẵn sàng** |
-| **Mã nguồn AI Service** | FastAPI Server (`main.py`), TOPSIS (`ranking/`), RAG (`rag/`), LLM (`llm/`) | **45/45 Tests PASS** |
-| **Quy trình Mở rộng Data** | Hướng dẫn nạp lũy tiến & định danh ExternalId | **Đã hoàn thiện** |
-| **Tài liệu Chi tiết** | `AI_service/docs/BACKEND_INTEGRATION_GUIDE.md` | **Sẵn sàng** |
+| **Script Export/Validation** | `AI_service/scripts/export_for_postgres_import.py`, `verify_data_integrity.py` | **Sẵn sàng** |
+| **Mã nguồn AI Service** | FastAPI (`main.py`), TOPSIS (`ranking/`), RAG (`rag/`), OpenRouter (`llm/`) | **73/73 Pytest PASS (100%)** |
+| **Bảo mật & Quyền riêng tư** | `X-Api-Key`, `AI_DATA_DIR`, Data v2, Privacy Prompt Builder | **Hoàn thành** |
+| **Tài liệu Chi tiết** | `AI_service/docs/BACKEND_INTEGRATION_GUIDE.md` & `HANDOFF_TO_DAC.md` | **Đã cập nhật** |
 
 *Phân hệ AI_service cam kết đồng hành và hỗ trợ kỹ thuật tối đa cho Đắc trong quá trình tích hợp.*
 

@@ -4,8 +4,8 @@
 > **Repository:** `LoveSpot`  
 > **Branch:** `feature/frontend-data-ai-review`  
 > **Tác giả:** Phân hệ AI_service  
-> **Phiên bản:** Final OpenRouter & NVIDIA Nemotron Migration (55/55 Automated Tests PASS — 100% Verified)
-> **Ngày cập nhật:** 17/11/2026
+> **Phiên bản:** Final OpenRouter Migration & Integration Readiness (73/73 Pytest PASS, 56/56 Standalone PASS — 100% Verified)
+> **Ngày cập nhật:** 18/11/2026
 
 ---
 
@@ -374,11 +374,13 @@ Khi phát triển thêm tính năng và mở rộng kinh doanh, LoveSpot sẽ đ
 
 ## 11. Checklist Bàn Giao Kỹ Thuật Cho Đắc
 
-Đắc chỉ cần thực hiện 3 bước đơn giản sau để hoàn tất tích hợp:
+Đắc chỉ cần thực hiện các bước sau để hoàn tất tích hợp:
 
 1. **Khởi chạy AI Service:**
    ```bash
    cd LoveSpot/AI_service
+   # Tùy chọn: export AI_DATA_DIR=/path/to/custom/data nếu dùng thư mục ngoài
+   # Tùy chọn: export AI_SERVICE_API_KEY=<YOUR_GENERATED_SECURE_API_KEY> nếu bật bảo mật API
    uvicorn main:app --host 0.0.0.0 --port 8000
    ```
 2. **Cấu hình `appsettings.json` trong Backend ASP.NET Core:**
@@ -386,6 +388,7 @@ Khi phát triển thêm tính năng và mở rộng kinh doanh, LoveSpot sẽ đ
    {
      "Ai": {
        "BaseUrl": "http://127.0.0.1:8000/",
+       "ApiKey": "<YOUR_GENERATED_SECURE_API_KEY>",
        "TimeoutSeconds": 30
      }
    }
@@ -398,5 +401,24 @@ Khi phát triển thêm tính năng và mở rộng kinh doanh, LoveSpot sẽ đ
        HttpAiClient.Configure(client, sp.GetRequiredService<IConfiguration>());
    });
    ```
+
+---
+
+## 12. Chuẩn Bị Tích Hợp Dataset V2 & Bảo Mật
+
+### 12.1. Dataset V2 (Omit `author` column & Data Masking)
+- `AI_service` đã sẵn sàng nạp `lovespot-data-v2.zip` khi Đắc chuẩn bị xong.
+- Cột `author` đã được loại bỏ hoàn toàn khỏi các pipeline ranking, TOPSIS, và RAG.
+- Dữ liệu đánh giá (reviews) được che thông tin cá nhân (SĐT, email, URL) sẽ chạy bình thường mà không gây ra bất kỳ ngoại lệ nào.
+
+### 12.2. Xử Lý Thiếu Dữ Liệu & Health Degraded
+- Khi dữ liệu trống (`total_venues == 0`), `GET /health` trả về `status: "degraded"`.
+- Khi Backend gửi `candidates`, AI Service vẫn có thể chấm điểm và trả về thứ tự ứng viên kể cả khi database nội bộ chưa sẵn sàng.
+
+### 12.3. Bảo Vệ Dữ Liệu Review & An Toàn LLM
+- AI Service tuyệt đối **không gửi nguyên văn review** từ Foody hay nguồn bên ngoài vào prompt của OpenRouter.
+- Không trích dẫn hay bịa đặt lời đánh giá cá nhân. Lý do đề xuất được tự sinh theo phong cách Warm Light Saigon dựa trên các khía cạnh không gian và phân khúc ngân sách.
+
+---
 
 *Phân hệ `AI_service` cam kết chất lượng kỹ thuật cao nhất, sẵn sàng hỗ trợ Đắc trong quá trình kết nối E2E.*

@@ -3,18 +3,24 @@
 
 Validates that:
 1. venues_master.csv has exactly 3,030 rows (all with verified GPS), all IDs and UUIDs are unique.
-2. reviews.csv has exactly 20,542 rows, all foreign keys link to valid venues (0 orphan reviews).
+2. reviews.csv has exactly 20,542 rows (or active dataset count), all foreign keys link to valid venues (0 orphan reviews).
 3. No fake data was assigned: OSM venues have NULL for ABSA and rating.
 4. All 22 HCMC districts are strictly standardized.
 5. Completeness flags (has_gps, has_price, has_reviews, has_absa_scores) match data reality.
+6. Uses shared config.DATA_DIR (or --data-dir override).
 """
+import argparse
 import sys
 from pathlib import Path
 import pandas as pd
 import numpy as np
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
+# Ensure AI_service root is in sys.path to import config
+_AI_SERVICE_DIR = Path(__file__).resolve().parent.parent
+if str(_AI_SERVICE_DIR) not in sys.path:
+    sys.path.insert(0, str(_AI_SERVICE_DIR))
+
+from config import DATA_DIR, VENUES_MASTER_PATH, REVIEWS_PATH
 
 EXPECTED_DISTRICTS = {
     "Quận 1", "Quận 3", "Quận 4", "Quận 5", "Quận 6", "Quận 7", "Quận 8",
@@ -25,11 +31,12 @@ EXPECTED_DISTRICTS = {
 }
 
 
-def verify():
-    venues_path = DATA_DIR / "venues_master.csv"
-    reviews_path = DATA_DIR / "reviews.csv"
+def verify(custom_data_dir: Path = None):
+    data_directory = Path(custom_data_dir) if custom_data_dir else DATA_DIR
+    venues_path = data_directory / "venues_master.csv"
+    reviews_path = data_directory / "reviews.csv"
 
-    print("=== 1. VERIFYING VENUES MASTER ===")
+    print(f"=== 1. VERIFYING VENUES MASTER ({venues_path}) ===")
     assert venues_path.exists(), f"Missing {venues_path}"
     df_v = pd.read_csv(venues_path)
     print(f"Total venues: {len(df_v)}")
@@ -84,7 +91,7 @@ def verify():
     assert (df_v["has_price"] == price_actual).all(), "has_price flag does not match actual price_min!"
     print(f"✔ Verified: {df_v['has_price'].sum()} venues have verified price ({df_v['price_min'].isna().sum()} missing price safely flagged).")
 
-    print("\n=== 2. VERIFYING REVIEWS ===")
+    print(f"\n=== 2. VERIFYING REVIEWS ({reviews_path}) ===")
     assert reviews_path.exists(), f"Missing {reviews_path}"
     df_r = pd.read_csv(reviews_path)
     print(f"Total reviews: {len(df_r)}")
@@ -97,12 +104,21 @@ def verify():
     assert len(orphan_reviews) == 0, f"Orphan reviews found: {orphan_reviews}"
     print(f"✔ All 20,542 reviews link to valid venues in venues_master.csv (across {len(rev_foreign_ids)} unique venues, 0 orphans).")
 
+    # Check Schema Flexibility (v1 vs v2 with/without author)
+    if "author" in df_r.columns:
+        print("✔ Dataset contains author column (v1 compatibility mode).")
+    else:
+        print("✔ Dataset does not contain author column (v2 privacy-preserving mode).")
+
     print("\n==========================================")
-    print("🎉 ALL DATA INTEGRITY CHECKS PASSED (100%)")
+    print("DATA INTEGRITY VERIFICATION: 100% PASS!")
     print("==========================================")
 
 
 if __name__ == "__main__":
-    verify()
-    sys.exit(0)
+    parser = argparse.ArgumentParser(description="Verify data integrity for LoveSpot dataset.")
+    parser.add_argument("--data-dir", type=str, default=None, help="Custom data directory")
+    args = parser.parse_args()
 
+    custom_dir = Path(args.data_dir).resolve() if args.data_dir else None
+    verify(custom_data_dir=custom_dir)
