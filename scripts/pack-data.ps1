@@ -1,16 +1,19 @@
 ﻿# Đóng gói bộ dữ liệu quán, review thành lovespot-data-<phiên bản>.zip và ghi data/manifest.json (sha256, số dòng). Giống pack-data.sh.
 # Chạy từ gốc repo:
-#   powershell -ExecutionPolicy Bypass -File scripts/pack-data.ps1 -From D:\data-release\source-v1 -OutDir D:\data-release -Version v3
+#   powershell -ExecutionPolicy Bypass -File scripts/pack-data.ps1 -From D:\data-release\source-v1 -OutDir D:\data-release -Version v4
 # -From: thư mục có đủ các file trong danh sách bên dưới (cùng bố cục với data/), đúng byte gốc (LF). Mặc định data/.
 # -OutDir: nơi để zip, phải NGOÀI repo (zip không commit). Mặc định ../data-release cạnh repo.
-# Làm sạch (từ v2; v3 thêm Instagram, số tài khoản): reviews.csv qua "Lovespot.Tools sanitize-reviews" (bỏ cột author; che số điện thoại, email, URL, Instagram, số tài khoản trong
-# review_text bằng [đã ẩn]). Quét lại còn mẫu nào thì dừng, không tạo zip. Cần .NET SDK. Đường dẫn project Lovespot.Tools đổi được
-# bằng biến LOVESPOT_TOOLS_PROJECT (test dùng).
+# -Exclude: danh sách quán bị loại (mặc định data/exclude-venues.json; không có file thì bỏ qua bước này). Từ v4 mỗi file qua
+#   "Lovespot.Tools exclude-venues" trước: bỏ dòng của quán trong danh sách, kể cả mọi review của quán đó.
+# Làm sạch (từ v2; v3 thêm Instagram, số tài khoản): reviews.csv qua "Lovespot.Tools sanitize-reviews" (bỏ cột author; che số điện
+# thoại, email, URL, Instagram, số tài khoản trong review_text bằng [đã ẩn]). Quét lại còn mẫu nào thì dừng, không tạo zip.
+# Cần .NET SDK. Đường dẫn project Lovespot.Tools đổi được bằng biến LOVESPOT_TOOLS_PROJECT (test dùng).
 # Commit data/manifest.json; tải zip lên nơi chia sẻ (bucket S3 hoặc link) để người khác chạy scripts/fetch-data.*.
 param(
     [string]$From = 'data',
     [string]$OutDir = '',
-    [string]$Version = 'v3'
+    [string]$Version = 'v4',
+    [string]$Exclude = ''
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -19,7 +22,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $files = @(
     @{ Path = 'venues_master.csv'; Sanitize = $false; Description = 'Quán cho AI_service (TOPSIS, gợi ý): venue_id, uuid, tọa độ, giá, điểm ABSA, nguồn và giấy phép' },
     @{ Path = 'reviews.csv'; Sanitize = $true; Description = 'Review quán cho AI_service, đã làm sạch: bỏ cột author; số điện thoại, email, URL, tên Instagram, số tài khoản ngân hàng trong review_text thay bằng [đã ẩn]. Chỉ đưa vào prompt khi có model ngôn ngữ; TOPSIS không cần' },
-    @{ Path = 'postgres_import/places_seed_valid_3030.csv'; Sanitize = $false; Description = 'File nhập PostgreSQL: Lovespot.Tools import-places --map scraped' }
+    @{ Path = 'postgres_import/places_seed_valid_3030.csv'; Sanitize = $false; Description = 'File nhập PostgreSQL: Lovespot.Tools import-places --map scraped. Tên file giữ như bản xuất của nhóm AI; số dòng thật ở rows' }
 )
 
 function Fail([string]$message) { Write-Host "LỖI: $message" -ForegroundColor Red; exit 1 }
@@ -31,6 +34,15 @@ function Rows([string]$path) {
 function FullPath([string]$path) {
     if ([IO.Path]::IsPathRooted($path)) { [IO.Path]::GetFullPath($path) } else { [IO.Path]::GetFullPath((Join-Path $root $path)) }
 }
+function Tools([string[]]$arguments) {
+    # Chạy Lovespot.Tools, trả về (mã thoát, các dòng in ra); in lại cho người chạy xem.
+    $ErrorActionPreference = 'Continue'
+    $output = & dotnet run --project $tools -- @arguments
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    $output | ForEach-Object { Write-Host $_ }
+    return @{ Code = $code; Output = @($output) }
+}
 
 if ($Version -notmatch '^v[0-9]+$') { Fail "phiên bản phải có dạng v1, v2...: `"$Version`"." }
 $source = FullPath $From
@@ -41,8 +53,26 @@ if (($out.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar).StartsWith($roo
     Fail "thư mục zip $out nằm trong repo; chọn -OutDir ở ngoài repo (zip không commit)."
 }
 $tools = if ($env:LOVESPOT_TOOLS_PROJECT) { $env:LOVESPOT_TOOLS_PROJECT } else { Join-Path $root 'backend/src/Lovespot.Tools' }
+$excludePath = $null
+if ($Exclude) {
+    $excludePath = FullPath $Exclude
+    if (-not (Test-Path -LiteralPath $excludePath -PathType Leaf)) { Fail "không thấy danh sách loại quán $excludePath." }
+} elseif (Test-Path -LiteralPath (Join-Path $root 'data/exclude-venues.json') -PathType Leaf) {
+    $excludePath = Join-Path $root 'data/exclude-venues.json'
+}
+
+# venue_id của các quán bị loại, để ghi vào manifest.
+$excludedIds = @()
+if ($excludePath) {
+    $list = [IO.File]::ReadAllText($excludePath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+    $excludedIds = @($list.venues | ForEach-Object { $_.venue_id })
+    Write-Host "Loại quán theo ${excludePath}: $($excludedIds -join ', ')"
+} else {
+    Write-Host 'Không có danh sách loại quán (data/exclude-venues.json), bỏ qua bước loại.'
+}
 
 $staging = Join-Path ([IO.Path]::GetTempPath()) ("lovespot-pack-" + [Guid]::NewGuid().ToString('N'))
+$work = Join-Path ([IO.Path]::GetTempPath()) ("lovespot-pack-work-" + [Guid]::NewGuid().ToString('N'))
 try {
     foreach ($f in $files) {
         $p = Join-Path $source $f.Path
@@ -56,14 +86,23 @@ try {
 
         $target = Join-Path $staging $f.Path
         New-Item -ItemType Directory -Force (Split-Path -Parent $target) | Out-Null
+        $inFile = $p
+        $f.Excluded = 0
+        if ($excludePath) {
+            $filtered = Join-Path $work $f.Path
+            New-Item -ItemType Directory -Force (Split-Path -Parent $filtered) | Out-Null
+            $r = Tools @('exclude-venues', $excludePath, $p, $filtered)
+            if ($r.Code -ne 0) { Fail "loại quán khỏi $($f.Path) không xong (mã $($r.Code)); không tạo zip." }
+            $m = $r.Output | Select-String -Pattern '; loại (\d+) dòng\.' | Select-Object -First 1
+            if ($m) { $f.Excluded = [int]$m.Matches[0].Groups[1].Value }
+            $inFile = $filtered
+        }
+
         if ($f.Sanitize) {
-            $ErrorActionPreference = 'Continue'
-            & dotnet run --project $tools -- sanitize-reviews $p $target
-            $code = $LASTEXITCODE
-            $ErrorActionPreference = 'Stop'
-            if ($code -ne 0) { Fail "làm sạch $($f.Path) không xong (mã $code); không tạo zip." }
+            $r = Tools @('sanitize-reviews', $inFile, $target)
+            if ($r.Code -ne 0) { Fail "làm sạch $($f.Path) không xong (mã $($r.Code)); không tạo zip." }
         } else {
-            Copy-Item -LiteralPath $p $target
+            Copy-Item -LiteralPath $inFile $target
         }
 
         $f.Full = $target
@@ -89,18 +128,22 @@ try {
         } finally { $zip.Dispose() }
     } finally { $stream.Dispose() }
 } finally {
-    if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
+    foreach ($d in @($staging, $work)) {
+        if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
+    }
 }
 
 $zipSha = Sha $zipPath
 $zipBytes = (Get-Item -LiteralPath $zipPath).Length
 
 # Mỗi file một dòng để scripts/fetch-data.sh đọc được bằng sed (không cần jq).
-$lines = @('{', "  `"version`": `"$Version`",", "  `"zip`": { `"name`": `"$zipName`", `"sha256`": `"$zipSha`", `"bytes`": $zipBytes },", '  "files": [')
+$ids = ($excludedIds | ForEach-Object { "`"$_`"" }) -join ', '
+$lines = @('{', "  `"version`": `"$Version`",", "  `"zip`": { `"name`": `"$zipName`", `"sha256`": `"$zipSha`", `"bytes`": $zipBytes },",
+    "  `"excluded_venues`": [$ids],", '  "files": [')
 for ($i = 0; $i -lt $files.Count; $i++) {
     $f = $files[$i]
     $comma = if ($i -lt $files.Count - 1) { ',' } else { '' }
-    $lines += "    { `"path`": `"$($f.Path)`", `"sha256`": `"$($f.Sha)`", `"bytes`": $($f.Bytes), `"rows`": $($f.Rows), `"sanitized`": $($f.Sanitize.ToString().ToLowerInvariant()), `"description`": `"$($f.Description)`" }$comma"
+    $lines += "    { `"path`": `"$($f.Path)`", `"sha256`": `"$($f.Sha)`", `"bytes`": $($f.Bytes), `"rows`": $($f.Rows), `"excluded`": $($f.Excluded), `"sanitized`": $($f.Sanitize.ToString().ToLowerInvariant()), `"description`": `"$($f.Description)`" }$comma"
 }
 $lines += @('  ]', '}')
 $manifest = Join-Path $root 'data/manifest.json'
@@ -109,5 +152,5 @@ New-Item -ItemType Directory -Force (Split-Path -Parent $manifest) | Out-Null
 
 Write-Host "Đã đóng gói $zipPath"
 Write-Host ("  {0:N0} byte, sha256 {1}" -f $zipBytes, $zipSha)
-foreach ($f in $files) { Write-Host ("  {0}: {1:N0} dòng, {2:N0} byte{3}" -f $f.Path, $f.Rows, $f.Bytes, $(if ($f.Sanitize) { ', đã làm sạch' } else { '' })) }
+foreach ($f in $files) { Write-Host ("  {0}: {1:N0} dòng, loại {2} dòng, {3:N0} byte{4}" -f $f.Path, $f.Rows, $f.Excluded, $f.Bytes, $(if ($f.Sanitize) { ', đã làm sạch' } else { '' })) }
 Write-Host "Đã ghi data/manifest.json. Commit manifest, KHÔNG commit zip; tải zip lên nơi chia sẻ (bucket S3 hoặc link)."

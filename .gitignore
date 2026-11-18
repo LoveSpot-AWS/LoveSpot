@@ -18,10 +18,11 @@ web-build/
 !.env.example
 
 # Dữ liệu quán cào, review (không commit; tải bằng scripts/fetch-data.*, quyết định 17/11/2026).
-# Trong data/ chỉ commit manifest.json và README.md.
+# Trong data/ chỉ commit manifest.json, README.md và exclude-venues.json (danh sách quán loại khi đóng gói).
 /data/*
 !/data/manifest.json
 !/data/README.md
+!/data/exclude-venues.json
 AI_service/data/*.csv
 AI_service/data/postgres_import/
 AI_service/.venv/

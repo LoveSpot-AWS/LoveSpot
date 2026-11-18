@@ -179,14 +179,14 @@ public static partial class ReviewSanitizer
 
     private static Dictionary<Kind, int> NewCounts() => Enum.GetValues<Kind>().ToDictionary(k => k, _ => 0);
 
-    private static string Unquote(string raw) =>
+    internal static string Unquote(string raw) =>
         raw.Length >= 2 && raw[0] == '"' && raw[^1] == '"' ? raw[1..^1].Replace("\"\"", "\"") : raw;
 
     private static string Quote(string value, bool wasQuoted) =>
         wasQuoted || value.IndexOfAny([',', '"', '\r', '\n']) >= 0 ? "\"" + value.Replace("\"", "\"\"") + "\"" : value;
 
     /// <summary>Tách CSV (RFC 4180) nhưng giữ nguyên văn từng ô (cả nháy kép) và ký tự xuống dòng của từng bản ghi.</summary>
-    private static List<(List<string> Fields, string Terminator, int Line)> ParseRaw(string text, int start)
+    internal static List<(List<string> Fields, string Terminator, int Line)> ParseRaw(string text, int start)
     {
         var records = new List<(List<string>, string, int)>();
         var i = start;

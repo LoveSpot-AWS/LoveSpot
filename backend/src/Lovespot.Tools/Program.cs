@@ -13,6 +13,9 @@ using Microsoft.Extensions.Hosting;
 //   sanitize-reviews <vào.csv> <ra.csv>
 //     Làm sạch reviews.csv trước khi đóng gói dữ liệu (ReviewSanitizer): bỏ cột author, che số điện thoại, email, URL trong
 //     review_text. Không cần cơ sở dữ liệu. scripts/pack-data.* gọi lệnh này.
+//   exclude-venues <danh-sách.json> <vào.csv> <ra.csv>
+//     Loại quán theo danh sách (data/exclude-venues.json: dòng rác khi cào) khỏi một file CSV của bộ dữ liệu, kể cả mọi review
+//     của quán đó (VenueExclusion). Không cần cơ sở dữ liệu. scripts/pack-data.* gọi lệnh này trước khi làm sạch.
 // Chuỗi kết nối: ConnectionStrings__Default, hoặc appsettings.{DOTNET_ENVIRONMENT}.json.
 // Mã thoát: 0 chạy xong, 1 sai tham số hoặc file, 2 lỗi cơ sở dữ liệu, 3 làm sạch xong mà vẫn còn mẫu chưa che.
 
@@ -22,9 +25,15 @@ if (args.Length > 0 && args[0] == "sanitize-reviews")
     return Lovespot.Tools.SanitizeReviewsCommand.Run(args);
 }
 
+if (args.Length > 0 && args[0] == "exclude-venues")
+{
+    return Lovespot.Tools.ExcludeVenuesCommand.Run(args);
+}
+
 const string Usage =
     "Cách dùng: Lovespot.Tools import-places <file.csv> [--dry-run] [--map scraped]\n"
-    + "           Lovespot.Tools sanitize-reviews <vào.csv> <ra.csv>";
+    + "           Lovespot.Tools sanitize-reviews <vào.csv> <ra.csv>\n"
+    + "           Lovespot.Tools exclude-venues <danh-sách.json> <vào.csv> <ra.csv>";
 if (args.Length < 2 || args[0] != "import-places")
 {
     Console.Error.WriteLine(Usage);

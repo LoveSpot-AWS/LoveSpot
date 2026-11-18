@@ -81,11 +81,11 @@ cd admin && npm install && npm run dev           # Web quản trị, http://loca
 
 ## Chạy trên máy mới (backend + AI_service + dữ liệu quán)
 
-Cho máy chưa cài gì, chạy đủ: PostgreSQL, API, AI_service (FastAPI), 3.030 quán nạp sẵn. Không có khóa model ngôn ngữ thì
+Cho máy chưa cài gì, chạy đủ: PostgreSQL, API, AI_service (FastAPI), 3.029 quán nạp sẵn. Không có khóa model ngôn ngữ thì
 AI_service xếp hạng bằng TOPSIS. Model ngôn ngữ dùng **OpenRouter (NVIDIA Nemotron) ở mọi môi trường**; khóa OpenRouter chỉ đặt
 trong `.env` hoặc kho bí mật, không ghi vào code.
 
-Dữ liệu cào **không có trong git** (quyết định 17/11/2026): tải một file zip theo `data/manifest.json` (bản v3, review đã làm sạch;
+Dữ liệu cào **không có trong git** (quyết định 17/11/2026): tải một file zip theo `data/manifest.json` (bản v4: review đã làm sạch, đã loại quán rác;
 chỉ dùng cho dev, staging, demo theo BR-PLC-23), script kiểm sha256 rồi giải nén vào `data/`. Chi tiết: [data/README.md](data/README.md).
 
 Hai cách chạy AI_service, chọn một:
@@ -119,9 +119,9 @@ trong hai nguồn dữ liệu, hỏi người giữ dữ liệu:
 Trên Windows, user-secrets nằm ở `%APPDATA%\Microsoft\UserSecrets\lovespot-api\secrets.json`, ngoài repo.
 
 **Số kiểm tra mong đợi:** `data/` có 3 file đúng sha256; `/health` của AI_service báo `status` = `healthy`, `total_venues` =
-**3030**, `total_reviews` = **20542**, `districts_covered` = 22, `active_provider` = `topsis_fallback` (khi không có khóa
-OpenRouter); gọi AI_service không có khóa hoặc sai khóa trả **401**; lần nạp đầu tạo **3030** quán, chạy lại thì 0 tạo mới, bỏ qua
-3030; gợi ý qua API trả 5 quán, tạo plan trả 3 chặng, mọi `place.id` đều mở được bằng `GET /api/places/{id}`.
+**3029**, `total_reviews` = **20537**, `districts_covered` = 22, `active_provider` = `topsis_fallback` (khi không có khóa
+OpenRouter); gọi AI_service không có khóa hoặc sai khóa trả **401**; lần nạp đầu tạo **3029** quán, chạy lại thì 0 tạo mới, bỏ qua
+3029; gợi ý qua API trả 5 quán, tạo plan trả 3 chặng, mọi `place.id` đều mở được bằng `GET /api/places/{id}`.
 
 ### PowerShell (Windows)
 
@@ -151,7 +151,7 @@ $env:APP_ENV = 'development'
 ..\lovespot-ai-venv\Scripts\python -m uvicorn main:app --app-dir AI_service --host 127.0.0.1 --port 8000
 
 # 3. Kiểm AI_service (cửa sổ khác)
-Invoke-RestMethod http://localhost:8000/health        # healthy, total_venues 3030, total_reviews 20542
+Invoke-RestMethod http://localhost:8000/health        # healthy, total_venues 3029, total_reviews 20537
 foreach ($k in @($null, 'sai-khoa')) {                 # không khóa, sai khóa: cả hai phải là 401
   $h = @{}; if ($k) { $h['X-Api-Key'] = $k }
   try { Invoke-WebRequest -UseBasicParsing -Method Post http://localhost:8000/v1/place-suggestions -Headers $h -ContentType 'application/json' -Body '{}' | Out-Null; 'KHÔNG CHẶN' }
@@ -176,7 +176,7 @@ Get-Content backend/db/sql/dev_seed.sql -Raw | docker compose exec -T postgres p
 cd backend
 $env:DOTNET_ENVIRONMENT = 'Development'
 dotnet run --project src/Lovespot.Tools -- import-places ../data/postgres_import/places_seed_valid_3030.csv --map scraped --dry-run
-dotnet run --project src/Lovespot.Tools -- import-places ../data/postgres_import/places_seed_valid_3030.csv --map scraped   # tạo mới 3030
+dotnet run --project src/Lovespot.Tools -- import-places ../data/postgres_import/places_seed_valid_3030.csv --map scraped   # tạo mới 3029
 
 # 6. API dùng AI_service: khóa giữ ở user-secrets, không ghi vào repo
 #    (hoặc chỉ cho phiên này: $env:Ai__Client='Http'; $env:Ai__BaseUrl='http://localhost:8000/'; $env:Ai__ApiKey=$key)
@@ -218,7 +218,7 @@ AI_DATA_DIR="$PWD/data" AI_SERVICE_API_KEY="$key" APP_ENV=development \
   ../lovespot-ai-venv/bin/python -m uvicorn main:app --app-dir AI_service --host 127.0.0.1 --port 8000
 
 # 3. Kiểm AI_service (terminal khác)
-curl -s http://localhost:8000/health                  # healthy, total_venues 3030, total_reviews 20542
+curl -s http://localhost:8000/health                  # healthy, total_venues 3029, total_reviews 20537
 curl -s -o /dev/null -w '%{http_code}\n' -X POST http://localhost:8000/v1/place-suggestions -H 'Content-Type: application/json' -d '{}'                         # 401
 curl -s -o /dev/null -w '%{http_code}\n' -X POST http://localhost:8000/v1/place-suggestions -H 'Content-Type: application/json' -H 'X-Api-Key: sai' -d '{}'   # 401
 
@@ -265,7 +265,28 @@ curl -s -X POST http://localhost:5080/api/ai/plans -H 'Content-Type: application
   (restaurant, fast_food, food_court → Nhà hàng; cafe → Cà phê; bakery, ice_cream → Bánh & tráng miệng) và chỉ giữ tag món ăn
   tiếng Việt. Id quán = UUID v5 của `external_id` (namespace `uuid5(NAMESPACE_DNS, "lovespot.app")`, xem `PlaceIds`), trùng với
   `uuid` trong `venues_master.csv` của AI_service. Trên `main`, bộ nhập chỉ nạp nguồn trong `Places:AllowedDataProviders` của môi
-  trường (BR-PLC-23): quên `DOTNET_ENVIRONMENT=Development` thì chỉ nạp được quán OSM.
+  trường (BR-PLC-23): quên `DOTNET_ENVIRONMENT=Development` thì chỉ nạp được quán OSM. Tên file nhập vẫn là
+  `places_seed_valid_3030.csv` (tên bản xuất của nhóm AI) dù từ v4 có 3.029 dòng; số dòng thật ghi ở `rows` trong `data/manifest.json`.
+- **Máy đã nạp gói cũ (v1–v3, 3.030 quán):** quán rác "Foody HCM" (`6a7915a4-27dd-5071-bcdb-2e8dffcda412`, `prod_r_721119cc3541`)
+  vẫn nằm trong database; nạp lại v4 không xóa quán đã có. Ẩn quán bằng chức năng Staff ẩn địa điểm (BR-PLC-16, có nhật ký), **không
+  xóa bằng SQL**. Quán ẩn không hiện ở danh sách, bản đồ, chi tiết và không được gửi cho AI_service làm ứng viên. Máy mới nạp v4 thì
+  không cần làm bước này. Ở máy dev (API đang chạy, Development):
+
+  ```powershell
+  $t = (Invoke-RestMethod -Method Post http://localhost:5080/api/dev/token -ContentType 'application/json' -Body '{"sub":"dev-staff","email":"staff@lovespot.local"}').accessToken
+  $body = [Text.Encoding]::UTF8.GetBytes('{"status":"hidden","hiddenReason":"Dòng rác khi cào: văn phòng Foody, không phải quán (loại khỏi gói dữ liệu v4)."}')
+  Invoke-RestMethod -Method Patch http://localhost:5080/api/admin/places/6a7915a4-27dd-5071-bcdb-2e8dffcda412 -Headers @{ Authorization = "Bearer $t" } -ContentType 'application/json; charset=utf-8' -Body $body | Select-Object name, status
+  ```
+
+  ```bash
+  t="$(curl -s -X POST http://localhost:5080/api/dev/token -H 'Content-Type: application/json' -d '{"sub":"dev-staff","email":"staff@lovespot.local"}' | sed -n 's/.*"accessToken":"\([^"]*\)".*/\1/p')"
+  printf '%s' '{"status":"hidden","hiddenReason":"Dòng rác khi cào: văn phòng Foody, không phải quán (loại khỏi gói dữ liệu v4)."}' > /tmp/hide.json
+  curl -s -X PATCH http://localhost:5080/api/admin/places/6a7915a4-27dd-5071-bcdb-2e8dffcda412 -H "Authorization: Bearer $t" \
+    -H 'Content-Type: application/json; charset=utf-8' --data-binary @/tmp/hide.json     # "status":"hidden"
+  ```
+
+  Staging: tài khoản Staff gọi cùng `PATCH /api/admin/places/{id}` bằng token đăng nhập của mình (hoặc màn hình quản trị địa điểm
+  nếu có), cùng lý do. Kiểm: `GET /api/places/6a7915a4-27dd-5071-bcdb-2e8dffcda412` trả 404.
 - Quay về AI giả lập (không cần AI_service): `dotnet user-secrets remove "Ai:Client" --project src/Lovespot.Api`.
 - Có khóa OpenRouter: điền `OPENROUTER_API_KEY` trong `.env` rồi `docker compose --profile ai up -d ai-service` (cách a), hoặc đặt
   biến `OPENROUTER_API_KEY` trước khi chạy `uvicorn` (cách b). `/health` khi đó báo `active_provider` là tên model.

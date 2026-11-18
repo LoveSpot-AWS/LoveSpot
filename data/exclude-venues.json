@@ -1,0 +1,13 @@
+{
+  "description": "Quán bị loại khỏi gói dữ liệu khi đóng gói (scripts/pack-data.*, lệnh Lovespot.Tools exclude-venues): loại khỏi venues_master.csv, file nhập PostgreSQL và mọi review của quán trong reviews.csv. So theo venue_id (cũng là external_id) và uuid. Chỉ thêm, không xóa mục cũ.",
+  "venues": [
+    {
+      "venue_id": "prod_r_721119cc3541",
+      "uuid": "6a7915a4-27dd-5071-bcdb-2e8dffcda412",
+      "name": "Foody HCM",
+      "address": "244 Cống Quỳnh, Quận 1, TP. HCM",
+      "reason": "Dòng rác khi cào: tên và địa chỉ là văn phòng Foody, không phải quán. Nhóm AI xác nhận loại (18/11/2026), kèm 5 review của dòng này.",
+      "added": "2026-11-18"
+    }
+  ]
+}
