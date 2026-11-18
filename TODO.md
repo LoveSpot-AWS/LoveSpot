@@ -50,8 +50,12 @@ do, hoặc sửa tọa độ ở nguồn). Máy đã nạp gói thì ẩn bằng
 
 - [ ] 3 quán Thảo Điền (Quận 2, nay TP. Thủ Đức), tọa độ cách tọa độ dự phòng sát 244 Cống Quỳnh, Quận 1 khoảng 213–287 m:
   `prod_r_757ecb714966` (Ngon Restaurant - Thảo Điền Village), `prod_r_28c98843b807` (Village Romaine - Thảo Điền Village),
-  `prod_r_5355560380a0`. Hai quán đầu đã hiện trong gợi ý khu vực Quận 1 khi chạy thử web (18/11/2026), plan tính đường đi 0,1 km từ
-  quán Quận 1 sang quán Quận 2.
+  `prod_r_5355560380a0` (Lubu Restaurant - Thảo Điền). Hai quán đầu đã hiện trong gợi ý khu vực Quận 1 khi chạy thử web (18/11/2026),
+  plan tính đường đi 0,1 km từ quán Quận 1 sang quán Quận 2. **Đã ẩn bằng Staff trên DB dev (18/11/2026)**; README ghi lệnh ẩn cho máy
+  khác. Vẫn còn trong gói v5: loại ở bản sau.
+- [ ] Mới phát hiện (18/11/2026, chưa ẩn, chờ duyệt): `prod_r_61c9171f634e` (Bánh Mì Ngon - Lẩu Đuôi Bò), địa chỉ 3 Thái Thuận,
+  P. An Phú, Quận 2 nhưng tọa độ 10.7771, 106.7023 nằm ở Quận 1, cùng cụm tọa độ dự phòng. Đã hiện trong gợi ý Quận 1 trên web. Quét
+  toàn bộ v5 (địa chỉ Quận 2, 9, Thủ Đức, Bình Thạnh, Quận 3, 7 mà tọa độ trong cụm này): chỉ có quán này cùng 3 quán Thảo Điền.
 - [ ] 15 quán OSM ở thị trấn Dầu Tiếng, Bình Dương (tên có "TT.Dầu Tiếng-Bình Dương", gán nhầm Huyện Củ Chi, vĩ độ 11,16–11,18):
   `osm_7404133785`, `osm_7404149485`, `osm_7404149785`, `osm_7404189985`, `osm_7404193685`, `osm_7404193785`, `osm_7404232085`,
   `osm_7404282687`, `osm_7404282987`, `osm_7404282988`, `osm_7404283185`, `osm_7404329385`, `osm_7404329685`, `osm_7404329885`,
@@ -175,3 +179,9 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
 - [x] Đăng nhập thật bằng Cognito (Amplify v6); token sessionStorage chỉ còn cho dev/Demo.
 - [ ] Sinh lại kiểu `web/src/api/schema.d.ts` (`npm run gen:api`, cần API chạy ở 5080) mỗi khi đổi API.
 - [ ] Thương hiệu trên giao diện vẫn là "Couple Assistant" (của frontend gốc): đổi khi nhóm chốt.
+- [ ] Guest hết lượt AI: câu "… hoặc quay lại sau 0 giờ." (`AI_GUEST_QUOTA_EXCEEDED`, `AiService.QuotaExceededAsync`) dễ đọc nhầm thành
+  "sau 0 tiếng". Nên đổi thành giờ cụ thể (theo `resetsAt`, ví dụ "lúc 00:00 ngày 19/11") hoặc "sau ít phút". Phát hiện ở F5 của
+  `docs/joint-test-checklist.md` (18/11/2026); chưa sửa.
+- [ ] Màn lịch trình AI trên web (`ItineraryPlanner`, sau khi bấm "Lập lịch trình từ quán này", trước khi lưu) chưa hiện lý do từng
+  chặng (`note` của `POST /api/ai/plans`); lý do chỉ thấy ở ô "Ghi chú" của màn plan sau khi lưu. Chặng 1 (quán neo) web ghi
+  "Quán bạn đã chọn" thay cho lý do AI. Phát hiện ở F4 (18/11/2026); chưa sửa.

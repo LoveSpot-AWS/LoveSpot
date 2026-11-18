@@ -267,10 +267,11 @@ curl -s -X POST http://localhost:5080/api/ai/plans -H 'Content-Type: application
   `uuid` trong `venues_master.csv` của AI_service. Trên `main`, bộ nhập chỉ nạp nguồn trong `Places:AllowedDataProviders` của môi
   trường (BR-PLC-23): quên `DOTNET_ENVIRONMENT=Development` thì chỉ nạp được quán OSM. Tên file nhập vẫn là
   `places_seed_valid_3030.csv` (tên bản xuất của nhóm AI) dù từ v5 có 3.024 dòng; số dòng thật ghi ở `rows` trong `data/manifest.json`.
-- **Máy đã nạp gói cũ (v1–v4):** các quán bị loại ở v4, v5 (danh sách và lý do: `data/exclude-venues.json`) vẫn nằm trong
-  database; nạp lại gói mới không xóa quán đã có. Ẩn quán bằng chức năng Staff ẩn địa điểm (BR-PLC-16, có nhật ký), **không xóa
-  bằng SQL**. Quán ẩn không hiện ở danh sách, bản đồ, chi tiết và không được gửi cho AI_service làm ứng viên. Máy mới nạp v5 thì
-  không cần làm bước này. Quán cần ẩn (id quán = `uuid`):
+- **Ẩn quán sau khi nạp (mọi máy):** các quán bị loại ở v4, v5 (danh sách và lý do: `data/exclude-venues.json`) vẫn nằm trong
+  database của máy đã nạp gói cũ (v1–v4); nạp lại gói mới không xóa quán đã có. Ngoài ra 3 quán Thảo Điền (dòng "chưa loại" trong
+  bảng) có tọa độ sai nhưng **vẫn nằm trong gói v5** (gói v5 đã chốt, không đóng gói lại; loại ở bản sau, xem TODO.md mục dữ liệu),
+  nên máy mới nạp v5 cũng phải ẩn 3 quán này. Ẩn quán bằng chức năng Staff ẩn địa điểm (BR-PLC-16, có nhật ký), **không xóa bằng
+  SQL**. Quán ẩn không hiện ở danh sách, bản đồ, chi tiết và không được gửi cho AI_service làm ứng viên. Quán cần ẩn (id quán = `uuid`):
 
   | Id quán | external_id | Tên | Lý do | Gói |
   | --- | --- | --- | --- | --- |
@@ -280,8 +281,12 @@ curl -s -X POST http://localhost:5080/api/ai/plans -H 'Content-Type: application
   | `1104b723-d04f-534d-a665-8fb32a9f271e` | `prod_r_6bb59fe83ef1` | Nhà Hàng Long Phụng - Suối Tiên (Quận 9) | Như trên | v5 |
   | `03ee4c65-920a-5789-8347-1830f47f91af` | `prod_r_a94e452424e0` | Sawadee - Nhà Hàng Thái (Quận 2) | Như trên | v5 |
   | `a843f0e1-fa55-5e52-8beb-879cc3689702` | `prod_r_b82885efa999` | Kitchen Japan - Cantavil Premier (Quận 2) | Như trên | v5 |
+  | `2ed1511c-7557-54d4-9e73-e3ec20fd9f5e` | `prod_r_28c98843b807` | Village Romaine - Thảo Điền Village (Quận 2) | Tọa độ sai: địa chỉ Quận 2, tọa độ ở Quận 1 | chưa loại |
+  | `38373dc9-74a1-5d24-865e-95cbc469aa2a` | `prod_r_5355560380a0` | Lubu Restaurant - Thảo Điền (Quận 2) | Như trên | chưa loại |
+  | `9d91ceac-9ccf-5aa9-9fc8-78781a985e2e` | `prod_r_757ecb714966` | Ngon Restaurant - Thảo Điền Village (Quận 2) | Như trên | chưa loại |
 
-  Ở máy dev (API đang chạy, Development), mỗi dòng một quán: `id|lý do`. Máy đã nạp v4 thì bỏ dòng đầu (Foody HCM đã ẩn).
+  Ở máy dev (API đang chạy, Development), mỗi dòng một quán: `id|lý do`. Máy mới nạp v5 chỉ giữ 3 dòng cuối (6 quán đầu không có
+  trong v5). Máy đã nạp v4 thì bỏ dòng đầu (Foody HCM đã ẩn); máy đã ẩn 6 quán của v5 thì chỉ chạy 3 dòng cuối.
 
   ```powershell
   $t = (Invoke-RestMethod -Method Post http://localhost:5080/api/dev/token -ContentType 'application/json' -Body '{"sub":"dev-staff","email":"staff@lovespot.local"}').accessToken
@@ -292,6 +297,9 @@ curl -s -X POST http://localhost:5080/api/ai/plans -H 'Content-Type: application
     '1104b723-d04f-534d-a665-8fb32a9f271e|Tọa độ sai, trùng tọa độ dự phòng khi cào (loại khỏi gói dữ liệu v5).'
     '03ee4c65-920a-5789-8347-1830f47f91af|Tọa độ sai, trùng tọa độ dự phòng khi cào (loại khỏi gói dữ liệu v5).'
     'a843f0e1-fa55-5e52-8beb-879cc3689702|Tọa độ sai, trùng tọa độ dự phòng khi cào (loại khỏi gói dữ liệu v5).'
+    '2ed1511c-7557-54d4-9e73-e3ec20fd9f5e|Tọa độ sai: địa chỉ Thảo Điền, Quận 2 nhưng tọa độ nằm ở Quận 1, gần tọa độ dự phòng khi cào (chưa loại khỏi gói v5, chờ bản sau).'
+    '38373dc9-74a1-5d24-865e-95cbc469aa2a|Tọa độ sai: địa chỉ Thảo Điền, Quận 2 nhưng tọa độ nằm ở Quận 1, gần tọa độ dự phòng khi cào (chưa loại khỏi gói v5, chờ bản sau).'
+    '9d91ceac-9ccf-5aa9-9fc8-78781a985e2e|Tọa độ sai: địa chỉ Thảo Điền, Quận 2 nhưng tọa độ nằm ở Quận 1, gần tọa độ dự phòng khi cào (chưa loại khỏi gói v5, chờ bản sau).'
   )
   foreach ($line in $hide) {
     $id, $why = $line -split '\|', 2
@@ -313,6 +321,9 @@ curl -s -X POST http://localhost:5080/api/ai/plans -H 'Content-Type: application
   1104b723-d04f-534d-a665-8fb32a9f271e|Tọa độ sai, trùng tọa độ dự phòng khi cào (loại khỏi gói dữ liệu v5).
   03ee4c65-920a-5789-8347-1830f47f91af|Tọa độ sai, trùng tọa độ dự phòng khi cào (loại khỏi gói dữ liệu v5).
   a843f0e1-fa55-5e52-8beb-879cc3689702|Tọa độ sai, trùng tọa độ dự phòng khi cào (loại khỏi gói dữ liệu v5).
+  2ed1511c-7557-54d4-9e73-e3ec20fd9f5e|Tọa độ sai: địa chỉ Thảo Điền, Quận 2 nhưng tọa độ nằm ở Quận 1, gần tọa độ dự phòng khi cào (chưa loại khỏi gói v5, chờ bản sau).
+  38373dc9-74a1-5d24-865e-95cbc469aa2a|Tọa độ sai: địa chỉ Thảo Điền, Quận 2 nhưng tọa độ nằm ở Quận 1, gần tọa độ dự phòng khi cào (chưa loại khỏi gói v5, chờ bản sau).
+  9d91ceac-9ccf-5aa9-9fc8-78781a985e2e|Tọa độ sai: địa chỉ Thảo Điền, Quận 2 nhưng tọa độ nằm ở Quận 1, gần tọa độ dự phòng khi cào (chưa loại khỏi gói v5, chờ bản sau).
   EOF
   ```
 

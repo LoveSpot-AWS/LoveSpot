@@ -7,15 +7,15 @@ Hai máy chạy cùng các bước, ghi kết quả vào bảng ở mục 5, r�
 
 | Thành phần | Nguồn | Ghi chú |
 | --- | --- | --- |
-| Backend, scripts, `data/manifest.json` | nhánh `feature/ai-service-integration` (từ `9c7c581`) | Không merge nhánh AI vào đây |
-| AI_service | nhánh `feature/frontend-data-ai-review` (từ `e31d5de`) | Chạy từ worktree riêng `../lovespot-ai-service`; **hai máy phải cùng commit** |
-| Web người dùng `web/` | cùng nhánh backend | Vite chạy cổng 5174, chuyển `/api` sang API ở 5080; không cần biến môi trường |
+| Bản chạy test | nhánh **local** `test/joint` = `origin/main` + `feature/ai-service-integration` + `e31d5de`, trong worktree `../lovespot-joint` (bước 1) | **Không push** `test/joint`, không merge vào nhánh nào. Bản gộp có màn plan, ghi nguồn OSM của `main` |
+| Backend, web, scripts, `data/manifest.json` | trong bản gộp; `feature/ai-service-integration` từ `1a7fb29` trở lên, `main` từ `ed74ea0` | Web: Vite cổng 5174, chuyển `/api` sang API ở 5080; không cần biến môi trường |
+| AI_service | thư mục `AI_service/` của bản gộp = `e31d5de` của `feature/frontend-data-ai-review` | **Hai máy phải cùng commit** |
 | Gói dữ liệu | `lovespot-data-v5.zip`, sha256 `62187c2e00af01283830cc3b89c85a02613f85a95ab81ce4514b9f5d0732f018`, 3.957.396 byte | Chỉ chia sẻ v5. Không commit zip, CSV |
 | Model ngôn ngữ | **không dùng** trong buổi test | Để trống `OPENROUTER_API_KEY` để AI_service chạy TOPSIS (`topsis_fallback`) và kết quả lặp lại được |
 
 **Số mong đợi:**
 - 3.024 quán, 20.517 review, 22 quận.
-- Quán theo nguồn: `prod_r` 805, `pilot_p` 70, `osm` 2.149.
+- Quán theo nguồn trong gói: `prod_r` 805, `pilot_p` 70, `osm` 2.149. Trong DB sau khi ẩn 3 quán Thảo Điền (bước 4): `prod_r` active 802.
 - Gọi AI_service không có khóa hoặc sai khóa trả 401.
 
 ## 2. Chuẩn bị (mỗi máy, trước buổi test)
@@ -24,7 +24,7 @@ Cần: Git, .NET SDK 10.0.x, Python 3.12 với venv đã cài (venv đặt **ngo
 lên (phần web). Cách cài ở README,
 mục "Chạy trên máy mới". Venv mặc định trong các lệnh dưới là `../lovespot-ai-venv`; venv ở chỗ khác thì sửa biến `$venv`/`venv`.
 
-Các lệnh chạy ở **gốc repo**. Biến dùng chung:
+Các lệnh chạy ở **gốc worktree `../lovespot-joint`** (tạo ở bước 1), trừ bước 1. Biến dùng chung:
 
 ```powershell
 # PowerShell (Windows)
@@ -110,25 +110,58 @@ PY
 
 ## 3. Các bước
 
-### Bước 1. Lấy code
+### Bước 1. Tạo bản gộp `test/joint` (chỉ ở máy mình, không push)
+
+Chạy ở repo đang có (ví dụ `lovespot`); worktree mới nằm cạnh repo, tên `lovespot-joint`.
 
 ```powershell
 git fetch origin
-git switch feature/ai-service-integration; git pull --ff-only
-git worktree add --detach ..\lovespot-ai-service origin/feature/frontend-data-ai-review
-git log --oneline -1; git -C ..\lovespot-ai-service log --oneline -1      # ghi vào bảng mục 5
-& $py -m pip install -r ..\lovespot-ai-service\AI_service\requirements.txt
+git worktree add -b test/joint ..\lovespot-joint origin/main
+cd ..\lovespot-joint
+git merge --no-ff --no-edit origin/feature/ai-service-integration     # 3 xung đột, giải theo bảng dưới
+git add backend/src/Lovespot.Api/Lovespot.Api.csproj backend/src/Lovespot.Business/Places/PlaceImport.cs backend/src/Lovespot.Tools/Program.cs
+git commit --no-edit
+git merge --no-ff --no-edit e31d5de                                    # không xung đột
+# sửa ScrapedPlaceImportTests.cs theo bảng dưới, rồi:
+git add backend/tests/Lovespot.UnitTests/ScrapedPlaceImportTests.cs; git commit -m "test/joint: sửa test sau khi gộp"
+git diff --stat e31d5de HEAD -- AI_service       # phải trống: AI_service đúng bằng e31d5de
+git log --oneline -1                             # ghi vào bảng mục 5
+& $py -m pip install -r AI_service\requirements.txt
 ```
 
 ```bash
 git fetch origin
-git switch feature/ai-service-integration && git pull --ff-only
-git worktree add --detach ../lovespot-ai-service origin/feature/frontend-data-ai-review
-git log --oneline -1; git -C ../lovespot-ai-service log --oneline -1
-"$py" -m pip install -r ../lovespot-ai-service/AI_service/requirements.txt
+git worktree add -b test/joint ../lovespot-joint origin/main
+cd ../lovespot-joint
+git merge --no-ff --no-edit origin/feature/ai-service-integration     # 3 xung đột
+git add backend/src/Lovespot.Api/Lovespot.Api.csproj backend/src/Lovespot.Business/Places/PlaceImport.cs backend/src/Lovespot.Tools/Program.cs
+git commit --no-edit
+git merge --no-ff --no-edit e31d5de
+git add backend/tests/Lovespot.UnitTests/ScrapedPlaceImportTests.cs && git commit -m "test/joint: sửa test sau khi gộp"
+git diff --stat e31d5de HEAD -- AI_service; git log --oneline -1
+"$py" -m pip install -r AI_service/requirements.txt
 ```
 
-Worktree đã có từ lần trước thì cập nhật nó: `git -C ../lovespot-ai-service checkout --detach origin/feature/frontend-data-ai-review`.
+Giải xung đột (giữ phần của **cả hai** bên):
+
+| File | Xung đột | Cách giải |
+| --- | --- | --- |
+| `backend/src/Lovespot.Api/Lovespot.Api.csproj` | chỉ khác dòng comment trên `UserSecretsId`; `UserSecretsId` hai bên cùng là `lovespot-api` | giữ một dòng comment, giữ `UserSecretsId` |
+| `backend/src/Lovespot.Tools/Program.cs` | comment đầu file liệt kê lệnh | giữ cả `[--map scraped]`, `sanitize-reviews`, `exclude-venues` (nhánh tích hợp) và đoạn BR-PLC-23 (`main`) |
+| `backend/src/Lovespot.Business/Places/PlaceImport.cs` | `main` thêm `ApplyProviderPolicy` (BR-PLC-23); nhánh tích hợp thêm tham số `scrapedMapping` | giữ hàm `ApplyProviderPolicy`; `ImportAsync(..., bool scrapedMapping = false)` chạy `ApplyMapping` khi `scrapedMapping`, **sau đó** `(rows, errors) = ApplyProviderPolicy(rows, errors, providers);` (kiểm nguồn sau ánh xạ, đúng comment của lớp) |
+| `backend/tests/Lovespot.UnitTests/ScrapedPlaceImportTests.cs` | không báo xung đột nhưng build lỗi CS7036: `PlaceImportRow` của `main` có thêm tham số cuối `DataProvider` | dòng 33: thêm `, "prod_r"` sau `[]` cuối danh sách tham số |
+
+Kiểm bản gộp (Máy A 18/11/2026: build 0 lỗi 0 cảnh báo, unit 439/439, integration 122/122):
+
+```powershell
+cd backend; dotnet build --no-incremental; dotnet test --no-build; cd ..
+```
+
+Bản gộp có `AI_service/data/*.csv` cũ (bản 3.030 quán) vì nhánh của nhóm AI còn theo dõi các file này; **không dùng**: AI_service
+đọc `data/` ở gốc (gói v5) qua `AI_DATA_DIR`.
+
+Buổi test sau có commit mới: xóa worktree và nhánh local (`git worktree remove ../lovespot-joint; git branch -D test/joint`) rồi
+tạo lại.
 
 ### Bước 2. Dữ liệu v5
 
@@ -154,23 +187,24 @@ $env:AI_DATA_DIR = (Resolve-Path data).Path
 $env:AI_SERVICE_API_KEY = $key
 $env:APP_ENV = 'development'
 Remove-Item Env:OPENROUTER_API_KEY -ErrorAction SilentlyContinue
-& $py -X utf8 -m uvicorn main:app --app-dir ..\lovespot-ai-service\AI_service --host 127.0.0.1 --port 8000
+& $py -X utf8 -m uvicorn main:app --app-dir AI_service --host 127.0.0.1 --port 8000
 ```
 
 ```bash
 key="$(sed -n 's/^AI_SERVICE_API_KEY=//p' .env | tr -d '\r')"
 env -u OPENROUTER_API_KEY AI_DATA_DIR="$PWD/data" AI_SERVICE_API_KEY="$key" APP_ENV=development \
-  "$py" -X utf8 -m uvicorn main:app --app-dir ../lovespot-ai-service/AI_service --host 127.0.0.1 --port 8000
+  "$py" -X utf8 -m uvicorn main:app --app-dir AI_service --host 127.0.0.1 --port 8000
 ```
 
 Các cửa sổ khác cũng cần `$key`/`key`: đọc lại từ `.env` bằng dòng đầu của khối tương ứng.
 
 ### Bước 4. Database
 
-- **Database mới:** làm bước 4, 5 của README (migration, `002_enable_audit.sql`, `dev_seed.sql`, `import-places`). Lần nạp đầu báo
-  **tạo mới 3024**.
-- **Database đã nạp gói cũ (v1–v4):** không xóa gì. Ẩn 6 quán bằng chức năng Staff, theo bảng và lệnh ở README, mục ghi chú
-  "Máy đã nạp gói cũ".
+- **Database mới:** làm bước 4, 5 của README từ bản gộp (migration có `PlaceDataProvider` của `main`, `002_enable_audit.sql`,
+  `dev_seed.sql`, `import-places` với `DOTNET_ENVIRONMENT=Development`). Lần nạp đầu báo **tạo mới 3024**.
+- **Database đã nạp trước (v1–v5):** không xóa gì; chạy migration của bản gộp nếu chưa có `PlaceDataProvider`.
+- **Mọi máy:** sau khi API chạy (bước 5), ẩn quán bằng chức năng Staff theo bảng và lệnh ở README, mục ghi chú "Ẩn quán sau khi nạp":
+  máy mới nạp v5 ẩn 3 quán Thảo Điền; máy đã nạp gói cũ ẩn đủ các quán còn thiếu (tối đa 9).
 
 Kiểm bằng psql (Máy A: PostgreSQL cài trên máy; compose: `docker compose exec -T postgres psql -U lovespot -d lovespot -c "..."`):
 
@@ -179,8 +213,8 @@ select status, coalesce(data_provider, '(người dùng/Shop)') as nguon, count(
 ```
 
 Mong đợi:
-- `active`: `osm` 2149, `pilot_p` 70, `prod_r` 805.
-- Database cũ có thêm `hidden`, `prod_r` 6.
+- `active`: `osm` 2149, `pilot_p` 70, `prod_r` 802.
+- `hidden`, `prod_r`: 3 (database mới nạp v5) hoặc 9 (database đã nạp gói cũ).
 - Dòng `(người dùng/Shop)` có thể khác nhau giữa hai máy (quán tạo tay khi dev). Nếu khác thì mục 4, K6c không so được, xem ở đó.
 
 ### Bước 5. Chạy API dùng AI_service (cửa sổ riêng)
@@ -309,7 +343,7 @@ done
 ```
 
 Mong đợi: mọi dòng **200**. Quán ẩn và quán không có đều trả 404, nên 200 nghĩa là quán có trong DB và đang hoạt động. Không id
-nào nằm trong 6 id ở README (mục "Máy đã nạp gói cũ").
+nào nằm trong 9 id ở README (mục "Ẩn quán sau khi nạp").
 
 ### K5. Lý do không vi phạm BR-PLC-21
 
@@ -379,17 +413,18 @@ Khác tham chiếu thì kiểm lần lượt:
 Backend lấy ứng viên từ DB của từng máy, nên DB khác thì kết quả khác. Trường hợp đó ghi "không so được" kèm số quán từng máy, không
 tính là lỗi.
 
-Để đối chiếu: Máy A (18/11/2026, `planDate` 2026-11-21, DB có thêm 117 quán người dùng/Shop) ra gợi ý `e4389b6b…`, plan `32595ab8…`.
+Để đối chiếu: Máy A (18/11/2026, `planDate` 2026-11-21, DB có thêm 117 quán người dùng/Shop) ra gợi ý `e4389b6b…`, plan `32595ab8…`,
+đo **trước** khi ẩn 3 quán Thảo Điền (3 quán đó không có trong kết quả này); sau khi ẩn chưa đo lại qua backend.
 
 ### K7 (tùy chọn). Test của nhóm AI với gói v5
 
 ```powershell
 $env:AI_DATA_DIR = (Resolve-Path data).Path; Remove-Item Env:OPENROUTER_API_KEY -ErrorAction SilentlyContinue
-& $py -X utf8 -m pytest -q -p no:cacheprovider ..\lovespot-ai-service\AI_service\tests
+& $py -X utf8 -m pytest -q -p no:cacheprovider AI_service\tests
 ```
 
 ```bash
-env -u OPENROUTER_API_KEY AI_DATA_DIR="$PWD/data" "$py" -X utf8 -m pytest -q -p no:cacheprovider ../lovespot-ai-service/AI_service/tests
+env -u OPENROUTER_API_KEY AI_DATA_DIR="$PWD/data" "$py" -X utf8 -m pytest -q -p no:cacheprovider AI_service/tests
 ```
 
 Ở `e31d5de`: 84 qua, 4 lỗi `'list' object has no attribute 'get'` (`test_master_venues_count_and_uniqueness`,
@@ -422,18 +457,18 @@ lẫn lượt AI với K3, tạo sẵn Member riêng cho web bằng khối lện
 `joint-fe-b@lovespot.local` (Máy B), rồi đăng nhập web bằng email đó. Trên Staging (chế độ `demo`) form có thêm ô "Mã truy cập" do
 nhóm cung cấp; buổi test này không dùng Staging.
 
-Gói Free có 3 lượt AI mỗi ngày: F3 dùng 1, F4 dùng 1, F6 không tính lượt.
+Gói Free có 3 lượt AI mỗi ngày: F3 dùng 1, F4 dùng 1, F6 không tính lượt. Lượt đã dùng hết trong ngày thì tạo thêm Member khác (ví dụ
+`joint-fe-a2@lovespot.local`).
+
+Kết quả "Chạy thử Máy A" dưới đây chạy trên bản gộp `test/joint` (18/11/2026), sau khi ẩn 9 quán.
 
 ### F1. Bản đồ địa điểm
 
 Mở `#places` (menu "Bản đồ"). Mong đợi:
-- bản đồ có ghim quán lấy từ `GET /api/places` (trang đầu 20 quán), không có quán nào trong 6 quán đã ẩn;
-- góc dưới bản đồ ghi nguồn nền bản đồ có "OpenStreetMap";
-- chân trang có dòng "© OpenStreetMap contributors (ODbL)".
+- bản đồ có ghim quán lấy từ `GET /api/places` (trang đầu 20 quán), không có quán nào trong các quán đã ẩn;
+- góc dưới bản đồ ghi "© OpenStreetMap contributors" (BR-PLC-22), kể cả khi nền bản đồ là Esri.
 
-Chạy thử Máy A (18/11/2026): 20 ghim; góc bản đồ ghi "Tiles © Esri — © OpenStreetMap" (nền Esri, **không** có chữ "contributors";
-nền dự phòng HOT mới ghi "© OpenStreetMap contributors"); chân trang ghi "Dữ liệu địa điểm & bản đồ bao gồm nguồn từ © OpenStreetMap
-contributors (ODbL) và cộng đồng ẩm thực TP.HCM". Đạt một phần: dòng đủ chữ chỉ ở chân trang.
+Chạy thử Máy A: 20 ghim, không quán ẩn nào; góc bản đồ ghi "© OpenStreetMap contributors, Tiles © Esri". Đạt.
 
 ### F2. Trang chi tiết quán: ghi nguồn
 
@@ -446,8 +481,10 @@ select data_provider, id, name from places where status = 'active' and data_prov
 
 Mở `http://localhost:5174/#place/<id>`. Mong đợi: quán OSM có dòng ghi nguồn OpenStreetMap; quán Foody, pilot không có.
 
-Chạy thử Máy A: **chưa có màn**. Trang chi tiết không hiện nguồn cho quán nào (chỉ có chú thích nền bản đồ nhỏ và chân trang chung);
-`GET /api/places/{id}` cũng không trả trường nguồn. Ghi "chưa có", không tính lỗi của buổi test.
+Dòng nguồn nằm dưới bản đồ nhỏ của trang chi tiết, nhãn trợ năng "Nguồn dữ liệu".
+
+Chạy thử Máy A: quán OSM (KFC, `5acd897d…`) hiện "Dữ liệu quán: © OpenStreetMap contributors"; quán Foody (Ân Ký Mì Gia, `9f23a854…`)
+và pilot (A Bảy - Bún Bò, `56918ae7…`) không có dòng này. Đạt.
 
 ### F3. Màn AI gợi ý
 
@@ -455,21 +492,33 @@ Chạy thử Máy A: **chưa có màn**. Trang chi tiết không hiện nguồn 
 Phù Hợp". Mở DevTools (F12) → Network → `place-suggestions` để xem JSON. Mong đợi:
 - trả 200, hiện danh sách quán (web xin `limit` 10, nên ra tối đa **10** quán, không phải 5 như K3);
 - lý do trên từng thẻ quán **trùng nguyên văn** `reason` trong JSON;
-- không câu nào vi phạm BR-PLC-21 (đọc như K5); dòng lượt AI giảm 1.
+- không câu nào vi phạm BR-PLC-21 (đọc như K5); dòng lượt AI giảm 1;
+- không có quán đã ẩn; không có quán địa chỉ Quận 2 mà tọa độ ở Quận 1 (lỗi tọa độ dự phòng khi cào).
 
-Chạy thử Máy A: 10 quán, 10/10 lý do hiện đúng nguyên văn, 0 vi phạm, lượt còn 2/3. Có 2 quán Thảo Điền nghi sai tọa độ
-(`Village Romaine`, `Ngon Restaurant`, xem TODO.md mục dữ liệu) lọt vào kết quả Quận 1.
+Web gửi khu vực quanh tâm Quận 1, bán kính khoảng 5 km (Máy A: `minLat` 10.731855, `maxLat` 10.821945, `minLng` 106.655046,
+`maxLng` 106.746754).
+
+Chạy thử Máy A: 10 quán, 10/10 lý do hiện đúng nguyên văn, 0 vi phạm, lượt còn 2/3; 3 quán Thảo Điền đã ẩn không còn trong kết quả.
+Còn 1 quán Quận 2 cùng lỗi tọa độ: "Bánh Mì Ngon - Lẩu Đuôi Bò" (`prod_r_61c9171f634e`, địa chỉ An Phú, Quận 2, tọa độ 10.7771,
+106.7023 ở Quận 1). Quán này mới phát hiện, **chưa ẩn** (chờ duyệt, xem TODO.md mục dữ liệu); gặp quán này thì ghi chú, không tính lỗi.
 
 ### F4. Tạo plan bằng AI, lưu, quản lý
 
-Ở kết quả F3, bấm "Lập lịch trình từ quán này →" trên quán đầu, rồi bấm nút lưu lịch trình. Sau đó mở "Hồ sơ cá nhân" → tab "Lịch trình
-đã lưu". Mong đợi:
-- plan 3 chặng, chặng 1 là quán đã chọn; lưu được (`POST /api/plans` 200); plan hiện trong tab "Lịch trình đã lưu";
-- màn quản lý plan: sửa chặng (đổi quán, giờ, ghi chú), bật chia sẻ.
+Các bước:
+1. Ở kết quả F3, bấm "Lập lịch trình từ quán này →" trên quán đầu, rồi bấm nút lưu lịch trình.
+2. Mở "Hồ sơ cá nhân" → "Lịch Trình Đã Lưu" → "Xem Chi Tiết": web mở màn plan `#plan/<id>`.
+3. Ở chặng 2: sửa giờ (ví dụ 20:30) và ô "Ghi chú", bấm "Lưu chặng".
+4. Bật công tắc "Chia sẻ plan": hiện "Đang chia sẻ".
 
-Chạy thử Máy A: tạo plan (`POST /api/ai/plans` 200, 3 chặng), lưu 200, tab "Lịch trình đã lưu (1)". Màn plan không hiện ghi chú, lý do
-của từng chặng (chỉ tên, địa chỉ, giờ, dự toán). **Chưa có màn** quản lý plan: route `#plan/<id>` chưa có trang, không có nút sửa chặng
-hay chia sẻ (API đã có, web chưa nối). Ghi "chưa có màn" cho phần sửa chặng, chia sẻ.
+Mong đợi:
+- plan 3 chặng, chặng 1 là quán đã chọn; lưu được (`POST /api/plans` 200);
+- màn plan hiện 3 chặng, ô "Ghi chú" của chặng 2, 3 là lý do AI trả về (nguyên văn);
+- sửa chặng và chia sẻ thành công, không hiện mã lỗi thô; tải lại trang vẫn giữ thay đổi.
+
+Chạy thử Máy A: AI 200, lưu 200; màn plan 3 chặng; ghi chú chặng 2, 3 trùng nguyên văn lý do AI ("Chặng tiếp nối tại … theo lịch trình
+di chuyển thuận tiện."), chặng 1 ghi "Quán bạn đã chọn" (web thay lý do AI của quán neo bằng câu này); sửa chặng 2 thành 20:30 kèm ghi
+chú mới: API lưu đúng; chia sẻ: `isShared` true, hiện "Đang chia sẻ"; không mã lỗi thô. Đạt. Màn lịch trình AI **trước khi lưu**
+không hiện lý do từng chặng (đã ghi TODO.md, mục web).
 
 ### F5. Guest hết lượt AI
 
@@ -478,16 +527,16 @@ dùng lượt Guest trong ngày thì hết lượt sớm hơn. Mong đợi: lầ
 tiếng Việt dễ hiểu kèm giờ có lượt mới, không hiện mã lỗi thô.
 
 Chạy thử Máy A: 429 ngay lần đầu (IP đã dùng hết lượt Guest trong ngày). Web hiện "Dùng thử AI không cần đăng nhập: còn 0/3 lượt…" và
-"Bạn đã dùng hết lượt AI miễn phí hôm nay. Đăng nhập để có thêm lượt, hoặc quay lại sau 0 giờ. (Lượt mới từ 00:00 19-11.)". Đạt; câu
-"quay lại sau 0 giờ" dễ đọc nhầm thành "sau 0 tiếng" (ghi chú cho FE/backend, không sửa trong buổi test).
+"Bạn đã dùng hết lượt AI miễn phí hôm nay. Đăng nhập để có thêm lượt, hoặc quay lại sau 0 giờ. (Lượt mới từ 00:00 19-11.)"; không mã lỗi
+thô. Đạt; câu "quay lại sau 0 giờ" dễ đọc nhầm thành "sau 0 tiếng" (đã ghi TODO.md, mục web; không sửa trong buổi test).
 
 ### F6. AI_service tắt giữa chừng
 
 Đang đăng nhập Member web, dừng uvicorn (Ctrl+C ở cửa sổ bước 3), bấm "Tìm Quán Phù Hợp". Mong đợi: API trả 503 `AI_UNAVAILABLE`, web
 hiện câu dễ hiểu, lượt AI **không** giảm (xem dòng lượt trên web hoặc `GET /api/ai/quota`). Xong thì chạy lại bước 3 có khóa.
 
-Chạy thử Máy A: 503 `AI_UNAVAILABLE`; web hiện "Dịch vụ AI đang gặp sự cố, bạn không bị trừ lượt. Thử lại sau."; lượt trước và sau
-đều 2/3 đã dùng. Đạt.
+Chạy thử Máy A: 503 `AI_UNAVAILABLE`; web hiện "Dịch vụ AI đang gặp sự cố, bạn không bị trừ lượt. Thử lại sau."; lượt đã dùng trước và
+sau đều là 2; không mã lỗi thô. Đạt.
 
 ## 5. Kết quả
 
@@ -497,10 +546,10 @@ Chạy thử Máy A: 503 `AI_UNAVAILABLE`; web hiện "Dịch vụ AI đang gặ
 | --- | --- | --- | --- |
 | Người chạy, hệ điều hành | | | |
 | Python, `dotnet --version` | 3.12.x, 10.0.x | | |
-| Commit backend (bước 1) | `9c7c581` hoặc mới hơn | | |
-| Commit AI_service (bước 1) | hai máy giống nhau, từ `e31d5de` | | |
+| Bản gộp `test/joint` (bước 1): commit; build; unit; integration | 0 lỗi; 439 / 122 qua | | |
+| `AI_service/` của bản gộp | trùng `e31d5de` (`git diff --stat` trống) | | |
 | Bước 2: phiên bản gói, số dòng | v5; 3024 / 20517 / 3024 | | |
-| Bước 4: DB mới hay cũ; số quán `active` theo nguồn | osm 2149, pilot_p 70, prod_r 805 (+ hidden 6 nếu DB cũ) | | |
+| Bước 4: DB mới hay cũ; số quán `active` theo nguồn | osm 2149, pilot_p 70, prod_r 802; hidden 3 (DB mới) hoặc 9 (DB cũ) | | |
 | K1 `/health` | healthy, 3024, 20517, 22, topsis_fallback | | |
 | K2 không khóa / sai khóa | 401 / 401 | | |
 | K2b server không đặt khóa | 401 / 401 / 401 | | |
@@ -516,21 +565,24 @@ Chạy thử Máy A: 503 `AI_UNAVAILABLE`; web hiện "Dịch vụ AI đang gặ
 
 ### 5.1b. Bảng kết quả web
 
-Cột "Chạy thử Máy A" là kết quả chạy thử ngày 18/11/2026 (Chromium, Node 24); buổi test chung ghi vào hai cột sau.
+Cột "Chạy thử Máy A" là kết quả chạy thử ngày 18/11/2026 trên bản gộp `test/joint` (Chromium, Node 24); buổi test chung ghi vào hai
+cột sau.
 
 | Mục | Mong đợi | Chạy thử Máy A | Máy A | Máy B |
 | --- | --- | --- | --- | --- |
 | Bước 7: web chạy, đăng nhập Member | `#auth` vào được, tên hiện trên thanh menu | đạt | | |
-| F1 bản đồ: ghim quán | có ghim, không có quán ẩn | 20 ghim | | |
-| F1 dòng "© OpenStreetMap contributors" | ở bản đồ và chân trang | chỉ ở chân trang; góc bản đồ "© OpenStreetMap" | | |
-| F2 nguồn ở chi tiết quán OSM / Foody | OSM có, Foody, pilot không | chưa có màn | | |
+| F1 bản đồ: ghim quán | có ghim, không có quán ẩn | 20 ghim, 0 quán ẩn | | |
+| F1 "© OpenStreetMap contributors" ở góc bản đồ | có | có ("© OpenStreetMap contributors, Tiles © Esri") | | |
+| F2 nguồn ở chi tiết quán OSM / Foody / pilot | có / không / không | có / không / không | | |
 | F3 gợi ý: số quán, lý do đúng nguyên văn | ≤ 10 quán, trùng 100% | 10 quán, 10/10 trùng | | |
 | F3 số lý do vi phạm BR-PLC-21 | 0 | 0 | | |
-| F4 tạo plan AI, lưu, thấy trong hồ sơ | 200, 200, có | 200, 200, có | | |
-| F4 sửa chặng, chia sẻ trên web | làm được | chưa có màn | | |
+| F3 quán đã ẩn / quán Quận 2 tọa độ sai | 0 / 0 | 0 / 1 (`prod_r_61c9171f634e`, chưa ẩn) | | |
+| F4 tạo plan AI, lưu, mở màn plan | 200, 200, 3 chặng | 200, 200, 3 chặng | | |
+| F4 ghi chú chặng = lý do AI | trùng nguyên văn | chặng 2, 3 trùng; chặng 1 "Quán bạn đã chọn" | | |
+| F4 sửa chặng, chia sẻ | lưu được, "Đang chia sẻ" | đạt | | |
 | F5 Guest hết lượt | 429, câu dễ hiểu | đạt | | |
 | F6 AI_service tắt | 503, câu dễ hiểu, lượt không đổi | đạt | | |
-| Ghi chú | | 2 quán Thảo Điền nghi sai tọa độ lọt vào gợi ý Quận 1 | | |
+| Ghi chú | | | | |
 
 ### 5.2. Lý do trả về (nguyên văn)
 
@@ -569,7 +621,8 @@ Chép đầu ra của `canon.py`. Cột "Vi phạm" ghi `có` kèm từ vi phạ
 ## 6. Dọn dẹp sau buổi test
 
 - Dừng uvicorn, API và web (Ctrl+C ở ba cửa sổ).
-- Xóa worktree AI_service: `git worktree remove ../lovespot-ai-service`.
+- Xóa worktree bản gộp (chạy ở repo gốc): `git worktree remove ../lovespot-joint`; nhánh local `test/joint` giữ hoặc xóa
+  (`git branch -D test/joint`). Không push nhánh này.
 - Xóa thư mục tạm: PowerShell `Remove-Item -Recurse -Force $dir`; bash `rm -rf "$dir"`.
 - Giữ `.env` (chứa khóa nội bộ, nằm trong `.gitignore`), không commit. Không chép khóa vào bảng kết quả.
 - Giữ tài khoản `joint-member-*`, `joint-fe-*` và 6 quán đã ẩn. Không xóa bằng SQL.
