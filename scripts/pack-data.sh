@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Đóng gói bộ dữ liệu quán, review thành lovespot-data-<phiên bản>.zip và ghi data/manifest.json (sha256, số dòng). Giống pack-data.ps1.
 # Chạy từ gốc repo:
-#   bash scripts/pack-data.sh --from ../data-release/source-v1 --out-dir ../data-release --version v4
+#   bash scripts/pack-data.sh --from ../data-release/source-v1 --out-dir ../data-release --version v5
 # --from: thư mục có đủ các file trong danh sách bên dưới (cùng bố cục với data/), đúng byte gốc (LF). Mặc định data/.
 # --out-dir: nơi để zip, phải NGOÀI repo (zip không commit). Mặc định ../data-release cạnh repo.
 # --exclude: danh sách quán bị loại (mặc định data/exclude-venues.json; không có file thì bỏ qua bước này). Từ v4 mỗi file qua
@@ -14,14 +14,14 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-from="data"; out_dir=""; version="v4"; exclude=""
+from="data"; out_dir=""; version="v5"; exclude=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --from) from="$2"; shift 2 ;;
     --out-dir) out_dir="$2"; shift 2 ;;
     --version) version="$2"; shift 2 ;;
     --exclude) exclude="$2"; shift 2 ;;
-    *) echo "Cách dùng: bash scripts/pack-data.sh [--from <thư mục>] [--out-dir <thư mục ngoài repo>] [--version v4] [--exclude <danh-sách.json>]" >&2; exit 1 ;;
+    *) echo "Cách dùng: bash scripts/pack-data.sh [--from <thư mục>] [--out-dir <thư mục ngoài repo>] [--version v5] [--exclude <danh-sách.json>]" >&2; exit 1 ;;
   esac
 done
 

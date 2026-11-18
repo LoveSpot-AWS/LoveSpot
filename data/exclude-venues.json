@@ -8,6 +8,46 @@
       "address": "244 Cống Quỳnh, Quận 1, TP. HCM",
       "reason": "Dòng rác khi cào: tên và địa chỉ là văn phòng Foody, không phải quán. Nhóm AI xác nhận loại (18/11/2026), kèm 5 review của dòng này.",
       "added": "2026-11-18"
+    },
+    {
+      "venue_id": "prod_r_11e530115ea7",
+      "uuid": "fdd408f1-8a28-595c-aa16-36ea1d0ded8c",
+      "name": "Bếp Nhà Thỏ - Foods & Drink - Xuân Thủy",
+      "address": "83 Xuân Thủy, P. Thảo Điền, Quận 2, TP. HCM",
+      "reason": "Tọa độ sai, trùng tọa độ dự phòng khi cào: địa chỉ ở Quận 2 nhưng tọa độ (10.776204, 106.700124) nằm sát 244 Cống Quỳnh, Quận 1; nhóm AI chưa cung cấp tọa độ đúng (18/11/2026).",
+      "added": "2026-11-18"
+    },
+    {
+      "venue_id": "prod_r_36952e7df204",
+      "uuid": "f19b0272-eff1-53e4-8187-8807ba2c30fe",
+      "name": "Essence - Cake & Coffee",
+      "address": "184 Man Thiện, P. Tăng Nhơn Phú A, Quận 9, TP. HCM",
+      "reason": "Tọa độ sai, trùng tọa độ dự phòng khi cào: địa chỉ ở Quận 9 nhưng tọa độ (10.773892, 106.700112) nằm sát 244 Cống Quỳnh, Quận 1; nhóm AI chưa cung cấp tọa độ đúng (18/11/2026).",
+      "added": "2026-11-18"
+    },
+    {
+      "venue_id": "prod_r_6bb59fe83ef1",
+      "uuid": "1104b723-d04f-534d-a665-8fb32a9f271e",
+      "name": "Nhà Hàng Long Phụng - Suối Tiên",
+      "address": "120 Xa Lộ Hà Nội, P. Tân Phú, Quận 9, TP. HCM",
+      "reason": "Tọa độ sai, trùng tọa độ dự phòng khi cào: địa chỉ ở Quận 9 nhưng tọa độ (10.77592, 106.700148) nằm sát 244 Cống Quỳnh, Quận 1; nhóm AI chưa cung cấp tọa độ đúng (18/11/2026).",
+      "added": "2026-11-18"
+    },
+    {
+      "venue_id": "prod_r_a94e452424e0",
+      "uuid": "03ee4c65-920a-5789-8347-1830f47f91af",
+      "name": "Sawadee - Nhà Hàng Thái",
+      "address": "537/14/2 Nguyễn Duy Trinh. P. Bình Trưng Đông, Quận 2, TP. HCM",
+      "reason": "Tọa độ sai, trùng tọa độ dự phòng khi cào: địa chỉ ở Quận 2 nhưng tọa độ (10.774716, 106.700056) nằm sát 244 Cống Quỳnh, Quận 1; nhóm AI chưa cung cấp tọa độ đúng (18/11/2026).",
+      "added": "2026-11-18"
+    },
+    {
+      "venue_id": "prod_r_b82885efa999",
+      "uuid": "a843f0e1-fa55-5e52-8beb-879cc3689702",
+      "name": "Kitchen Japan - Cantavil Premier",
+      "address": "Tầng 5 Parkson Cantavil, 1 Song Hành, P. An Phú, Quận 2, TP. HCM",
+      "reason": "Tọa độ sai, trùng tọa độ dự phòng khi cào: địa chỉ ở Quận 2 nhưng tọa độ (10.77476, 106.698644) nằm sát 244 Cống Quỳnh, Quận 1; nhóm AI chưa cung cấp tọa độ đúng (18/11/2026).",
+      "added": "2026-11-18"
     }
   ]
 }

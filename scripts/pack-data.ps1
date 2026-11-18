@@ -1,6 +1,6 @@
 ﻿# Đóng gói bộ dữ liệu quán, review thành lovespot-data-<phiên bản>.zip và ghi data/manifest.json (sha256, số dòng). Giống pack-data.sh.
 # Chạy từ gốc repo:
-#   powershell -ExecutionPolicy Bypass -File scripts/pack-data.ps1 -From D:\data-release\source-v1 -OutDir D:\data-release -Version v4
+#   powershell -ExecutionPolicy Bypass -File scripts/pack-data.ps1 -From D:\data-release\source-v1 -OutDir D:\data-release -Version v5
 # -From: thư mục có đủ các file trong danh sách bên dưới (cùng bố cục với data/), đúng byte gốc (LF). Mặc định data/.
 # -OutDir: nơi để zip, phải NGOÀI repo (zip không commit). Mặc định ../data-release cạnh repo.
 # -Exclude: danh sách quán bị loại (mặc định data/exclude-venues.json; không có file thì bỏ qua bước này). Từ v4 mỗi file qua
@@ -12,7 +12,7 @@
 param(
     [string]$From = 'data',
     [string]$OutDir = '',
-    [string]$Version = 'v4',
+    [string]$Version = 'v5',
     [string]$Exclude = ''
 )
 $ErrorActionPreference = 'Stop'

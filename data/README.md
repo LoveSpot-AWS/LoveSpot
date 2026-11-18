@@ -5,13 +5,13 @@ các file dữ liệu bị `.gitignore` loại ra (quyết định 17/11/2026).
 
 | File | Ai dùng | Ghi chú |
 | --- | --- | --- |
-| `venues_master.csv` | AI_service (TOPSIS, gợi ý) | Bắt buộc để AI_service có dữ liệu xếp hạng. v4: 3.029 quán |
-| `reviews.csv` | AI_service (chỉ đưa vào prompt khi có model ngôn ngữ; `/health` đếm số review) | TOPSIS không cần. Đã làm sạch: không có cột author; số điện thoại, email, URL, tên Instagram, số tài khoản ngân hàng thay bằng `[đã ẩn]`. v4: 20.537 review |
-| `postgres_import/places_seed_valid_3030.csv` | `Lovespot.Tools import-places --map scraped` | Nạp quán vào PostgreSQL. v4: 3.029 dòng; tên file giữ như bản xuất của nhóm AI, số dòng thật ghi ở `rows` trong manifest |
-| `exclude-venues.json` (trong git) | `scripts/pack-data.*` | Danh sách quán loại khi đóng gói (dòng rác khi cào), mỗi quán kèm lý do. Chỉ thêm, không xóa mục cũ |
+| `venues_master.csv` | AI_service (TOPSIS, gợi ý) | Bắt buộc để AI_service có dữ liệu xếp hạng. v5: 3.024 quán |
+| `reviews.csv` | AI_service (chỉ đưa vào prompt khi có model ngôn ngữ; `/health` đếm số review) | TOPSIS không cần. Đã làm sạch: không có cột author; số điện thoại, email, URL, tên Instagram, số tài khoản ngân hàng thay bằng `[đã ẩn]`. v5: 20.517 review |
+| `postgres_import/places_seed_valid_3030.csv` | `Lovespot.Tools import-places --map scraped` | Nạp quán vào PostgreSQL. v5: 3.024 dòng; tên file giữ như bản xuất của nhóm AI, số dòng thật ghi ở `rows` trong manifest |
+| `exclude-venues.json` (trong git) | `scripts/pack-data.*` | Danh sách quán loại khi đóng gói (dòng rác, tọa độ sai khi cào), mỗi quán kèm lý do. Chỉ thêm, không xóa mục cũ |
 
-**Phiên bản đang dùng: v4.** Chỉ chia sẻ v4 (đã làm sạch, đã loại quán rác "Foody HCM" `prod_r_721119cc3541` cùng 5 review);
-**không chia sẻ v1, v2, v3**. Quán và review của nguồn giấy phép độc quyền
+**Phiên bản đang dùng: v5.** Chỉ chia sẻ v5 (đã làm sạch; đã loại quán rác "Foody HCM" `prod_r_721119cc3541` và 5 quán Quận 2,
+Quận 9 có tọa độ sai, trùng tọa độ dự phòng khi cào, cùng 25 review của 6 quán); **không chia sẻ v1, v2, v3, v4**. Quán và review của nguồn giấy phép độc quyền
 (`prod_r`, `pilot_p`) chỉ dùng cho dev, staging, demo; production công khai chỉ có quán OSM và quán do người dùng, Shop tạo
 (BR-PLC-23).
 
@@ -41,10 +41,10 @@ vào `data/`. Sai ở bước nào thì dừng, báo lỗi, không ghi gì vào 
 ## Đóng gói phiên bản mới (người giữ dữ liệu)
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/pack-data.ps1 -From D:\data-release\source-v1 -OutDir D:\data-release -Version v4
+powershell -ExecutionPolicy Bypass -File scripts/pack-data.ps1 -From D:\data-release\source-v1 -OutDir D:\data-release -Version v5
 ```
 
-`bash scripts/pack-data.sh --from ../data-release/source-v1 --out-dir ../data-release --version v4` làm tương tự (cần `zip` hoặc
+`bash scripts/pack-data.sh --from ../data-release/source-v1 --out-dir ../data-release --version v5` làm tương tự (cần `zip` hoặc
 `bsdtar`). Cả hai cần .NET SDK.
 
 **Loại quán (từ v4):** trước khi làm sạch, mỗi file qua `Lovespot.Tools exclude-venues` theo `data/exclude-venues.json` (đổi được bằng
@@ -58,7 +58,7 @@ Việt Nam dạng 0…, +84, 0084, (028), 1800/1900, có dấu chấm, cách, g�
 toàn file sau khi che; còn mẫu nào khớp thì dừng, không tạo zip. Các cột khác giữ nguyên từng byte, số dòng không đổi.
 Trên Windows, git có thể đã đổi xuống dòng của file CSV đang theo dõi sang CRLF khi checkout (`core.autocrlf`), làm sha256 khác máy
 khác: đóng gói từ bản gốc LF, ví dụ lấy bằng `git cat-file blob <nhánh>:AI_service/data/reviews.csv > <thư mục nguồn>/reviews.csv`;
-script cảnh báo khi gặp CRLF. Bản v1, v2, v3 (17/11/2026) và v4 (18/11/2026) đóng gói từ đúng byte trong git của nhánh
+script cảnh báo khi gặp CRLF. Bản v1, v2, v3 (17/11/2026), v4 và v5 (18/11/2026) đóng gói từ đúng byte trong git của nhánh
 `feature/frontend-data-ai-review`.
 
 Script tạo `lovespot-data-<phiên bản>.zip` ở thư mục ngoài repo và ghi lại `data/manifest.json` (sha256, số dòng của từng file và của zip).

@@ -93,14 +93,22 @@ public class VenueExclusionTests
         Assert.Throws<FormatException>(() => VenueExclusion.Load(json));
 
     [Fact]
-    public void Repo_list_excludes_foody_hcm_with_reason()
+    public void Repo_list_excludes_foody_hcm_and_wrong_coordinate_venues_with_reason()
     {
         var path = Path.Combine(RepoRoot(), "data", "exclude-venues.json");
         var list = VenueExclusion.Load(File.ReadAllText(path));
 
-        var venue = Assert.Single(list.Venues);
-        Assert.Equal(("prod_r_721119cc3541", "6a7915a4-27dd-5071-bcdb-2e8dffcda412"), (venue.VenueId, venue.Uuid));
-        Assert.Contains("rác", venue.Reason);
+        // v4: Foody HCM (dòng rác); v5: 5 quán Quận 2, Quận 9 có tọa độ dự phòng sát 244 Cống Quỳnh.
+        Assert.Equal(
+            ["prod_r_721119cc3541", "prod_r_11e530115ea7", "prod_r_36952e7df204", "prod_r_6bb59fe83ef1", "prod_r_a94e452424e0", "prod_r_b82885efa999"],
+            list.Venues.Select(v => v.VenueId));
+        Assert.Equal("6a7915a4-27dd-5071-bcdb-2e8dffcda412", list.Venues[0].Uuid);
+        Assert.Contains("rác", list.Venues[0].Reason);
+        Assert.All(list.Venues.Skip(1), v =>
+        {
+            Assert.False(string.IsNullOrEmpty(v.Uuid));
+            Assert.StartsWith("Tọa độ sai, trùng tọa độ dự phòng khi cào", v.Reason);
+        });
     }
 
     private static string RepoRoot()
