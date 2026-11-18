@@ -1,6 +1,6 @@
 # Kiến trúc AWS của Lovespot
 
-Cập nhật: 17/11/2026 (thêm AI service FastAPI). Kiến trúc production dưới đây **đã chốt** (tài liệu Kiến trúc FE và BE, mục 6 và mục 7).
+Cập nhật: 18/11/2026 (model ngôn ngữ dùng OpenRouter + NVIDIA Nemotron, bỏ Amazon Bedrock). Kiến trúc production dưới đây **đã chốt** (tài liệu Kiến trúc FE và BE, mục 6 và mục 7).
 
 - Sơ đồ: [`Lovespot-AWS.drawio`](./Lovespot-AWS.drawio). Mở bằng app.diagrams.net hoặc extension Draw.io Integration của VS Code.
 - Mỗi mũi tên trên sơ đồ có một số. Phần 2 giải thích từng số.
@@ -16,7 +16,7 @@ Những điểm chưa chốt nằm ở phần 5.
 Người dùng ──HTTPS──► CloudFront (+ WAF) ─┬─► S3: web tĩnh (web người dùng, web quản trị)
                                           ├─► S3: ảnh
                                           └─► Application Load Balancer ─► ECS Fargate (API, 2 AZ) ─► RDS PostgreSQL (Multi-AZ)
-                                                                    └─HTTP nội bộ─► ECS Fargate (AI service FastAPI) ─► Bedrock
+                                                                    └─HTTP nội bộ─► ECS Fargate (AI service FastAPI) ─NAT─► OpenRouter (ngoài AWS)
 Trình duyệt ──đăng nhập SRP──► Cognito          API ─► SES, Secrets Manager, CloudWatch (bằng IAM role)
 GitHub Actions ──OIDC──► ECR ─► ECS Fargate
 ```
@@ -24,7 +24,7 @@ GitHub Actions ──OIDC──► ECR ─► ECS Fargate
 - **Web người dùng và web quản trị** là file tĩnh trên S3, phát qua CloudFront.
 - **API** ASP.NET Core 10 (một khối gồm 3 lớp Api → Business → DataAccess) chạy trên ECS Fargate, trong private subnet ở 2 Availability Zone (AZ).
 - **Database**: RDS PostgreSQL Multi-AZ, ở private subnet riêng, không ra Internet được.
-- **AI** là service riêng `AI_service` (FastAPI, Python) do nhóm AI viết, chạy container riêng trên ECS Fargate cùng private subnet với API. Backend (module `AiPlans`) kiểm lượt, lấy địa điểm ứng viên từ database rồi gọi AI service qua HTTP nội bộ (`HttpAiClient`, có khóa nội bộ). AI service xếp hạng bằng TOPSIS và gọi model ngôn ngữ: Amazon Bedrock ở production; OpenRouter chỉ dùng khi dev/demo, không nằm trên sơ đồ. Quyết định 17/11/2026, thay quyết định 15/11 "AI gộp vào backend".
+- **AI** là service riêng `AI_service` (FastAPI, Python) do nhóm AI viết, chạy container riêng trên ECS Fargate cùng private subnet với API. Backend (module `AiPlans`) kiểm lượt, lấy địa điểm ứng viên từ database rồi gọi AI service qua HTTP nội bộ (`HttpAiClient`, có khóa nội bộ). AI service xếp hạng bằng TOPSIS và gọi model ngôn ngữ **NVIDIA Nemotron qua OpenRouter** ở cả dev lẫn production (chốt 18/11/2026, không dùng Amazon Bedrock). OpenRouter nằm ngoài AWS, AI service gọi ra qua NAT Gateway. AI service riêng: quyết định 17/11/2026, thay quyết định 15/11 "AI gộp vào backend".
 
 ---
 
@@ -43,16 +43,16 @@ GitHub Actions ──OIDC──► ECR ─► ECS Fargate
 | 9 | Người dùng → Cognito | Web đăng nhập trực tiếp với Cognito bằng Amplify (SRP, mật khẩu không gửi qua mạng) và nhận ID token. Web gửi ID token kèm mỗi lần gọi API. |
 | 10 | ECS Fargate → Cognito | API kiểm chữ ký token bằng khóa công khai (JWKS) của pool, có cache. API gọi các thao tác Admin* (tạo Staff, khóa, mở, xóa tài khoản) bằng IAM role của task. |
 | 11 | ECS Fargate → S3 Gateway Endpoint → S3 (ảnh) | API ghi và tạo đường dẫn tải ảnh lên S3 qua Gateway Endpoint. Lưu lượng đi trong mạng AWS, không qua NAT Gateway, nên không tốn phí NAT. |
-| 12 | ECS Fargate → NAT Gateway → Internet Gateway | Đường ra Internet duy nhất của task ở private subnet: gọi API của AWS (Bedrock, SES…) và tải gói khi cần. Từ Internet không gọi ngược vào task được. |
+| 12 | ECS Fargate → NAT Gateway → Internet Gateway | Đường ra Internet duy nhất của task ở private subnet: gọi API của AWS (SES, Cognito…) và OpenRouter và tải gói khi cần. Từ Internet không gọi ngược vào task được. |
 | 13 | API → AI service (FastAPI) | AI gợi ý địa điểm, tạo plan, trợ lý chat. API kiểm lượt AI (BR-AI), lấy địa điểm ứng viên từ database, gọi AI service qua HTTP nội bộ trong VPC (khóa nội bộ `X-Api-Key` lấy từ Secrets Manager). API chỉ giữ các `place_id` có trong danh sách gửi đi. AI service không mở ra Internet, không gắn vào ALB. |
 | 14 | ECS Fargate → SES | Gửi email thông báo khi người dùng không mở web (BR thông báo). Email xác thực và quên mật khẩu do Cognito gửi; khi lên production, Cognito được cấu hình gửi qua SES. |
-| 15 | ECS Fargate → Secrets Manager | Đọc chuỗi kết nối database và các khóa bí mật (khóa băm định danh, khóa băm IP) lúc khởi động. Không có bí mật nào nằm trong code hay image. |
+| 15 | ECS Fargate → Secrets Manager | API đọc chuỗi kết nối database, khóa nội bộ gọi AI service và các khóa bí mật (khóa băm định danh, khóa băm IP) lúc khởi động. AI service đọc khóa nội bộ và API key OpenRouter. Không có bí mật nào nằm trong code hay image. |
 | 16 | ECS Fargate → CloudWatch | Log ứng dụng, chỉ số, cảnh báo (lỗi 5xx, CPU, bộ nhớ, task khởi động lại). |
 | 17 | GitHub Actions → ECR | Sau khi build và test qua (unit test + integration test), workflow đẩy image API, gắn tag theo commit SHA, lên ECR. Xác thực bằng OIDC: GitHub không giữ access key nào. |
 | 18 | ECR → ECS Fargate | ECS kéo image theo SHA (image API và image AI service) để chạy bản mới. Bản mới không qua health check thì ECS giữ bản cũ (rollback). |
 | 19 | ALB, CloudTrail → S3 (logs) | Log truy cập của ALB và nhật ký mọi thao tác trên tài khoản AWS (CloudTrail) được lưu vào bucket log riêng. |
 | 20 | Trình duyệt → Ô bản đồ | Trình duyệt tải ô bản đồ từ OpenStreetMap/ArcGIS. Dữ liệu này không đi qua AWS. |
-| 21 | AI service → Bedrock | AI service gọi model ngôn ngữ (đi qua NAT Gateway như mũi tên 12). Xác thực bằng IAM role của task AI service (`bedrock:InvokeModel`), không có API key. Ở chế độ TOPSIS thuần thì không gọi model. |
+| 21 | AI service → NAT Gateway → Internet Gateway → OpenRouter | AI service gọi model NVIDIA Nemotron trên OpenRouter (dịch vụ ngoài AWS). Xác thực bằng API key OpenRouter, đọc từ Secrets Manager lúc khởi động (mũi tên 15 từ AI service). Prompt không chứa nguyên văn review, tên người viết hay điểm sao nguồn ngoài (BR-PLC-19, BR-PLC-21). Ở chế độ TOPSIS thuần thì không gọi model. |
 
 ---
 
@@ -90,7 +90,7 @@ GitHub Actions ──OIDC──► ECR ─► ECS Fargate
 | Dịch vụ | Vai trò | Cấu hình chốt |
 | --- | --- | --- |
 | **Amazon Cognito** | Đăng ký, đăng nhập, xác thực email, quên mật khẩu. | Pool `lovespot-staging` (`ap-southeast-1_sVj4E2McQ`), app client SPA chỉ bật SRP và refresh token, ID token hết hạn sau 60 phút. Production dùng pool riêng. Chi tiết: `deploy/cognito-setup.md`. |
-| **AWS IAM** | Quyền cho từng thành phần. | Mỗi thành phần một role, cấp đúng quyền cần dùng: role GitHub (deploy), role task API (Cognito Admin*, SES, S3 ảnh, Secrets Manager), role task AI service (Bedrock). Không có access key dài hạn. |
+| **AWS IAM** | Quyền cho từng thành phần. | Mỗi thành phần một role, cấp đúng quyền cần dùng: role GitHub (deploy), role task API (Cognito Admin*, SES, S3 ảnh, Secrets Manager), role task AI service (Secrets Manager: khóa nội bộ + API key OpenRouter). Không có access key dài hạn. |
 | **AWS Secrets Manager** | Lưu bí mật. | Chuỗi kết nối database, khóa băm định danh, khóa băm IP. |
 | **AWS KMS** | Mã hóa dữ liệu đang lưu. | RDS, S3, ổ đĩa. |
 
@@ -98,7 +98,7 @@ GitHub Actions ──OIDC──► ECR ─► ECS Fargate
 
 | Dịch vụ | Vai trò | Cấu hình chốt |
 | --- | --- | --- |
-| **Amazon Bedrock** | Model ngôn ngữ cho AI gợi ý, plan, chat. | Gọi từ AI service (FastAPI), không gọi trực tiếp từ backend. Dev/demo dùng OpenRouter (model NVIDIA miễn phí); không dùng AI của Google. Model cụ thể chọn sau, khi đã kiểm tra model nào có ở Singapore và giá. Giới hạn số lượt theo BR-AI giúp kiểm soát chi phí. |
+| **OpenRouter + NVIDIA Nemotron** (ngoài AWS) | Model ngôn ngữ cho AI gợi ý, plan, chat. | Gọi từ AI service (FastAPI) qua NAT Gateway, không gọi trực tiếp từ backend. API key trong Secrets Manager. Không dùng AI của Google (yêu cầu của mentor), không dùng Amazon Bedrock. Giới hạn số lượt theo BR-AI giúp kiểm soát chi phí. Rủi ro cần theo dõi: dữ liệu prompt rời khỏi AWS; bản miễn phí có giới hạn tốc độ, không cam kết thời gian hoạt động; AI service lỗi thì API trả 503 và không trừ lượt. |
 | **Amazon SES** | Gửi email. | Thay cho email mặc định của Cognito (giới hạn khoảng 50 email/ngày). Phải xác minh tên miền gửi và xin ra khỏi sandbox. |
 
 ### Giám sát và vận hành
