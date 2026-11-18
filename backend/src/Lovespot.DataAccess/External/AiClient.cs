@@ -31,7 +31,11 @@ public sealed record AiPlaceSuggestionRequest(
     int Limit,
     IReadOnlyList<AiCandidatePlace> Candidates);
 
-public sealed record AiPlaceChoice(Guid PlaceId, int Rank, string Reason);
+/// <summary>
+/// BR-PLC-19, BR-PLC-21: chỉ đọc place_id, rank, reason. Trường khác AI_service gửi kèm (rating, review_count, điểm hay phân tích
+/// từ review ngoài) bị bỏ khi đọc JSON, không lưu vào ai_requests, không ra API. Reason rỗng thì Business dùng câu dự phòng.
+/// </summary>
+public sealed record AiPlaceChoice(Guid PlaceId, int Rank, string? Reason);
 
 public sealed record AiPlaceSuggestionResult(IReadOnlyList<AiPlaceChoice> Places, int? TokensUsed);
 
@@ -47,7 +51,8 @@ public sealed record AiPlanRequest(
     string? Note,
     IReadOnlyList<AiCandidatePlace> Candidates);
 
-public sealed record AiPlanStop(Guid PlaceId, int Order, TimeOnly StartTime, string Reason);
+/// <summary>Như <see cref="AiPlaceChoice"/>: chỉ đọc place_id, order, start_time, reason (BR-PLC-19, BR-PLC-21).</summary>
+public sealed record AiPlanStop(Guid PlaceId, int Order, TimeOnly StartTime, string? Reason);
 
 public sealed record AiPlanResult(string Title, IReadOnlyList<AiPlanStop> Stops, int? TokensUsed);
 
@@ -87,6 +92,8 @@ public sealed class HttpAiClient(HttpClient http) : IAiClient
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) },
+        // BR-PLC-19, BR-PLC-21: bỏ mọi trường không có trong record kết quả (rating, review_count...), không báo lỗi.
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip,
     };
 
     public Task<AiPlaceSuggestionResult> SuggestPlacesAsync(AiPlaceSuggestionRequest request, CancellationToken ct) =>

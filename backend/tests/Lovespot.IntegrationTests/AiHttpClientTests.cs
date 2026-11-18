@@ -148,6 +148,101 @@ public sealed class AiHttpClientTests(ApiFixture fixture) : IDisposable
         (await Post("/api/ai/place-suggestions", m, new { area = Area })).Fails(503, "AI_UNAVAILABLE");
     }
 
+    /// <summary>Tên trường điểm, số đánh giá, phân tích review của nguồn ngoài mà AI_service có thể gửi kèm (BR-PLC-19, BR-PLC-21).</summary>
+    private static readonly string[] ExternalScoreKeys =
+    [
+        "rating", "review_count", "reviewCount", "rating_bayes", "ratingBayes", "rating_raw", "ratingRaw", "romantic_pct",
+        "romanticPct", "absa_couple", "absaCouple", "topsis_score", "topsisScore", "source_rating",
+    ];
+
+    private static IEnumerable<string> PropertyNames(JsonElement e) => e.ValueKind switch
+    {
+        JsonValueKind.Object => e.EnumerateObject().SelectMany(p => PropertyNames(p.Value).Prepend(p.Name)),
+        JsonValueKind.Array => e.EnumerateArray().SelectMany(PropertyNames),
+        _ => [],
+    };
+
+    private static void AssertNoExternalScores(JsonElement json, string where)
+    {
+        var leaked = PropertyNames(json).Intersect(ExternalScoreKeys).ToList();
+        Assert.True(leaked.Count == 0, $"{where} lộ trường nguồn ngoài: {string.Join(", ", leaked)}");
+    }
+
+    private static async Task<JsonElement> StoredResponse(Guid requestId) =>
+        JsonDocument.Parse((await ApiFixture.ScalarAsync<string>(
+            "select response::text from ai_requests where id = @id", ("id", requestId)))!).RootElement.Clone();
+
+    /// <summary>
+    /// BR-PLC-19, BR-PLC-21: AI_service gửi kèm điểm, số đánh giá, phân tích review ngoài thì backend bỏ hết: không ra API, không
+    /// lưu vào ai_requests. Lý do rỗng (null, "", khoảng trắng) thì dùng câu dự phòng chỉ từ thông tin quán; lý do có chữ giữ nguyên.
+    /// </summary>
+    [Fact]
+    public async Task Suggestions_drop_external_scores_and_fill_empty_reasons_from_place_info()
+    {
+        var m = await MemberWithPlaces("aihttp-scores");
+        _factory.Ai.Respond = (call, _) =>
+        {
+            var ids = CandidateIds(call);
+            return Task.FromResult(FakeAiService.Json(new
+            {
+                ai_provider = "topsis_fallback",
+                places = new object[]
+                {
+                    new { place_id = ids[0], rank = 1, reason = (string?)null, rating = 8.7, review_count = 120, rating_bayes = 8.1,
+                          romantic_pct = 0.9, topsis_score = 0.8, name = "Tên khác", source_rating = 4.5 },
+                    new { place_id = ids[1], rank = 2, reason = "  ", rating = 6.2, review_count = 3 },
+                },
+                rating = 9.0,
+                tokens_used = (int?)null,
+            }));
+        };
+
+        var r = (await Post("/api/ai/place-suggestions", m, new { area = Area, limit = 5 })).Ok();
+
+        AssertNoExternalScores(r.Body, "Response API");
+        AssertNoExternalScores(await StoredResponse(Guid.Parse(r["requestId"].GetString()!)), "ai_requests.response");
+        var places = r["places"].EnumerateArray().ToList();
+        Assert.Equal(2, places.Count);
+        foreach (var p in places)
+        {
+            var name = p.GetProperty("place").GetProperty("name").GetString()!;
+            var category = p.GetProperty("place").GetProperty("category").GetString()!.ToLowerInvariant();
+            var reason = p.GetProperty("reason").GetString()!;
+            Assert.StartsWith($"{name}: {category}", reason);
+            Assert.Contains("cách tâm khu vực đã chọn khoảng", reason);
+            Assert.DoesNotContain("đánh giá", reason);
+        }
+    }
+
+    [Fact]
+    public async Task Plan_drops_external_scores_and_fills_empty_stop_reason()
+    {
+        var m = await MemberWithPlaces("aihttp-plan-scores");
+        var date = DateTime.UtcNow.AddDays(2).ToString("yyyy-MM-dd");
+        _factory.Ai.Respond = (call, _) =>
+        {
+            var ids = CandidateIds(call);
+            return Task.FromResult(FakeAiService.Json(new
+            {
+                title = "Tối thứ bảy",
+                stops = new object[]
+                {
+                    new { order = 1, place_id = ids[0], start_time = "18:00", reason = "", rating = 8.0, review_count = 40 },
+                    new { order = 2, place_id = ids[1], start_time = "19:45", reason = "Đi dạo sau bữa tối.", rating_bayes = 7.5 },
+                },
+            }));
+        };
+
+        var r = (await Post("/api/ai/plans", m, new { area = Area, planDate = date, stops = 2 })).Ok();
+
+        AssertNoExternalScores(r.Body, "Response API");
+        AssertNoExternalScores(await StoredResponse(Guid.Parse(r["requestId"].GetString()!)), "ai_requests.response");
+        var items = r["items"].EnumerateArray().ToList();
+        var first = items[0];
+        Assert.StartsWith($"{first.GetProperty("place").GetProperty("name").GetString()}: ", first.GetProperty("note").GetString());
+        Assert.Equal("Đi dạo sau bữa tối.", items[1].GetProperty("note").GetString());
+    }
+
     /// <summary>Tạo plan: gửi plan_date, start_time, stops; nhận start_time "HH:mm" của FastAPI; chặng ngoài danh sách bị loại.</summary>
     [Fact]
     public async Task Plan_sends_date_and_time_and_keeps_only_candidate_stops()

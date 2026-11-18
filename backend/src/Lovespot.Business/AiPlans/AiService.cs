@@ -153,7 +153,8 @@ public sealed class AiService(
 
         var byId = candidates.ToDictionary(c => c.Place.Id);
         var places = result.Places
-            .Select((p, i) => new SuggestedPlaceDto(PlanMapper.ToPlaceDto(byId[p.PlaceId]), i + 1, p.Reason))
+            .Select((p, i) => new SuggestedPlaceDto(
+                PlanMapper.ToPlaceDto(byId[p.PlaceId]), i + 1, AiReasonFallback.Resolve(p.Reason, byId[p.PlaceId], request.Area)))
             .ToList();
         return new PlaceSuggestionsDto(row.Id, places, await QuotaAsync(caller, ct));
     }
@@ -195,7 +196,8 @@ public sealed class AiService(
 
         var byId = candidates.ToDictionary(c => c.Place.Id);
         var items = result.Stops
-            .Select(s => new DraftItemDto(PlanMapper.ToPlaceDto(byId[s.PlaceId]), s.StartTime, s.Reason))
+            .Select(s => new DraftItemDto(
+                PlanMapper.ToPlaceDto(byId[s.PlaceId]), s.StartTime, AiReasonFallback.Resolve(s.Reason, byId[s.PlaceId], request.Area)))
             .ToList();
         return new PlanDraftDto(row.Id, result.Title, request.PlanDate, request.ForCouple, items, await QuotaAsync(caller, ct));
     }
