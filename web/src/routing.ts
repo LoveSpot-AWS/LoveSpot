@@ -3,7 +3,7 @@
  * #home, #places, #place/<id>, #feed, #itinerary, #plan/<id>, #profile, #account, #auth (#login), #register.
  * Hỗ trợ cả ?view=... cũ.
  */
-export type View = 'home' | 'places' | 'place' | 'feed' | 'itinerary' | 'plan' | 'profile' | 'account' | 'auth';
+export type View = 'home' | 'places' | 'place' | 'feed' | 'itinerary' | 'plan' | 'profile' | 'account' | 'auth' | 'love-corner';
 
 export interface Route {
   view: View;
@@ -43,6 +43,10 @@ export function parseRoute(): Route {
     case 'recommend':
     case 'recommendation':
       return { view: 'itinerary' };
+    case 'love-corner':
+    case 'love':
+    case 'lovecorner':
+      return { view: 'love-corner' };
     default:
       return { view: 'home' };
   }
@@ -51,6 +55,7 @@ export function parseRoute(): Route {
 export function routeHash(route: Route): string {
   if (route.view === 'home') return '';
   if (route.view === 'auth') return route.register ? '#register' : '#auth';
+  if (route.view === 'love-corner') return '#love-corner';
   if ((route.view === 'place' || route.view === 'plan') && route.id) return `#${route.view}/${encodeURIComponent(route.id)}`;
   return `#${route.view}`;
 }

@@ -20,6 +20,7 @@ import { go, parseRoute, type Route, type View } from './routing';
 import { PlacesPage } from './components/places/PlacesPage';
 import { PlaceDetailPage } from './components/places/PlaceDetailPage';
 import { RestrictedPage } from './components/account/RestrictedPage';
+import { LoveCornerPage } from './components/love-corner/LoveCornerPage';
 import { ArrowRight } from 'lucide-react';
 
 export function App() {
@@ -229,6 +230,13 @@ export function App() {
             placeId={route.id}
             onBack={() => (window.history.length > 1 ? window.history.back() : handleNavigate('places'))}
             onNavigateAuth={() => handleNavigate('auth')}
+          />
+        )}
+
+        {currentView === 'love-corner' && (
+          <LoveCornerPage
+            onNavigateHome={() => handleNavigate('home')}
+            onNavigateItinerary={() => handleNavigate('itinerary')}
           />
         )}
 
