@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Home, Calendar, MapPin, Menu, X, User, LogOut, LogIn } from 'lucide-react';
+import { Home, Calendar, MapPin, Menu, X, User, LogOut, LogIn, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import type { View } from '../../routing';
 
@@ -24,7 +24,7 @@ const mainNavigationItems: NavItem[] = [
 
 const profileNavigationItem: NavItem = {
   id: 'profile',
-  label: 'Hồ Sơ Cá Nhân',
+  label: 'Hồ Sơ',
   icon: User
 };
 
@@ -34,6 +34,36 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
   const { user, isAuthenticated, logout } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const saved = localStorage.getItem('lovespot-theme');
+    if (saved === 'dark') return true;
+    if (saved === 'light') return false;
+    return document.documentElement.classList.contains('dark');
+  });
+
+  const toggleDarkMode = () => {
+    setIsDarkMode((prev) => {
+      const next = !prev;
+      if (next) {
+        document.documentElement.classList.add('dark');
+        localStorage.setItem('lovespot-theme', 'dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+        localStorage.setItem('lovespot-theme', 'light');
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (isDarkMode) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [isDarkMode]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -83,8 +113,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled || mobileMenuOpen
-          ? 'bg-[#FFF9F7]/95 backdrop-blur-md border-b border-[#EBDAD7] py-3.5 sm:py-4 shadow-[0_2px_12px_rgba(77,31,34,0.04)]'
-          : 'bg-[#FFF9F7]/85 backdrop-blur-xs py-3.5 sm:py-4 border-b border-[#EBDAD7]/60'
+          ? 'bg-[#FFF9F7]/95 dark:bg-[#161112]/95 backdrop-blur-md border-b border-[#EBDAD7] dark:border-[#332426] py-3.5 sm:py-4 shadow-[0_2px_12px_rgba(77,31,34,0.04)]'
+          : 'bg-[#FFF9F7]/85 dark:bg-[#161112]/85 backdrop-blur-xs py-3.5 sm:py-4 border-b border-[#EBDAD7]/60 dark:border-[#332426]/60'
       }`}
     >
       <div className="max-w-[1240px] mx-auto px-4 sm:px-6 flex items-center justify-between">
@@ -97,10 +127,10 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
             CA
           </div>
           <div>
-            <span className="text-xs sm:text-sm font-bold tracking-widest uppercase text-[#4D1F22] block truncate font-sans">
+            <span className="text-xs sm:text-sm font-bold tracking-widest uppercase text-[#4D1F22] dark:text-[#FAF2F0] block truncate font-sans">
               Couple Assistant
             </span>
-            <span className="text-[9px] sm:text-[10px] text-[#7A5E61] tracking-wider uppercase block font-sans">
+            <span className="text-[9px] sm:text-[10px] text-[#7A5E61] dark:text-[#A89294] tracking-wider uppercase block font-sans">
               TP. Hồ Chí Minh
             </span>
           </div>
@@ -113,7 +143,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
             className={`text-xs uppercase tracking-wider transition-colors py-1 cursor-pointer font-medium ${
               currentView === 'home'
                 ? 'text-[#B83E4D] font-bold border-b-2 border-[#B83E4D]'
-                : 'text-[#7A5E61] hover:text-[#4D1F22]'
+                : 'text-[#7A5E61] dark:text-[#B59A9C] hover:text-[#4D1F22] dark:hover:text-[#FAF2F0]'
             }`}
           >
             Trang Chủ
@@ -122,8 +152,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
             onClick={() => onNavigate('places')}
             className={`text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 ${
               currentView === 'places' || currentView === 'place'
-                ? 'bg-[#FDEEED] text-[#B83E4D] border border-[#F4CBC6] px-3.5 py-1.5 rounded-full font-semibold shadow-xs'
-                : 'text-[#7A5E61] hover:text-[#4D1F22] px-2 py-1'
+                ? 'bg-[#FDEEED] dark:bg-[#2F2123] text-[#B83E4D] border border-[#F4CBC6] dark:border-[#523337] px-3.5 py-1.5 rounded-full font-semibold shadow-xs'
+                : 'text-[#7A5E61] dark:text-[#B59A9C] hover:text-[#4D1F22] dark:hover:text-[#FAF2F0] px-2 py-1'
             }`}
           >
             <MapPin className="w-3.5 h-3.5 text-[#B83E4D]" />
@@ -133,8 +163,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
             onClick={() => onNavigate('itinerary')}
             className={`text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 ${
               currentView === 'itinerary'
-                ? 'bg-[#FDEEED] text-[#B83E4D] border border-[#F4CBC6] px-3.5 py-1.5 rounded-full font-semibold shadow-xs'
-                : 'text-[#7A5E61] hover:text-[#4D1F22] px-2 py-1'
+                ? 'bg-[#FDEEED] dark:bg-[#2F2123] text-[#B83E4D] border border-[#F4CBC6] dark:border-[#523337] px-3.5 py-1.5 rounded-full font-semibold shadow-xs'
+                : 'text-[#7A5E61] dark:text-[#B59A9C] hover:text-[#4D1F22] dark:hover:text-[#FAF2F0] px-2 py-1'
             }`}
           >
             <Calendar className="w-3.5 h-3.5 text-[#B83E4D]" />
@@ -144,12 +174,12 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
             onClick={() => onNavigate('profile')}
             className={`text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 ${
               currentView === 'profile'
-                ? 'bg-[#FDEEED] text-[#B83E4D] border border-[#F4CBC6] px-3.5 py-1.5 rounded-full font-semibold shadow-xs'
-                : 'text-[#7A5E61] hover:text-[#4D1F22] px-2 py-1'
+                ? 'bg-[#FDEEED] dark:bg-[#2F2123] text-[#B83E4D] border border-[#F4CBC6] dark:border-[#523337] px-3.5 py-1.5 rounded-full font-semibold shadow-xs'
+                : 'text-[#7A5E61] dark:text-[#B59A9C] hover:text-[#4D1F22] dark:hover:text-[#FAF2F0] px-2 py-1'
             }`}
           >
             <User className="w-3.5 h-3.5 text-[#B83E4D]" />
-            <span>Hồ Sơ Cá Nhân</span>
+            <span>Hồ Sơ</span>
           </button>
         </nav>
 
@@ -158,7 +188,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
           {onOpenDemo && (
             <button
               onClick={onOpenDemo}
-              className="hidden sm:flex items-center gap-1.5 text-xs text-[#7A5E61] hover:text-[#4D1F22] border border-[#EBDAD7] hover:border-[#B83E4D] bg-white px-3 py-1.5 rounded-full transition-colors cursor-pointer"
+              className="hidden sm:flex items-center gap-1.5 text-xs text-[#7A5E61] dark:text-[#A89294] hover:text-[#4D1F22] dark:hover:text-[#FAF2F0] border border-[#EBDAD7] dark:border-[#332426] hover:border-[#B83E4D] bg-white dark:bg-[#251D1E] px-3 py-1.5 rounded-full transition-colors cursor-pointer"
               title="Mở phòng thử nghiệm /demo"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -173,10 +203,10 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
                 onClick={() => onNavigate('profile')}
                 className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border transition-all cursor-pointer text-xs font-medium shadow-2xs ${
                   currentView === 'profile'
-                    ? 'bg-[#FDEEED] border-[#B83E4D] text-[#B83E4D]'
-                    : 'bg-white hover:bg-[#FFF9F7] border-[#EBDAD7] hover:border-[#B83E4D] text-[#4D1F22]'
+                    ? 'bg-[#FDEEED] dark:bg-[#2F2123] border-[#B83E4D] text-[#B83E4D]'
+                    : 'bg-white dark:bg-[#251D1E] hover:bg-[#FFF9F7] dark:hover:bg-[#2F2426] border-[#EBDAD7] dark:border-[#332426] hover:border-[#B83E4D] text-[#4D1F22] dark:text-[#FAF2F0]'
                 }`}
-                title="Xem hồ sơ cá nhân"
+                title="Xem hồ sơ"
               >
                 {user.avatarUrl ? (
                   <img
@@ -191,6 +221,14 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
                 )}
                 <span className="max-w-[120px] truncate">{displayName}</span>
               </button>
+              <button
+                onClick={handleLogout}
+                className="inline-flex items-center gap-1.5 text-xs text-[#7A5E61] dark:text-[#A89294] hover:text-[#9E2A3B] dark:hover:text-[#E06D7F] border border-[#EBDAD7] dark:border-[#332426] hover:border-[#F4CBC6] bg-white dark:bg-[#251D1E] hover:bg-[#FDEEED] dark:hover:bg-[#2F2426] px-3 py-1.5 rounded-full transition-all cursor-pointer shadow-2xs"
+                title="Đăng xuất khỏi thiết bị này"
+              >
+                <LogOut className="w-3.5 h-3.5 text-[#9E2A3B] dark:text-[#E06D7F]" />
+                <span className="hidden lg:inline">Đăng Xuất</span>
+              </button>
             </div>
           ) : (
             <button
@@ -198,13 +236,27 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
               className={`hidden sm:inline-flex items-center gap-1.5 text-xs uppercase tracking-wider font-semibold border px-3.5 py-2 rounded-full transition-all cursor-pointer shadow-2xs ${
                 currentView === 'auth'
                   ? 'bg-[#B83E4D] text-white border-[#B83E4D]'
-                  : 'text-[#4D1F22] hover:text-[#B83E4D] border-[#EBDAD7] hover:border-[#B83E4D] bg-white hover:bg-[#FFF9F7]'
+                  : 'text-[#4D1F22] dark:text-[#FAF2F0] hover:text-[#B83E4D] border-[#EBDAD7] dark:border-[#332426] hover:border-[#B83E4D] bg-white dark:bg-[#251D1E] hover:bg-[#FFF9F7] dark:hover:bg-[#2F2426]'
               }`}
             >
               <LogIn className={`w-3.5 h-3.5 ${currentView === 'auth' ? 'text-white' : 'text-[#B83E4D]'}`} />
               <span>Đăng Nhập</span>
             </button>
           )}
+
+          {/* Light/Dark Mode Switcher Pill */}
+          <button
+            onClick={toggleDarkMode}
+            className="w-8 h-8 rounded-full border border-[#EBDAD7] dark:border-[#332426] bg-white/80 dark:bg-[#251D1E] hover:bg-white dark:hover:bg-[#2F2426] text-[#4D1F22] dark:text-[#FAF2F0] flex items-center justify-center transition-all cursor-pointer shadow-2xs shrink-0"
+            title={isDarkMode ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối'}
+            aria-label="Chuyển chế độ giao diện"
+          >
+            {isDarkMode ? (
+              <Sun className="w-4 h-4 text-amber-400" />
+            ) : (
+              <Moon className="w-4 h-4 text-[#7A5E61]" />
+            )}
+          </button>
 
           <button
             onClick={() => handleMobileNav('itinerary')}
@@ -221,7 +273,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
             aria-label={mobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-side-drawer"
-            className="md:hidden w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center border border-[#EBDAD7] bg-white rounded-lg text-[#4D1F22] hover:border-[#B83E4D] transition-colors cursor-pointer"
+            className="md:hidden w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center border border-[#EBDAD7] dark:border-[#332426] bg-white dark:bg-[#251D1E] rounded-lg text-[#4D1F22] dark:text-[#FAF2F0] hover:border-[#B83E4D] transition-colors cursor-pointer"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -259,6 +311,13 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
               </span>
             </div>
             <div className="flex items-center gap-1">
+              <button
+                onClick={toggleDarkMode}
+                aria-label="Chuyển chế độ giao diện"
+                className="w-10 h-10 min-w-[40px] flex items-center justify-center text-[#7A5E61] dark:text-[#A89294] hover:text-[#4D1F22] dark:hover:text-[#FAF2F0] hover:bg-[#FAF7F2] dark:hover:bg-[#251D1E] rounded-lg transition-colors cursor-pointer"
+              >
+                {isDarkMode ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5" />}
+              </button>
               <button
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Đóng menu điều hướng"

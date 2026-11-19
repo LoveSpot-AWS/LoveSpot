@@ -25,6 +25,7 @@ from data_manifest import (
     get_expected_counts_from_manifest,
     verify_dataset_invariants,
     compute_file_sha256,
+    parse_manifest_files_map,
 )
 
 pytestmark = pytest.mark.data_integration
@@ -45,18 +46,18 @@ def _require_manifest():
 def test_manifest_and_checksum_integrity():
     """Verify manifest.json exists, declares valid metadata, and matches file checksums."""
     manifest = _require_manifest()
-    assert "total_venues" in manifest or "files" in manifest, "manifest.json must declare total_venues or files spec"
+    files_map = parse_manifest_files_map(manifest)
+    assert "total_venues" in manifest or files_map, "manifest.json must declare total_venues or files spec"
 
-    files_spec = manifest.get("files", {})
-    if "venues_master.csv" in files_spec and "sha256" in files_spec["venues_master.csv"]:
-        expected_sha = files_spec["venues_master.csv"]["sha256"]
+    if "venues_master.csv" in files_map and "sha256" in files_map["venues_master.csv"]:
+        expected_sha = files_map["venues_master.csv"]["sha256"]
         actual_sha = compute_file_sha256(VENUES_MASTER_PATH)
         assert actual_sha.lower() == expected_sha.lower(), (
             f"venues_master.csv SHA-256 checksum mismatch! Expected: {expected_sha}, got: {actual_sha}"
         )
 
-    if "reviews.csv" in files_spec and "sha256" in files_spec["reviews.csv"]:
-        expected_sha = files_spec["reviews.csv"]["sha256"]
+    if "reviews.csv" in files_map and "sha256" in files_map["reviews.csv"]:
+        expected_sha = files_map["reviews.csv"]["sha256"]
         actual_sha = compute_file_sha256(REVIEWS_PATH)
         assert actual_sha.lower() == expected_sha.lower(), (
             f"reviews.csv SHA-256 checksum mismatch! Expected: {expected_sha}, got: {actual_sha}"

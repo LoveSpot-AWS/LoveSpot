@@ -52,7 +52,7 @@ from tests.test_openrouter_and_fallback import (
     test_anti_hallucination_rejects_fake_ids,
     test_fallback_suggestion_reasons_generation,
     test_mock_openrouter_client,
-    test_default_model_is_nemotron_3_5_super_vl,
+    test_default_model_is_nemotron_3_5,
     test_anti_google_policy_enforcement,
     test_missing_api_key_graceful_fallback,
     test_http_429_rate_limit_backoff_and_fallback,
@@ -109,6 +109,10 @@ from tests.test_integration_readiness import (
     test_http_500_generic_error_no_leaks,
     test_unused_get_top_reviews_removed,
     test_foody_hcm_removed_integrity,
+    test_manifest_v5_array_format_parsing,
+    test_manifest_legacy_dict_format_compatibility,
+    test_manifest_duplicate_path_rejection,
+    test_manifest_invalid_schema_rejection,
 )
 import tempfile
 import config
@@ -212,7 +216,7 @@ def run():
         ("LLM: Anti-hallucination rejects fake IDs", test_anti_hallucination_rejects_fake_ids),
         ("LLM: Fallback reasons generation from TOPSIS", test_fallback_suggestion_reasons_generation),
         ("LLM: Mock OpenRouter client execution", test_mock_openrouter_client),
-        ("LLM: Default model is nvidia/nemotron-3.5-super-vl:free", test_default_model_is_nemotron_3_5_super_vl),
+        ("LLM: Default model is nvidia/nemotron-3.5-lightning:free", test_default_model_is_nemotron_3_5),
         ("LLM: Anti-Google policy blocks gemini/gemma models", test_anti_google_policy_enforcement),
         ("LLM: Missing API key returns None and triggers fallback", test_missing_api_key_graceful_fallback),
         ("LLM: HTTP 429 rate limit backoff and fallback", test_http_429_rate_limit_backoff_and_fallback),
@@ -292,6 +296,10 @@ def run():
         ("Security: HTTP 500 generic error with zero str(e) leaks", lambda: test_http_500_generic_error_no_leaks(pytest.MonkeyPatch())),
         ("Clean Code: Unused get_top_reviews_for_venue removed", test_unused_get_top_reviews_removed),
         ("Data Integrity: Foody HCM removed and 0 orphans verified", test_foody_hcm_removed_integrity),
+        ("Manifest v5: Array format files parsing and counts extraction", test_manifest_v5_array_format_parsing),
+        ("Manifest v5: Legacy dict format backward compatibility", test_manifest_legacy_dict_format_compatibility),
+        ("Manifest v5: Strict duplicate path rejection in files array", test_manifest_duplicate_path_rejection),
+        ("Manifest v5: Strict invalid schema rejection", test_manifest_invalid_schema_rejection),
     ]
 
     for name, fn in tests + e2e_tests + http_tests + qa_tests:

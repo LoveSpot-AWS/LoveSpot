@@ -2,6 +2,7 @@
 
 Supports Data v4, Data v5, and future releases:
 - Dynamically loads dataset metadata from manifest.json located in DATA_DIR.
+- Supports both Array format (Official Data v5 specification) and Dictionary format.
 - Verifies SHA-256 checksums of dataset files if declared in manifest.
 - Validates core data invariants without hardcoding row counts:
   - 100% Unique venue_id and uuid
@@ -15,7 +16,7 @@ import hashlib
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple, Union
 import pandas as pd
 
 from config import DATA_DIR, VENUES_MASTER_PATH, REVIEWS_PATH
@@ -40,6 +41,85 @@ def compute_file_sha256(filepath: Path) -> str:
     return sha256_hash.hexdigest()
 
 
+def parse_manifest_files_map(manifest: Optional[Union[Dict[str, Any], List[Any]]]) -> Dict[str, Dict[str, Any]]:
+    """Parse and normalize manifest 'files' into a dictionary mapping path -> file metadata.
+
+    Supports:
+    1. List format (Official Data v5 format):
+       "files": [
+           {"path": "venues_master.csv", "sha256": "...", "rows": 3024},
+           {"path": "reviews.csv", "sha256": "...", "rows": 20517},
+           {"path": "postgres_import/places_seed_valid_3030.csv", "sha256": "...", "rows": 3024}
+       ]
+    2. Dict format (Legacy / Transitional format):
+       "files": {
+           "venues_master.csv": {"sha256": "...", "rows": 3024},
+           "reviews.csv": {"sha256": "...", "rows": 20517}
+       }
+    3. Root-as-array format:
+       [
+           {"path": "venues_master.csv", ...}
+       ]
+
+    Validates:
+    - Rejects invalid schema (items not dict or missing 'path').
+    - Rejects duplicate paths in list format (raises ValueError).
+    - Normalizes path separators (e.g. windows backslash vs forward slash).
+    - Allows lookup by exact relative path (e.g. 'postgres_import/places_seed_valid_3030.csv')
+      and by filename basename (e.g. 'places_seed_valid_3030.csv') if not conflicting.
+
+    Returns:
+        Dict mapping normalized path string to metadata dict.
+    """
+    if manifest is None:
+        return {}
+
+    raw_files = None
+    if isinstance(manifest, list):
+        raw_files = manifest
+    elif isinstance(manifest, dict):
+        raw_files = manifest.get("files")
+        if raw_files is None:
+            return {}
+    else:
+        raise ValueError(f"Invalid manifest root: expected dict or list, got {type(manifest).__name__}")
+
+    files_map: Dict[str, Dict[str, Any]] = {}
+
+    if isinstance(raw_files, list):
+        seen_paths: Set[str] = set()
+        for idx, entry in enumerate(raw_files):
+            if not isinstance(entry, dict):
+                raise ValueError(f"Invalid entry in manifest files list at index {idx}: expected dict, got {type(entry).__name__}")
+            path_str = entry.get("path")
+            if not path_str or not isinstance(path_str, str):
+                raise ValueError(f"Manifest file entry at index {idx} missing valid 'path' field: {entry}")
+
+            norm_path = path_str.replace("\\", "/").strip().lstrip("/")
+            if norm_path in seen_paths:
+                raise ValueError(f"Duplicate path detected in manifest files list: '{norm_path}'")
+            seen_paths.add(norm_path)
+
+            files_map[norm_path] = entry
+            basename = Path(norm_path).name
+            if basename != norm_path and basename not in files_map:
+                files_map[basename] = entry
+
+    elif isinstance(raw_files, dict):
+        for path_key, entry in raw_files.items():
+            if not isinstance(entry, dict):
+                raise ValueError(f"Invalid entry in manifest files dict for key '{path_key}': expected dict, got {type(entry).__name__}")
+            norm_path = path_key.replace("\\", "/").strip().lstrip("/")
+            files_map[norm_path] = entry
+            basename = Path(norm_path).name
+            if basename != norm_path and basename not in files_map:
+                files_map[basename] = entry
+    else:
+        raise ValueError(f"Invalid 'files' field in manifest: expected list or dict, got {type(raw_files).__name__}")
+
+    return files_map
+
+
 def load_dataset_manifest(data_dir: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     """Load dataset manifest.json from data directory if present.
 
@@ -58,30 +138,46 @@ def load_dataset_manifest(data_dir: Optional[Path] = None) -> Optional[Dict[str,
         return None
 
 
-def get_expected_counts_from_manifest(data_dir: Optional[Path] = None) -> Tuple[Optional[int], Optional[int]]:
-    """Extract (expected_venues, expected_reviews) from manifest.json if present."""
-    manifest = load_dataset_manifest(data_dir)
+def get_expected_counts_from_manifest(
+    data_dir: Optional[Path] = None,
+    manifest: Optional[Union[Dict[str, Any], List[Any]]] = None,
+) -> Tuple[Optional[int], Optional[int]]:
+    """Extract (expected_venues, expected_reviews) from manifest.json if present.
+
+    Compatible with:
+    - Official Data v5 array schema: files=[{"path": "venues_master.csv", "rows": 3024}, ...]
+    - Legacy dict schema: files={"venues_master.csv": {"rows": 3024}}
+    - Top-level count schema: total_venues=3024, total_reviews=20517
+    """
+    if manifest is None:
+        manifest = load_dataset_manifest(data_dir)
     if not manifest:
         return None, None
 
-    # Support multiple standard manifest formats
-    expected_venues = (
-        manifest.get("total_venues")
-        or manifest.get("venues_count")
-        or manifest.get("files", {}).get("venues_master.csv", {}).get("rows")
-    )
-    expected_reviews = (
-        manifest.get("total_reviews")
-        or manifest.get("reviews_count")
-        or manifest.get("files", {}).get("reviews.csv", {}).get("rows")
-    )
+    expected_venues = None
+    expected_reviews = None
+
+    if isinstance(manifest, dict):
+        expected_venues = manifest.get("total_venues") or manifest.get("venues_count")
+        expected_reviews = manifest.get("total_reviews") or manifest.get("reviews_count")
+
+    # Extract rows from files_map if not specified at top level
+    try:
+        files_map = parse_manifest_files_map(manifest)
+        if expected_venues is None and "venues_master.csv" in files_map:
+            expected_venues = files_map["venues_master.csv"].get("rows")
+        if expected_reviews is None and "reviews.csv" in files_map:
+            expected_reviews = files_map["reviews.csv"].get("rows")
+    except Exception as e:
+        logger.warning(f"Failed to parse manifest files map for counts: {e}")
+
     return expected_venues, expected_reviews
 
 
 def verify_dataset_invariants(
     venues_path: Optional[Path] = None,
     reviews_path: Optional[Path] = None,
-    manifest: Optional[Dict[str, Any]] = None,
+    manifest: Optional[Union[Dict[str, Any], List[Any]]] = None,
 ) -> Dict[str, Any]:
     """Execute rigorous data invariant verification without hardcoded counts.
 
@@ -102,10 +198,12 @@ def verify_dataset_invariants(
 
     # 1. Manifest alignment (if manifest is provided)
     if manifest:
-        files_spec = manifest.get("files", {})
-        if "venues_master.csv" in files_spec:
-            v_spec = files_spec["venues_master.csv"]
-            if "rows" in v_spec:
+        files_map = parse_manifest_files_map(manifest)
+
+        # A. Venues Master Check
+        if "venues_master.csv" in files_map:
+            v_spec = files_map["venues_master.csv"]
+            if "rows" in v_spec and v_spec["rows"] is not None:
                 assert total_venues == v_spec["rows"], (
                     f"Venues row count mismatch: manifest expected {v_spec['rows']}, found {total_venues}"
                 )
@@ -114,14 +212,15 @@ def verify_dataset_invariants(
                 assert actual_sha.lower() == v_spec["sha256"].lower(), (
                     f"venues_master.csv SHA-256 mismatch! Manifest: {v_spec['sha256']}, actual: {actual_sha}"
                 )
-        elif manifest.get("total_venues"):
+        elif isinstance(manifest, dict) and manifest.get("total_venues"):
             assert total_venues == manifest["total_venues"], (
                 f"Venues count mismatch: manifest expected {manifest['total_venues']}, found {total_venues}"
             )
 
-        if "reviews.csv" in files_spec:
-            r_spec = files_spec["reviews.csv"]
-            if "rows" in r_spec:
+        # B. Reviews Check
+        if "reviews.csv" in files_map:
+            r_spec = files_map["reviews.csv"]
+            if "rows" in r_spec and r_spec["rows"] is not None:
                 assert total_reviews == r_spec["rows"], (
                     f"Reviews row count mismatch: manifest expected {r_spec['rows']}, found {total_reviews}"
                 )
@@ -130,10 +229,25 @@ def verify_dataset_invariants(
                 assert actual_sha.lower() == r_spec["sha256"].lower(), (
                     f"reviews.csv SHA-256 mismatch! Manifest: {r_spec['sha256']}, actual: {actual_sha}"
                 )
-        elif manifest.get("total_reviews"):
+        elif isinstance(manifest, dict) and manifest.get("total_reviews"):
             assert total_reviews == manifest["total_reviews"], (
                 f"Reviews count mismatch: manifest expected {manifest['total_reviews']}, found {total_reviews}"
             )
+
+        # C. Seed CSV Check (if present in same data directory)
+        seed_path = v_path.parent / "postgres_import" / "places_seed_valid_3030.csv"
+        if seed_path.exists() and "postgres_import/places_seed_valid_3030.csv" in files_map:
+            seed_spec = files_map["postgres_import/places_seed_valid_3030.csv"]
+            if "rows" in seed_spec and seed_spec["rows"] is not None:
+                df_seed = pd.read_csv(seed_path, encoding="utf-8-sig")
+                assert len(df_seed) == seed_spec["rows"], (
+                    f"places_seed_valid_3030.csv row count mismatch: manifest expected {seed_spec['rows']}, found {len(df_seed)}"
+                )
+            if "sha256" in seed_spec and seed_spec["sha256"]:
+                actual_sha = compute_file_sha256(seed_path)
+                assert actual_sha.lower() == seed_spec["sha256"].lower(), (
+                    f"places_seed_valid_3030.csv SHA-256 mismatch! Manifest: {seed_spec['sha256']}, actual: {actual_sha}"
+                )
 
     # 2. Key uniqueness invariants
     assert df_v["venue_id"].is_unique, "Duplicate venue_id detected in venues dataset!"
@@ -174,7 +288,6 @@ def verify_dataset_invariants(
 
     # 8. Privacy Invariant: NO raw review text in venues_master, reviews must not expose unmasked personal data
     if "author" in df_r.columns:
-        # Note: If author column is present in transitional data, warn but ensure code operates without it
         logger.info("Author column present in dataset (transitional).")
 
     return {

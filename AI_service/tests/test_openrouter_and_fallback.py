@@ -33,12 +33,12 @@ from llm.response_parser import (
 )
 
 
-def test_default_model_is_nemotron_3_5_super_vl():
-    """Verify default model is nvidia/nemotron-3.5-super-vl:free."""
-    assert DEFAULT_OPENROUTER_MODEL == "nvidia/nemotron-3.5-super-vl:free"
+def test_default_model_is_nemotron_3_5():
+    """Verify default model is nvidia/nemotron-3.5-lightning:free."""
+    assert DEFAULT_OPENROUTER_MODEL == "nvidia/nemotron-3.5-lightning:free"
 
     client = OpenRouterClient()
-    assert client.model_id == "nvidia/nemotron-3.5-super-vl:free"
+    assert client.model_id == "nvidia/nemotron-3.5-lightning:free"
     assert client.base_url == OPENROUTER_BASE_URL
 
 

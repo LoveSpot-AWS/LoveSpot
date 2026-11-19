@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+html.dark, html.dark body {
+  background-color: #150F10;
+  color: #FAF2F0;
+  color-scheme: dark;
+}
+
 @theme {
   /* Colors from DESIGN.md */
   --color-obsidian: #000000;

@@ -141,17 +141,6 @@ export function App() {
     );
   }
 
-  // Nếu đang ở trang Hồ Sơ Cá Nhân (User Profile - Preview Mode)
-  if (currentView === 'profile') {
-    return (
-      <ProfilePage
-        onNavigateHome={() => handleNavigate('home')}
-        onNavigateItinerary={() => handleNavigate('itinerary')}
-        onNavigateAuth={() => handleNavigate('auth')}
-      />
-    );
-  }
-
   return (
     <div className="min-h-screen bg-[#FFF9F7] text-[#30282A] flex flex-col font-sans">
       {isDemo && <DemoBanner />}
@@ -239,6 +228,14 @@ export function App() {
           <PlaceDetailPage
             placeId={route.id}
             onBack={() => (window.history.length > 1 ? window.history.back() : handleNavigate('places'))}
+            onNavigateAuth={() => handleNavigate('auth')}
+          />
+        )}
+
+        {currentView === 'profile' && (
+          <ProfilePage
+            onNavigateHome={() => handleNavigate('home')}
+            onNavigateItinerary={() => handleNavigate('itinerary')}
             onNavigateAuth={() => handleNavigate('auth')}
           />
         )}

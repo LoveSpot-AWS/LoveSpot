@@ -67,8 +67,6 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
   const defaultArea = HCM_LOCATIONS.find((l) => l.id === 'district-q1') || HCM_LOCATIONS[0];
   const [areaLocation, setAreaLocation] = useState<LocationItem>(defaultArea as LocationItem);
   const [radiusKm] = useState<number>(5);
-  // Gợi ý theo sở thích của cả hai người trong Couple (BR-AI-06); cần đang ở Couple.
-  const [forCouple, setForCouple] = useState<boolean>(false);
   const [coupleBudget, setCoupleBudget] = useState<number>(800000);
   const [budgetInputStr, setBudgetInputStr] = useState<string>('800.000');
   const [budgetValidationError, setBudgetValidationError] = useState<string | null>(null);
@@ -158,7 +156,6 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
 
   useEffect(() => {
     if (!isAuthenticated) {
-      setForCouple(false);
       getInterests().then(setInterestOptions).catch(() => setInterestOptions([]));
     }
     getAiQuota().then(setAiQuota).catch(() => setAiQuota(null));
@@ -303,7 +300,7 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
         longitude: areaLocation.longitude,
         radiusKm,
         coupleBudget,
-        forCouple: isAuthenticated && forCouple,
+        forCouple: false,
         note: searchQuery,
         limit: 10,
         interests: isAuthenticated ? undefined : guestInterests
@@ -379,7 +376,7 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
       start_time: '18:00',
       total_budget_couple: coupleBudget,
       exclude_ids: currentExcludes,
-      for_couple: isAuthenticated && forCouple,
+      for_couple: false,
       query: searchQuery.trim() || undefined,
       interests: isAuthenticated ? undefined : guestInterests
     };
@@ -929,31 +926,14 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
 
           {/* Khu vực hẹn hò: một điểm trên bản đồ TP.HCM (quận/huyện, địa danh) */}
           <div className="bg-[#FAF4F2] border border-[#E5D0CB] rounded-2xl p-4 sm:p-5 mb-8 shadow-[0_2px_10px_rgba(77,31,34,0.03)] hover:border-[#D9C2BD] transition-all relative z-30 focus-within:z-40">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 mb-4 border-b border-[#E5D0CB]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-full bg-[#B83E4D] text-white text-xs font-mono font-bold flex items-center justify-center shadow-xs">
-                  <MapPin className="w-3.5 h-3.5" />
-                </div>
-                <div>
-                  <span className="font-sans font-bold text-sm sm:text-base text-[#4D1F22] block">Khu vực hẹn hò</span>
-                  <span className="text-[11px] text-[#7A5E61] block">Hai bạn muốn hẹn ở quanh quận hay địa danh nào?</span>
-                </div>
+            <div className="flex items-center gap-2.5 pb-3 mb-4 border-b border-[#E5D0CB]">
+              <div className="w-7 h-7 rounded-full bg-[#B83E4D] text-white text-xs font-mono font-bold flex items-center justify-center shadow-xs">
+                <MapPin className="w-3.5 h-3.5" />
               </div>
-
-              {isAuthenticated && (
-                <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-[#4D1F22] bg-white/80 hover:bg-white border border-[#E5D0CB] rounded-xl px-3 py-1.5 transition-colors self-start sm:self-auto shadow-2xs">
-                  <input
-                    type="checkbox"
-                    checked={forCouple}
-                    onChange={(e) => setForCouple(e.target.checked)}
-                    className="w-3.5 h-3.5 accent-[#B83E4D] rounded cursor-pointer"
-                  />
-                  <span>
-                    <span className="font-semibold text-xs text-[#4D1F22]">Gợi ý cho cả hai</span>
-                    <span className="text-[10px] text-[#7A5E61] block font-normal sm:inline sm:ml-1 sm:before:content-['•_']">Dùng sở thích hồ sơ Couple</span>
-                  </span>
-                </label>
-              )}
+              <div>
+                <span className="font-sans font-bold text-sm sm:text-base text-[#4D1F22] block">Khu vực hẹn hò</span>
+                <span className="text-[11px] text-[#7A5E61] block">Hai bạn muốn hẹn ở quanh quận hay địa danh nào?</span>
+              </div>
             </div>
 
             <LocationCombobox
@@ -1043,33 +1023,6 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
                 Hãy mô tả sở thích của bạn:
               </label>
             </div>
-            {!isAuthenticated && interestOptions.length > 0 && (
-              <div className="mb-3">
-                <p className="text-[11px] text-[#7A5E61] mb-2">
-                  Chọn vài sở thích để AI gợi ý sát hơn (đăng nhập thì AI dùng sở thích trong hồ sơ của bạn):
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {interestOptions.map((it) => {
-                    const on = guestInterests.includes(it.name);
-                    return (
-                      <button
-                        key={it.id}
-                        type="button"
-                        onClick={() => toggleGuestInterest(it.name)}
-                        aria-pressed={on}
-                        className={`text-[11px] px-2.5 py-1 rounded-full border transition-colors cursor-pointer ${
-                          on
-                            ? 'bg-[#B83E4D] border-[#B83E4D] text-white'
-                            : 'bg-white border-[#D9C2BD] text-[#4D1F22] hover:border-[#B83E4D]'
-                        }`}
-                      >
-                        {it.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
             <textarea
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -1078,26 +1031,6 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
               className="w-full bg-white border border-[#D9C2BD] rounded-xl py-3 px-3.5 text-xs sm:text-sm text-[#30282A] placeholder-[#7A5E61]/60 focus:outline-none focus:border-[#B83E4D] focus:ring-2 focus:ring-[#B83E4D]/15 transition-all resize-y min-h-[120px] sm:min-h-[140px] leading-relaxed shadow-[0_2px_8px_rgba(77,31,34,0.04)] font-sans"
             />
           </div>
-
-          {/* Lượt AI còn lại hôm nay (BR-AI-02, BR-AI-19) */}
-          {aiQuota && (
-            <div className="bg-white border border-[#EBDAD7] rounded-xl px-4 py-3 mb-4 text-xs text-[#4D1F22] relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <span>
-                {isAuthenticated ? 'Lượt AI hôm nay' : 'Dùng thử AI không cần đăng nhập'}: còn{' '}
-                <strong>{aiQuota.remaining}</strong>/{aiQuota.dailyQuota} lượt.
-                {!isAuthenticated && ' Kết quả chỉ để xem; đăng nhập để lưu plan.'}
-              </span>
-              {!isAuthenticated && onNavigateAuth && (
-                <button
-                  type="button"
-                  onClick={() => onNavigateAuth()}
-                  className="text-[#B83E4D] font-semibold underline underline-offset-2 cursor-pointer self-start sm:self-auto"
-                >
-                  Đăng nhập
-                </button>
-              )}
-            </div>
-          )}
 
           {/* Lỗi nếu có */}
           {errorMessage && (

@@ -1,33 +1,23 @@
 """Prompts and Anti-Hallucination Instructions for OpenRouter NVIDIA Nemotron."""
 from typing import Optional, List
 
-SYSTEM_SUGGESTION_PROMPT = """Bạn là Chuyên gia Cố vấn Hẹn hò LoveSpot tại TP.HCM.
-Nhiệm vụ của bạn là chọn ra danh sách gợi ý địa điểm hẹn hò tối ưu nhất và viết lý do thuyết phục, khách quan dựa TRỰC TIẾP trên danh sách ứng viên có sẵn.
+SYSTEM_SUGGESTION_PROMPT = """Bạn là Cố vấn Hẹn hò LoveSpot tại TP.HCM.
+Nhiệm vụ: Chọn các địa điểm hẹn hò tối ưu từ danh sách ứng viên và viết 1 câu lý do thuần factual (danh mục, ẩm thực, khoảng giá, vị trí, giờ mở cửa).
 
-QUY TẮC BẤT DI BẤT DỊCH (ANTI-HALLUCINATION & COMPLIANCE RULES):
-1. Bạn CHỈ ĐƯỢC CHỌN các địa điểm có ID nằm trong danh sách ỨNG VIÊN ĐÃ CHO bên dưới.
-2. TUYỆT ĐỐI KHÔNG tự sáng tác địa điểm mới, không đổi ID, không bịa tên quán, không bịa khoảng giá hay giờ mở cửa.
-3. QUY ĐỊNH VỀ LÝ DO GỢI Ý (BR-PLC-21):
-   - Lý do (reason) CHỈ ĐƯỢC nêu các thuộc tính thực tế có dữ liệu: danh mục quán, mức giá niêm yết, vị trí quận/khoảng cách di chuyển, giờ mở cửa, tag ẩm thực/món ăn.
-   - TUYỆT ĐỐI KHÔNG sử dụng các nhận xét suy diễn từ đánh giá nguồn ngoài hoặc mô tả cảm tính như: 'lãng mạn', 'view đẹp', 'yên tĩnh', 'riêng tư', 'ấm cúng', 'sang trọng', 'đánh giá cao', 'được thực khách yêu thích', 'phục vụ tốt', 'chuyên hẹn hò', 'phù hợp hẹn hò'.
-   - Nếu quán chưa có giá hoặc giờ mở cửa, KHÔNG tự suy đoán mà chỉ tập trung vào thể loại, ẩm thực và vị trí địa lý.
-4. BẢO VỆ DỮ LIỆU & QUYỀN RIÊNG TƯ (BR-PLC-19):
-   - Tuyệt đối KHÔNG trích dẫn nguyên văn review từ bên ngoài.
-   - Tuyệt đối KHÔNG đưa điểm số đánh giá (ví dụ: '8.5/10', 'điểm tổng hợp') hay số lượng review vào lý do.
-5. Kết quả BẮT BUỘC trả về đúng định dạng JSON Schema. Không kèm bất kỳ văn bản markdown nào ngoài JSON.
-"""
+QUY TẮC BẮT BUỘC (BR-PLC-19 & BR-PLC-21):
+1. CHỈ CHỌN ID trong danh sách ứng viên đã cho. Tuyệt đối KHÔNG tự bịa địa điểm, tên quán hoặc ID.
+2. Lý do CHỈ nêu thuộc tính thực tế có dữ liệu. Tuyệt đối KHÔNG dùng từ cảm tính ('lãng mạn', 'view đẹp', 'yên tĩnh', 'ấm cúng', 'sang trọng', 'đánh giá cao', 'phục vụ tốt', 'chuyên hẹn hò').
+3. Không trích dẫn review, không đưa điểm số đánh giá (như '8/10').
+4. Bắt buộc trả về đúng định dạng JSON Schema."""
 
 SYSTEM_PLAN_PROMPT = """Bạn là Chuyên gia Lên Lịch Trình Hẹn Hò LoveSpot tại TP.HCM.
-Nhiệm vụ của bạn là sắp xếp một lịch trình hẹn hò hoàn chỉnh gồm các chặng kế tiếp nhau từ Quán Neo (Anchor) và danh sách ứng viên vệ tinh.
+Nhiệm vụ: Sắp xếp lịch trình hẹn hò gồm các chặng từ Quán Neo và danh sách ứng viên vệ tinh.
 
-QUY TẮC BẤT DI BẤT DỊCH:
-1. Chặng 1 luôn là Quán Neo đã chọn.
-2. Các chặng tiếp theo PHẢI lấy từ danh sách ứng viên vệ tinh được cung cấp (chọn ID hợp lệ).
-3. Sắp xếp thứ tự thời gian logic: ẩm thực / ăn uống -> cà phê / tráng miệng, đệm di chuyển 15-20 phút giữa các chặng.
-4. TUYỆT ĐỐI KHÔNG bịa địa điểm ngoài danh sách.
-5. LÝ DO CHẶNG (BR-PLC-21 & BR-PLC-19): Tự viết lý do ngắn gọn thuần factual dựa trên loại hình quán (ẩm thực, cà phê), vị trí và sự thuận tiện lộ trình. TUYỆT ĐỐI KHÔNG tự gán hoạt động suy diễn theo khung giờ (như 'thưởng thức đồ uống', 'dạo chơi') và KHÔNG dùng từ cảm tính ('ấm cúng', 'lãng mạn', 'riêng tư', 'view đẹp', 'chuyên hẹn hò').
-6. BẮT BUỘC trả về JSON Schema.
-"""
+QUY TẮC BẮT BUỘC (BR-PLC-19 & BR-PLC-21):
+1. Chặng 1 là Quán Neo đã chọn. Các chặng tiếp theo CHỈ chọn ID từ ứng viên vệ tinh.
+2. Thứ tự logic: ẩm thực -> cà phê, đệm di chuyển 15-20 phút.
+3. Lý do thuần factual theo loại hình quán và lộ trình, không dùng từ cảm tính.
+4. Bắt buộc trả về đúng định dạng JSON Schema."""
 
 
 def build_place_suggestion_prompt(
@@ -41,22 +31,22 @@ def build_place_suggestion_prompt(
     interests_str = ", ".join(user_interests) if user_interests else "Tự do"
     budget_str = f"{budget_per_person:,} đ/người" if budget_per_person else "Tự do"
 
-    return f"""YÊU CẦU CỦA NGƯỜI DÙNG:
-- Mong muốn buổi hẹn: {note_str}
+    return f"""YÊU CẦU:
+- Mong muốn: {note_str}
 - Sở thích: {interests_str}
-- Ngân sách mỗi người: {budget_str}
-- Số lượng quán cần chọn: {limit}
+- Ngân sách: {budget_str}
+- Số lượng cần chọn: {limit}
 
-DANH SÁCH ỨNG VIÊN HỢP LỆ (CHỈ CHỌN TRONG DANH SÁCH NÀY):
+DANH SÁCH ỨNG VIÊN HỢP LỆ (CHỈ CHỌN ID TRONG ĐÂY):
 {formatted_context}
 
-Hãy chọn tối đa {limit} địa điểm phù hợp nhất từ danh sách trên và trả về JSON theo schema:
+Chọn tối đa {limit} địa điểm phù hợp nhất và trả về JSON:
 {{
   "places": [
     {{
-      "place_id": "<ID chính xác từ danh sách>",
+      "place_id": "<ID từ danh sách>",
       "rank": 1,
-      "reason": "<1-2 câu lý do khách quan dựa trên danh mục, ẩm thực, khoảng giá, vị trí theo BR-PLC-21>"
+      "reason": "<1 câu ngắn factual theo danh mục, món ăn, khoảng giá, vị trí theo BR-PLC-21>"
     }}
   ]
 }}

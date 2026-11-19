@@ -59,11 +59,13 @@ else:
     ]
 
 # OpenRouter LLM Settings
-# Primary Model: NVIDIA Nemotron 3.5 Super VL (Free tier via OpenRouter)
+# Primary Model: NVIDIA Nemotron 3.5 Lightning (Free tier via OpenRouter)
 # Strictly Non-Google Policy: No Google Gemini/Gemma models permitted
-DEFAULT_OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "nvidia/nemotron-3.5-super-vl:free")
+DEFAULT_OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "nvidia/nemotron-3.5-lightning:free")
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 OPENROUTER_BASE_URL = os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
+OPENROUTER_MAX_TOKENS = int(os.environ.get("OPENROUTER_MAX_TOKENS", "600"))
+OPENROUTER_REASONING_MAX_TOKENS = int(os.environ.get("OPENROUTER_REASONING_MAX_TOKENS", "0"))
 
 # Deprecated legacy aliases (kept for backward compatibility, deactivated)
 DEFAULT_GEMINI_MODEL = None
@@ -74,7 +76,7 @@ FORBIDDEN_MODEL_KEYWORDS = ["google", "gemini", "gemma"]
 
 # Request Limits
 DEFAULT_TOP_K = 10
-MAX_CANDIDATES_FOR_LLM = 20
+MAX_CANDIDATES_FOR_LLM = 10
 
 # TOPSIS Baseline Weights (Configurable)
 # sum = 1.0 (balanced to ensure poor quality cannot be masked solely by low price)

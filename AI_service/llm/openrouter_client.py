@@ -19,6 +19,8 @@ from config import (
     OPENROUTER_API_KEY,
     OPENROUTER_BASE_URL,
     FORBIDDEN_MODEL_KEYWORDS,
+    OPENROUTER_MAX_TOKENS,
+    OPENROUTER_REASONING_MAX_TOKENS,
 )
 
 logger = logging.getLogger("lovespot.ai.openrouter")
@@ -34,9 +36,10 @@ class OpenRouterClient:
         base_url: Optional[str] = None,
         mock_mode: bool = False,
     ):
-        raw_key = api_key if api_key is not None else OPENROUTER_API_KEY
-        if not raw_key:
-            raw_key = os.environ.get("OPENROUTER_API_KEY", "")
+        if api_key is not None:
+            raw_key = api_key
+        else:
+            raw_key = OPENROUTER_API_KEY or os.environ.get("OPENROUTER_API_KEY", "")
         self.api_key = raw_key.strip()
 
         self.model_id = (model_id or DEFAULT_OPENROUTER_MODEL).strip()
@@ -73,7 +76,7 @@ class OpenRouterClient:
         self,
         prompt: str,
         system_instruction: Optional[str] = None,
-        timeout: float = 15.0,
+        timeout: float = 60.0,
     ) -> Optional[str]:
         """Generate text from OpenRouter. Returns raw string or None on failure to trigger fallback."""
         if self.mock_mode:
@@ -93,9 +96,17 @@ class OpenRouterClient:
         payload: Dict[str, Any] = {
             "model": self.model_id,
             "messages": messages,
-            "temperature": 0.3,
-            "response_format": {"type": "json_object"},
+            "temperature": 0.2,
+            "max_tokens": OPENROUTER_MAX_TOKENS,
         }
+
+        # Control hidden reasoning tokens for reasoning models (e.g. Nemotron Lightning)
+        if OPENROUTER_REASONING_MAX_TOKENS is not None:
+            payload["reasoning"] = {"max_tokens": OPENROUTER_REASONING_MAX_TOKENS}
+
+        # Include response_format only when model natively supports it (avoid unlisted parameter on free endpoint)
+        if "nemotron" not in self.model_id.lower():
+            payload["response_format"] = {"type": "json_object"}
 
         headers = {
             "Authorization": f"Bearer {self.api_key}",

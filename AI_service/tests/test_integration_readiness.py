@@ -701,3 +701,79 @@ def test_br_plc_21_date_plan_fallback_no_invented_activities():
         assert "ấm cúng" not in stop["reason"]
         assert "lãng mạn" not in stop["reason"]
         assert is_reason_compliant(stop["reason"])
+
+
+def test_manifest_v5_array_format_parsing():
+    """Verify data_manifest parses official Data v5 files array format accurately."""
+    from data_manifest import parse_manifest_files_map, get_expected_counts_from_manifest
+    manifest_v5 = {
+        "version": "v5",
+        "zip": {"name": "lovespot-data-v5.zip", "sha256": "62187c2e00af01283830cc3b89c85a02613f85a95ab81ce4514b9f5d0732f018", "bytes": 3957396},
+        "excluded_venues": ["prod_r_721119cc3541"],
+        "files": [
+            {"path": "venues_master.csv", "sha256": "c679da48837818e95dfbac1f987d46a96a51d1ee145221002553bdef10e02c73", "bytes": 1109311, "rows": 3024},
+            {"path": "reviews.csv", "sha256": "c19eeb51fb0ca4764babe002ed250a8182cd0e7a744e5fd4aed4028a5c807280", "bytes": 12256921, "rows": 20517},
+            {"path": "postgres_import/places_seed_valid_3030.csv", "sha256": "ce9faa2b49578288878b9498779f9560d850dbd784534b428168f484ee53ba54", "bytes": 432465, "rows": 3024}
+        ]
+    }
+
+    files_map = parse_manifest_files_map(manifest_v5)
+    assert "venues_master.csv" in files_map
+    assert files_map["venues_master.csv"]["rows"] == 3024
+    assert files_map["venues_master.csv"]["sha256"].startswith("c679da")
+
+    assert "reviews.csv" in files_map
+    assert files_map["reviews.csv"]["rows"] == 20517
+    assert files_map["reviews.csv"]["sha256"].startswith("c19eeb")
+
+    assert "postgres_import/places_seed_valid_3030.csv" in files_map
+    assert files_map["places_seed_valid_3030.csv"]["rows"] == 3024
+
+    exp_v, exp_r = get_expected_counts_from_manifest(manifest=manifest_v5)
+    assert exp_v == 3024
+    assert exp_r == 20517
+
+
+def test_manifest_legacy_dict_format_compatibility():
+    """Verify data_manifest retains full backward compatibility with legacy dict files format."""
+    from data_manifest import parse_manifest_files_map, get_expected_counts_from_manifest
+    legacy_manifest = {
+        "files": {
+            "venues_master.csv": {"rows": 3029, "sha256": "abc"},
+            "reviews.csv": {"rows": 20537, "sha256": "def"}
+        }
+    }
+    files_map = parse_manifest_files_map(legacy_manifest)
+    assert files_map["venues_master.csv"]["rows"] == 3029
+    assert files_map["reviews.csv"]["rows"] == 20537
+
+    exp_v, exp_r = get_expected_counts_from_manifest(manifest=legacy_manifest)
+    assert exp_v == 3029
+    assert exp_r == 20537
+
+
+def test_manifest_duplicate_path_rejection():
+    """Verify duplicate paths in files array are strictly rejected with ValueError."""
+    import pytest
+    from data_manifest import parse_manifest_files_map
+    dup_manifest = {
+        "files": [
+            {"path": "venues_master.csv", "rows": 3024},
+            {"path": "venues_master.csv", "rows": 3024}
+        ]
+    }
+    with pytest.raises(ValueError, match="Duplicate path"):
+        parse_manifest_files_map(dup_manifest)
+
+
+def test_manifest_invalid_schema_rejection():
+    """Verify non-dict entries or entries missing 'path' are strictly rejected with ValueError."""
+    import pytest
+    from data_manifest import parse_manifest_files_map
+    bad_manifest_1 = {"files": ["venues_master.csv"]}
+    with pytest.raises(ValueError, match="expected dict"):
+        parse_manifest_files_map(bad_manifest_1)
+
+    bad_manifest_2 = {"files": [{"missing_path_key": 123}]}
+    with pytest.raises(ValueError, match="missing valid 'path'"):
+        parse_manifest_files_map(bad_manifest_2)

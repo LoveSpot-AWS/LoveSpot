@@ -33,7 +33,7 @@ def test_http_health_check(client):
     data = response.json()
     assert data["status"] == "healthy"
     assert data["service"] == "LoveSpot AI_service"
-    assert data["model_configured"] == "nvidia/nemotron-3.5-super-vl:free"
+    assert data["model_configured"] == "nvidia/nemotron-3.5-lightning:free"
     assert data["llm_provider"] == "openrouter"
     assert data["total_venues"] > 0
     assert data["total_reviews"] > 0
@@ -63,7 +63,7 @@ def test_http_place_suggestions_district_1(client):
     assert data["total_found"] == 10
     # District 1 has >100 eligible venues, must not expand to neighbors
     assert not data["is_expanded_to_neighbors"]
-    assert data["ai_provider"] in ["nvidia/nemotron-3.5-super-vl:free", "topsis_fallback"]
+    assert data["ai_provider"] in ["nvidia/nemotron-3.5-lightning:free", "topsis_fallback"]
     assert len(data["places"]) == 10
 
     seen_ids = set()

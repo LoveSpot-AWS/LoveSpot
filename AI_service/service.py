@@ -302,6 +302,7 @@ class LoveSpotAiService:
 
         candidate_pool = ranked_df.head(MAX_CANDIDATES_FOR_LLM).copy()
         valid_ids: Set[str] = set(candidate_pool["venue_id"].astype(str))
+        candidate_lookup = {str(r["venue_id"]).strip(): r.to_dict() for _, r in candidate_pool.iterrows()}
 
         # Step 4: RAG Context Assembly
         candidate_dicts, formatted_context = build_candidate_context(
@@ -331,7 +332,8 @@ class LoveSpotAiService:
                 parsed_items, is_valid = parse_and_validate_suggestions(
                     raw_response=raw_text,
                     valid_candidate_ids=valid_ids,
-                    target_count=limit
+                    target_count=limit,
+                    candidate_lookup=candidate_lookup
                 )
                 if is_valid:
                     selected_items = parsed_items
@@ -444,6 +446,7 @@ class LoveSpotAiService:
 
         candidate_pool = ranked_df.head(MAX_CANDIDATES_FOR_LLM).copy()
         valid_ids: Set[str] = set(candidate_pool["venue_id"].astype(str))
+        candidate_lookup = {str(r["venue_id"]).strip(): r.to_dict() for _, r in candidate_pool.iterrows()}
 
         candidate_dicts, formatted_context = build_candidate_context(
             candidates_df=candidate_pool,
@@ -471,7 +474,8 @@ class LoveSpotAiService:
                 parsed_items, is_valid = parse_and_validate_suggestions(
                     raw_response=raw_text,
                     valid_candidate_ids=valid_ids,
-                    target_count=limit
+                    target_count=limit,
+                    candidate_lookup=candidate_lookup
                 )
                 if is_valid:
                     selected_items = parsed_items
@@ -614,8 +618,12 @@ class LoveSpotAiService:
         valid_satellite_ids: Set[str] = set(ranked_satellites["venue_id"].astype(str))
 
         # 3. Context & LLM or Fallback
+        sat_pool = ranked_satellites.head(10)
+        sat_lookup = {str(r["venue_id"]).strip(): r.to_dict() for _, r in sat_pool.iterrows()}
+        sat_lookup[anchor_id] = anchor_dict
+
         candidate_dicts, formatted_context = build_candidate_context(
-            candidates_df=ranked_satellites.head(10),
+            candidates_df=sat_pool,
             retriever=self.retriever,
             user_note=request.note,
             max_candidates=10
@@ -640,7 +648,8 @@ class LoveSpotAiService:
                     raw_response=raw_text,
                     anchor_id=anchor_id,
                     valid_satellite_ids=valid_satellite_ids,
-                    stops_count=stops_count
+                    stops_count=stops_count,
+                    candidate_lookup=sat_lookup
                 )
                 if is_valid:
                     plan_result = parsed_plan
