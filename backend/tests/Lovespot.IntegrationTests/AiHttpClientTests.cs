@@ -90,6 +90,7 @@ public sealed class AiHttpClientTests(ApiFixture fixture) : IDisposable
         Assert.Equal(["Lý do A", "Lý do B"], places.Select(p => p.GetProperty("reason").GetString()));
         // AI_service bản cũ không gửi "fallback": coi là false (BR-AI-15). Không còn trường lượt AI (BR-AI-02).
         Assert.False(r["fallback"].GetBoolean());
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, r["fallbackReason"].ValueKind);
         Assert.False(r.Body.TryGetProperty("quota", out _));
         Assert.Equal(before + 1, await Logged(m));
     }
@@ -117,6 +118,7 @@ public sealed class AiHttpClientTests(ApiFixture fixture) : IDisposable
         var r = (await Post("/api/ai/place-suggestions", m, new { area = Area, limit = 5 })).Ok();
 
         Assert.True(r["fallback"].GetBoolean());
+        Assert.Equal("openrouter_429", r["fallbackReason"].GetString());
         Assert.Equal("Lý do dự phòng", Assert.Single(r["places"].EnumerateArray()).GetProperty("reason").GetString());
         var stored = await StoredResponse(Guid.Parse(r["requestId"].GetString()!));
         Assert.True(stored.GetProperty("fallback").GetBoolean());
@@ -148,6 +150,7 @@ public sealed class AiHttpClientTests(ApiFixture fixture) : IDisposable
 
         Assert.True(r["fallback"].GetBoolean());
         Assert.Equal(2, r["items"].GetArrayLength());
+        Assert.Equal("llm_timeout", r["fallbackReason"].GetString());
         Assert.False(r.Body.TryGetProperty("quota", out _));
         var stored = await StoredResponse(Guid.Parse(r["requestId"].GetString()!));
         Assert.True(stored.GetProperty("fallback").GetBoolean());

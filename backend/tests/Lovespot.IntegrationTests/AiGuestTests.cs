@@ -56,6 +56,7 @@ public sealed class AiGuestTests(ApiFixture fixture)
         var r = (await guest.Post("/api/ai/place-suggestions", body: new { area = Area, note = "[ai-fallback]" })).Ok();
 
         Assert.True(r["fallback"].GetBoolean());
+        Assert.Equal("llm_rate_limited", r["fallbackReason"].GetString());
         Assert.NotEmpty(r["places"].EnumerateArray());
         Assert.Equal(before + 1, await ApiClient.Count("select count(*) from ai_requests where user_id is null and response is not null"));
     }

@@ -8220,6 +8220,7 @@ export interface components {
             places: components["schemas"]["SuggestedPlaceDto"][];
             /** @default false */
             fallback: boolean;
+            fallbackReason?: null | string;
         };
         PlaceSummaryDto: {
             /** Format: uuid */
@@ -8254,6 +8255,7 @@ export interface components {
             items: components["schemas"]["DraftItemDto"][];
             /** @default false */
             fallback: boolean;
+            fallbackReason?: null | string;
         };
         PlanDto: {
             /** Format: uuid */

@@ -57,13 +57,14 @@ Model ngôn ngữ (OpenRouter, Bedrock) do `AI_service` gọi, backend không g�
   - `fallback_reason` (string, tùy chọn): lý do ngắn, ví dụ `llm_rate_limited`, `llm_timeout`, `llm_unavailable`, `llm_invalid_plan`.
     Không ghi khóa, không ghi nội dung prompt hay câu trả lời của model.
 
-  Backend (`HttpAiClient`) đọc hai trường này. `fallback = true`: vẫn trả 200 kèm kết quả và `fallback: true` cho web, lưu
-  `ai_requests` (BR-AI-05) với `response` có `"fallback": true` và `"fallback_reason"` để thống kê (không thêm cột). Thiếu trường
-  thì coi là `false` (tương thích bản `AI_service` cũ). Web hiện một dòng nhỏ "Gợi ý cơ bản do AI đang quá tải."
-- **Chưa có model ngôn ngữ** (không đặt `OPENROUTER_API_KEY`, chế độ TOPSIS cố định khi test): `AI_service` từ `04ce8b2` vẫn trả
-  `fallback = true`, `fallback_reason = "llm_unavailable"`, nên web hiện câu "AI đang quá tải" ở mọi lần gọi (chờ quyết định có
-  tách trường hợp này ra không). Lý do khác: `llm_rate_limited` (OpenRouter 429), `llm_timeout`, `llm_http_error`,
-  `llm_invalid_json`, `llm_invalid_plan`.
+  Backend (`HttpAiClient`) đọc hai trường này. `fallback = true`: vẫn trả 200 kèm kết quả, `fallback: true` và `fallbackReason`
+  cho web, lưu `ai_requests` (BR-AI-05) với `response` có `"fallback": true` và `"fallback_reason"` để thống kê (không thêm cột).
+  Thiếu trường thì coi là `false` (tương thích bản `AI_service` cũ).
+- **Câu báo trên web (quyết định 20/11/2026):** chỉ hiện "Gợi ý cơ bản do AI đang quá tải." khi `fallbackReason` là
+  `llm_rate_limited` (OpenRouter 429), `llm_timeout` hoặc `llm_http_error` (`showsFallbackNotice` trong
+  `web/src/services/recommendationApi.ts`). Lý do khác thì vẫn hiện kết quả TOPSIS, không báo gì; đặc biệt `llm_unavailable`
+  (chưa có model ngôn ngữ, không đặt `OPENROUTER_API_KEY`, chế độ TOPSIS cố định khi test): `AI_service` từ `04ce8b2` vẫn trả
+  `fallback = true` với lý do này. Lý do khác của `AI_service`: `llm_invalid_json`, `llm_invalid_plan`.
 - **Trường chưa dùng:** `district`, `anchor_venue_id`, `couple_budget`, `for_couple` (để PR sau).
 | (trống) | | Mọi lần gọi báo lỗi, người dùng nhận 503 `AI_UNAVAILABLE` |
 
@@ -180,5 +181,6 @@ ghi nội dung prompt hay câu trả lời vào log.
 
 `Ai:Client = Fake` không gọi model. Bản này chấm điểm theo số tag và danh mục trùng sở thích, rồi theo mức giá so với ngân sách;
 lý do theo mẫu câu; các chặng cách nhau 90 phút. Ghi chú có chứa `[ai-fail]` thì giả lập AI lỗi; có `[ai-fallback]` thì giả lập
-gợi ý dự phòng (`fallback = true`, BR-AI-15). Chỉ chạy ở Development, hoặc
+gợi ý dự phòng do quá tải (`fallback = true`, `fallback_reason = "llm_rate_limited"`, BR-AI-15); có `[ai-no-llm]` thì giả lập dự
+phòng vì chưa có model (`llm_unavailable`, web không báo). Chỉ chạy ở Development, hoặc
 Staging đang bật chế độ Demo; môi trường khác thì backend từ chối khởi động.

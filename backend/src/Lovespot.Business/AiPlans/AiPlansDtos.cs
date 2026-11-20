@@ -16,15 +16,21 @@ public sealed record SuggestedPlaceDto(AiPlaceDto Place, int Rank, string Reason
 /// BR-AI-15: true khi đây là gợi ý dự phòng (mô hình ngôn ngữ quá tải hoặc hết hạn mức của nhà cung cấp): vẫn có kết quả, web
 /// hiện thông báo cho người dùng.
 /// </param>
-public sealed record PlaceSuggestionsDto(Guid RequestId, IReadOnlyList<SuggestedPlaceDto> Places, bool Fallback = false);
+/// <param name="FallbackReason">
+/// Lý do dự phòng AI_service gửi (llm_rate_limited, llm_timeout, llm_http_error, llm_unavailable…); web chỉ hiện câu báo quá tải
+/// với ba lý do đầu (quyết định 20/11/2026).
+/// </param>
+public sealed record PlaceSuggestionsDto(
+    Guid RequestId, IReadOnlyList<SuggestedPlaceDto> Places, bool Fallback = false, string? FallbackReason = null);
 
 public sealed record DraftItemDto(AiPlaceDto Place, TimeOnly StartTime, string Note);
 
 /// <param name="RequestId">Gửi lại trong POST /api/plans để plan được ghi là do AI tạo.</param>
 /// <param name="Fallback">Như <see cref="PlaceSuggestionsDto.Fallback"/> (BR-AI-15).</param>
+/// <param name="FallbackReason">Như <see cref="PlaceSuggestionsDto.FallbackReason"/>.</param>
 public sealed record PlanDraftDto(
     Guid RequestId, string Title, DateOnly PlanDate, bool ForCouple, IReadOnlyList<DraftItemDto> Items,
-    bool Fallback = false);
+    bool Fallback = false, string? FallbackReason = null);
 
 /// <param name="Status">Trạng thái đơn đặt chỗ đang hiệu lực của chặng (pending, confirmed, done, no_show).</param>
 public sealed record PlanItemBookingDto(Guid Id, string Status);

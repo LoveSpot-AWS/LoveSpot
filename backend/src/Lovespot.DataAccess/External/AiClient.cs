@@ -151,17 +151,20 @@ public sealed class HttpAiClient(HttpClient http) : IAiClient
 /// Bản giả lập, chỉ dùng ở Development (lớp API chặn ở môi trường khác). Chấm điểm mỗi ứng viên bằng số tag trùng sở thích
 /// (của cả hai người khi là Couple) và mức giá so với ngân sách, lý do theo mẫu câu. Ghi chú có chứa
 /// Ai:Fake:FailKeyword (mặc định "[ai-fail]") thì giả lập dịch vụ AI lỗi; có Ai:Fake:FallbackKeyword (mặc định "[ai-fallback]")
-/// thì giả lập gợi ý dự phòng khi mô hình quá tải. Cả hai để thử BR-AI-15.
+/// thì giả lập gợi ý dự phòng khi mô hình quá tải (fallback_reason "llm_rate_limited"); có "[ai-no-llm]" thì giả lập dự phòng vì
+/// chưa có mô hình ngôn ngữ (fallback_reason "llm_unavailable", web không hiện câu báo). Để thử BR-AI-15.
 /// </summary>
 public sealed class FakeAiClient(IConfiguration configuration) : IAiClient
 {
     private string FailKeyword => configuration["Ai:Fake:FailKeyword"] ?? "[ai-fail]";
     private string FallbackKeyword => configuration["Ai:Fake:FallbackKeyword"] ?? "[ai-fallback]";
 
-    private bool FallbackAsked(string? note) =>
-        note is not null && note.Contains(FallbackKeyword, StringComparison.OrdinalIgnoreCase);
-
-    private const string FakeFallbackReason = "giả lập mô hình quá tải";
+    /// <summary>Lý do dự phòng giả lập theo ghi chú; null là không dự phòng.</summary>
+    private string? FallbackReason(string? note) =>
+        note is null ? null
+        : note.Contains("[ai-no-llm]", StringComparison.OrdinalIgnoreCase) ? "llm_unavailable"
+        : note.Contains(FallbackKeyword, StringComparison.OrdinalIgnoreCase) ? "llm_rate_limited"
+        : null;
 
     public Task<AiPlaceSuggestionResult> SuggestPlacesAsync(AiPlaceSuggestionRequest request, CancellationToken ct)
     {
@@ -170,8 +173,8 @@ public sealed class FakeAiClient(IConfiguration configuration) : IAiClient
             .Take(request.Limit)
             .Select((x, i) => new AiPlaceChoice(x.Place.Id, i + 1, Reason(x.Place, x.Matches, request.PartnerInterests.Count > 0)))
             .ToList();
-        var fallback = FallbackAsked(request.Note);
-        return Task.FromResult(new AiPlaceSuggestionResult(ranked, null, fallback, fallback ? FakeFallbackReason : null));
+        var reason = FallbackReason(request.Note);
+        return Task.FromResult(new AiPlaceSuggestionResult(ranked, null, reason is not null, reason));
     }
 
     public Task<AiPlanResult> GeneratePlanAsync(AiPlanRequest request, CancellationToken ct)
@@ -185,8 +188,8 @@ public sealed class FakeAiClient(IConfiguration configuration) : IAiClient
                 x.Place.Id, i + 1, request.StartTime.AddMinutes(90 * i), Reason(x.Place, x.Matches, request.PartnerInterests.Count > 0)))
             .ToList();
         var title = $"Hẹn hò ngày {request.PlanDate:dd/MM/yyyy}";
-        var fallback = FallbackAsked(request.Note);
-        return Task.FromResult(new AiPlanResult(title, stops, null, fallback, fallback ? FakeFallbackReason : null));
+        var reason = FallbackReason(request.Note);
+        return Task.FromResult(new AiPlanResult(title, stops, null, reason is not null, reason));
     }
 
     private void FailIfAsked(string? note)

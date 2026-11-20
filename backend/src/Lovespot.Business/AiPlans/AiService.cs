@@ -151,7 +151,7 @@ public sealed class AiService(
             .Select((p, i) => new SuggestedPlaceDto(
                 PlanMapper.ToPlaceDto(byId[p.PlaceId]), i + 1, AiReasonFallback.Resolve(p.Reason, byId[p.PlaceId], request.Area)))
             .ToList();
-        return new PlaceSuggestionsDto(row.Id, places, result.Fallback);
+        return new PlaceSuggestionsDto(row.Id, places, result.Fallback, result.Fallback ? result.FallbackReason : null);
     }
 
     /// <summary>
@@ -195,7 +195,8 @@ public sealed class AiService(
                 PlanMapper.ToPlaceDto(byId[s.PlaceId]), s.StartTime, AiReasonFallback.Resolve(s.Reason, byId[s.PlaceId], request.Area)))
             .ToList();
         return new PlanDraftDto(
-            row.Id, result.Title, request.PlanDate, request.ForCouple, items, result.Fallback);
+            row.Id, result.Title, request.PlanDate, request.ForCouple, items, result.Fallback,
+            result.Fallback ? result.FallbackReason : null);
     }
 
     /// <summary>

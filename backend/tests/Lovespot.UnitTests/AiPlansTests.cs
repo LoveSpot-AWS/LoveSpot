@@ -87,8 +87,13 @@ public class FakeAiClientTests
         Assert.False(normal.Fallback);
         Assert.Null(normal.FallbackReason);
         Assert.True(fallback.Fallback);
-        Assert.NotNull(fallback.FallbackReason);
+        Assert.Equal("llm_rate_limited", fallback.FallbackReason);
         Assert.Single(fallback.Places);
+
+        var noLlm = await Client.SuggestPlacesAsync(
+            new AiPlaceSuggestionRequest([], [], null, "thử [ai-no-llm]", 1, [Place("A", "Cà phê", 1)]), CancellationToken.None);
+        Assert.True(noLlm.Fallback);
+        Assert.Equal("llm_unavailable", noLlm.FallbackReason);
     }
 
     [Fact]

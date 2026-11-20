@@ -31,6 +31,13 @@ AI là service FastAPI riêng `AI_service` (quyết định 17/11/2026, thay quy
 `AI_service` qua `HttpAiClient` (khóa `X-Api-Key`), bỏ `place_id` lạ. Contract: `docs/ai-prompt-contract.md` mục 2a. Development mặc
 định `Ai:Client = Fake`; chạy với `AI_service` theo README mục "Chạy trên máy mới".
 
+- [ ] Nhóm AI (`AI_service`, 20/11/2026): không có model ngôn ngữ (không đặt `OPENROUTER_API_KEY`) thì đang trả `fallback: true`,
+  `fallback_reason: "llm_unavailable"`. Web đã lọc (chỉ báo quá tải với `llm_rate_limited`, `llm_timeout`, `llm_http_error`), nhưng
+  nên cân nhắc trả `fallback: false` khi chưa cấu hình model để thống kê dự phòng (BR-ADM-14) không bị đếm sai.
+- [ ] Nhóm AI: `llm_client` dùng chung giữa các request chạy song song (endpoint `def`), `last_failure_reason` là thuộc tính của
+  client nên hai request cùng lúc có thể nhận lẫn lý do dự phòng; nên trả lý do theo từng lần gọi. Thêm: `service.py` gọi
+  `profile.finish` hai lần; `test_offline_performance_benchmark_scenarios` có ngưỡng 500 ms dễ fail tùy máy.
+
 - [ ] Ứng viên AI so sở thích với tag và danh mục của quán theo tên. Nếu kết quả kém thì cân nhắc thêm bảng ánh xạ sở thích sang tag quán.
 - [ ] Lọc ứng viên theo giờ mở cửa khi chốt cấu trúc `open_hours`.
 - [ ] Bedrock cho production: `AI_service` gọi (IAM role của task AI service, quyền `bedrock:InvokeModel`), backend không gọi trực
