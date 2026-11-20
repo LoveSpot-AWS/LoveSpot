@@ -26,8 +26,8 @@ htmlcov/
 *.log
 logs/
 
-# Explicitly ensure master datasets and postgres import seeds ARE TRACKED
-!data/venues_master.csv
-!data/reviews.csv
-!data/postgres_import/*.csv
+# Dữ liệu cào không vào git (quyết định 17/11/2026): tải gói bằng scripts/fetch-data.*, xem data/README.md ở gốc repo.
+data/*.csv
+data/*.zip
+data/postgres_import/
 
