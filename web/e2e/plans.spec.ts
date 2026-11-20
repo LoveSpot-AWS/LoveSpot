@@ -60,7 +60,7 @@ test('sửa tên, ngày, chặng (giờ, ghi chú, thứ tự, thêm, đổi qu�
 
   // Mở từ danh sách plan ở trang cá nhân.
   await page.goto('/#profile');
-  await page.getByRole('button', { name: /Lịch Trình Đã Lưu/ }).click();
+  await page.getByRole('button', { name: /Lịch trình đã lưu/i }).click();
   await expect(page.getByText('Tối thứ bảy')).toBeVisible();
   await page.getByRole('button', { name: 'Xem Chi Tiết' }).click();
   await expect(page).toHaveURL(new RegExp(`#plan/${plan.id}$`));

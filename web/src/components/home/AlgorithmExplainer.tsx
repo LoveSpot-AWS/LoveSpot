@@ -13,7 +13,7 @@ export const AlgorithmExplainer: React.FC = () => {
           </h2>
           <p className="text-sm text-ash leading-relaxed">
             Hầu hết các ứng dụng ẩm thực chỉ chấm điểm đồ ăn hoặc chỉ xếp hạng theo review ngẫu nhiên.
-            Couple Assistant giải quyết tận gốc mâu thuẫn sở thích của hai người.
+            Lovespot giải quyết tận gốc mâu thuẫn sở thích của hai người.
           </p>
         </div>
 

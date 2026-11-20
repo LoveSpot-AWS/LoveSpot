@@ -32,9 +32,8 @@ import { RestaurantCard } from '../recommendation/RestaurantCard';
 import {
   getRecommendations,
   generateItinerary,
-  getAiQuota,
   aiErrorMessage,
-  AiQuota,
+  AI_FALLBACK_NOTICE,
   ItineraryRequest,
   ItineraryData
 } from '../../services/recommendationApi';
@@ -63,12 +62,10 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
   // =========================================================================
   // STATE BƯỚC 1: HỒ SƠ HAI NGƯỜI & NGÂN SÁCH CHUNG
   // =========================================================================
-  // Một khu vực hẹn hò (tâm + bán kính) và một ngân sách chung; không còn vị trí, trọng số riêng từng người.
+  // Khu vực hẹn hò và ngân sách chung; bán kính mặc định 5km tương thích API Backend
   const defaultArea = HCM_LOCATIONS.find((l) => l.id === 'district-q1') || HCM_LOCATIONS[0];
   const [areaLocation, setAreaLocation] = useState<LocationItem>(defaultArea as LocationItem);
-  const [radiusKm, setRadiusKm] = useState<number>(5);
-  // Gợi ý theo sở thích của cả hai người trong Couple (BR-AI-06); cần đang ở Couple.
-  const [forCouple, setForCouple] = useState<boolean>(false);
+  const [radiusKm] = useState<number>(5);
   const [coupleBudget, setCoupleBudget] = useState<number>(800000);
   const [budgetInputStr, setBudgetInputStr] = useState<string>('800.000');
   const [budgetValidationError, setBudgetValidationError] = useState<string | null>(null);
@@ -150,18 +147,21 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
   // =========================================================================
   const { isAuthenticated } = useAuth();
 
-  // AI cho Guest (BR-AI-01, BR-AI-19): chưa đăng nhập vẫn gợi ý được, tối đa vài lượt mỗi ngày theo IP, sở thích tự chọn,
-  // kết quả chỉ để xem. Member dùng sở thích trong hồ sơ.
+  // AI cho Guest (BR-AI-01, BR-AI-19): chưa đăng nhập vẫn gợi ý được (không giới hạn lượt, chỉ giới hạn tốc độ theo IP,
+  // BR-AI-02), sở thích tự chọn trong ô thu gọn, kết quả chỉ để xem. Member dùng sở thích trong hồ sơ.
   const [interestOptions, setInterestOptions] = useState<Interest[]>([]);
   const [guestInterests, setGuestInterests] = useState<string[]>([]);
-  const [aiQuota, setAiQuota] = useState<AiQuota | null>(null);
+  const [guestInterestsOpen, setGuestInterestsOpen] = useState<boolean>(false);
+  // Gợi ý theo sở thích của cả hai người trong Couple (BR-AI-06); cần đang ở Couple.
+  const [forCouple, setForCouple] = useState<boolean>(false);
+  // BR-AI-15: lần gợi ý gần nhất là gợi ý dự phòng (mô hình ngôn ngữ quá tải).
+  const [suggestionFallback, setSuggestionFallback] = useState<boolean>(false);
 
   useEffect(() => {
     if (!isAuthenticated) {
       setForCouple(false);
       getInterests().then(setInterestOptions).catch(() => setInterestOptions([]));
     }
-    getAiQuota().then(setAiQuota).catch(() => setAiQuota(null));
   }, [isAuthenticated]);
 
   const toggleGuestInterest = (name: string) =>
@@ -308,7 +308,7 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
         limit: 10,
         interests: isAuthenticated ? undefined : guestInterests
       });
-      setAiQuota(response.quota);
+      setSuggestionFallback(response.fallback);
       setRecommendations(response.restaurants);
       setFairnessScore(null);
       setHasSearched(true);
@@ -320,7 +320,6 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
     } catch (err: unknown) {
       setIsLoading(false);
       setErrorMessage(aiErrorMessage(err, 'Không thể kết nối đến máy chủ. Vui lòng thử lại.'));
-      getAiQuota().then(setAiQuota).catch(() => {});
     }
   };
 
@@ -388,7 +387,6 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
       const res = await generateItinerary(payload);
       setItinerary(res);
       setIsItinerarySaved(false);
-      getAiQuota().then(setAiQuota).catch(() => {});
       setSelectedMapStopOrder(1);
       setIsGeneratingItinerary(false);
       setTimeout(() => {
@@ -496,6 +494,11 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
         {/* Itinerary result display */}
         {itinerary && !isGeneratingItinerary && (
           <div ref={itineraryRef} className="space-y-6">
+            {itinerary.ai_fallback && (
+              <p role="status" data-testid="ai-fallback-notice" className="text-xs text-[#7A5E61] bg-[#FAF4F2] border border-[#EBDAD7] rounded-lg px-3 py-2">
+                {AI_FALLBACK_NOTICE}
+              </p>
+            )}
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[#EBDAD7]">
               <div>
                 <span className="text-[10px] font-mono uppercase tracking-widest text-[#B83E4D] font-bold block mb-1">
@@ -927,56 +930,40 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
             </div>
           </div>
 
-          {/* Khu vực hẹn hò: một điểm trên bản đồ TP.HCM và bán kính tìm quán */}
-          <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-6 sm:gap-8 mb-8 relative z-20">
-            <div className="bg-[#FAF4F2] border border-[#E5D0CB] rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(77,31,34,0.03)] hover:border-[#D9C2BD] transition-all relative z-30 focus-within:z-40">
-              <div className="flex items-center gap-2.5 pb-3 mb-4 border-b border-[#E5D0CB]">
-                <div className="w-7 h-7 rounded-full bg-[#B83E4D] text-white text-xs font-mono font-bold flex items-center justify-center shadow-xs">
-                  <MapPin className="w-3.5 h-3.5" />
-                </div>
-                <div>
-                  <span className="font-sans font-bold text-sm sm:text-base text-[#4D1F22] block">Khu vực hẹn hò</span>
-                  <span className="text-[11px] text-[#7A5E61] block">Hai bạn muốn hẹn ở quanh đâu?</span>
-                </div>
+          {/* Khu vực hẹn hò: một điểm trên bản đồ TP.HCM (quận/huyện, địa danh) */}
+          <div className="bg-[#FAF4F2] border border-[#E5D0CB] rounded-2xl p-4 sm:p-5 mb-8 shadow-[0_2px_10px_rgba(77,31,34,0.03)] hover:border-[#D9C2BD] transition-all relative z-30 focus-within:z-40">
+            <div className="flex items-center gap-2.5 pb-3 mb-4 border-b border-[#E5D0CB]">
+              <div className="w-7 h-7 rounded-full bg-[#B83E4D] text-white text-xs font-mono font-bold flex items-center justify-center shadow-xs">
+                <MapPin className="w-3.5 h-3.5" />
               </div>
-              <LocationCombobox
-                value={areaLocation}
-                onChange={(loc) => setAreaLocation(loc)}
-                partnerLabel="A"
-                label="Trung tâm khu vực"
-                placeholder="Chọn quận / địa danh..."
-              />
+              <div>
+                <span className="font-sans font-bold text-sm sm:text-base text-[#4D1F22] block">Khu vực hẹn hò</span>
+                <span className="text-[11px] text-[#7A5E61] block">Hai bạn muốn hẹn ở quanh quận hay địa danh nào?</span>
+              </div>
             </div>
 
-            <div className="bg-[#FAF4F2] border border-[#E5D0CB] rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(77,31,34,0.03)] relative z-20 flex flex-col gap-4">
-              <label className="block">
-                <span className="text-xs font-bold text-[#4D1F22] block mb-1.5 font-sans">Bán kính tìm quán</span>
-                <select
-                  value={radiusKm}
-                  onChange={(e) => setRadiusKm(Number(e.target.value))}
-                  className="w-full bg-white border border-[#D9C2BD] rounded-xl py-2.5 px-3 text-sm text-[#4D1F22] focus:outline-none focus:border-[#B83E4D]"
-                >
-                  <option value={2}>Trong 2 km</option>
-                  <option value={5}>Trong 5 km</option>
-                  <option value={10}>Trong 10 km</option>
-                </select>
-              </label>
-              <label
-                hidden={!isAuthenticated}
-                className="flex items-start gap-2 cursor-pointer select-none text-xs text-[#4D1F22]"
-              >
+            <LocationCombobox
+              value={areaLocation}
+              onChange={(loc) => setAreaLocation(loc)}
+              partnerLabel="A"
+              label="Trung tâm khu vực"
+              placeholder="Chọn quận / địa danh..."
+            />
+
+            {isAuthenticated && (
+              <label className="mt-4 pt-3 border-t border-[#E5D0CB] flex items-start gap-2.5 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={forCouple}
                   onChange={(e) => setForCouple(e.target.checked)}
-                  className="mt-0.5 w-3.5 h-3.5 accent-[#B83E4D]"
+                  className="mt-0.5 w-4 h-4 accent-[#B83E4D] cursor-pointer"
                 />
                 <span>
-                  <span className="font-semibold block">Gợi ý cho cả hai</span>
-                  <span className="text-[11px] text-[#7A5E61]">Dùng sở thích của cả hai bạn (cần đang là Couple)</span>
+                  <span className="font-sans font-bold text-xs sm:text-sm text-[#4D1F22] block">Gợi ý cho cả hai</span>
+                  <span className="text-[11px] text-[#7A5E61] block">Dùng sở thích của cả hai bạn (cần đang là Couple)</span>
                 </span>
               </label>
-            </div>
+            )}
           </div>
 
           {/* Ngân sách chung cho cả hai (Thiết kế mới nhỏ gọn, ô nhập trực tiếp kèm nút tăng/giảm 50.000đ) */}
@@ -1059,29 +1046,42 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
             </div>
             {!isAuthenticated && interestOptions.length > 0 && (
               <div className="mb-3">
-                <p className="text-[11px] text-[#7A5E61] mb-2">
-                  Chọn vài sở thích để AI gợi ý sát hơn (đăng nhập thì AI dùng sở thích trong hồ sơ của bạn):
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {interestOptions.map((it) => {
-                    const on = guestInterests.includes(it.name);
-                    return (
-                      <button
-                        key={it.id}
-                        type="button"
-                        onClick={() => toggleGuestInterest(it.name)}
-                        aria-pressed={on}
-                        className={`text-[11px] px-2.5 py-1 rounded-full border transition-colors cursor-pointer ${
-                          on
-                            ? 'bg-[#B83E4D] border-[#B83E4D] text-white'
-                            : 'bg-white border-[#D9C2BD] text-[#4D1F22] hover:border-[#B83E4D]'
-                        }`}
-                      >
-                        {it.name}
-                      </button>
-                    );
-                  })}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setGuestInterestsOpen((v) => !v)}
+                  aria-expanded={guestInterestsOpen}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#B83E4D] cursor-pointer"
+                >
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${guestInterestsOpen ? 'rotate-180' : ''}`} />
+                  Chọn sở thích có sẵn{guestInterests.length > 0 ? ` (đã chọn ${guestInterests.length})` : ''}
+                </button>
+                {guestInterestsOpen && (
+                  <div className="mt-2">
+                    <p className="text-[11px] text-[#7A5E61] mb-2">
+                      Đăng nhập thì AI dùng sở thích trong hồ sơ của bạn.
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {interestOptions.map((it) => {
+                        const on = guestInterests.includes(it.name);
+                        return (
+                          <button
+                            key={it.id}
+                            type="button"
+                            onClick={() => toggleGuestInterest(it.name)}
+                            aria-pressed={on}
+                            className={`text-[11px] px-2.5 py-1 rounded-full border transition-colors cursor-pointer ${
+                              on
+                                ? 'bg-[#B83E4D] border-[#B83E4D] text-white'
+                                : 'bg-white border-[#D9C2BD] text-[#4D1F22] hover:border-[#B83E4D]'
+                            }`}
+                          >
+                            {it.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
             <textarea
@@ -1092,26 +1092,6 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
               className="w-full bg-white border border-[#D9C2BD] rounded-xl py-3 px-3.5 text-xs sm:text-sm text-[#30282A] placeholder-[#7A5E61]/60 focus:outline-none focus:border-[#B83E4D] focus:ring-2 focus:ring-[#B83E4D]/15 transition-all resize-y min-h-[120px] sm:min-h-[140px] leading-relaxed shadow-[0_2px_8px_rgba(77,31,34,0.04)] font-sans"
             />
           </div>
-
-          {/* Lượt AI còn lại hôm nay (BR-AI-02, BR-AI-19) */}
-          {aiQuota && (
-            <div className="bg-white border border-[#EBDAD7] rounded-xl px-4 py-3 mb-4 text-xs text-[#4D1F22] relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <span>
-                {isAuthenticated ? 'Lượt AI hôm nay' : 'Dùng thử AI không cần đăng nhập'}: còn{' '}
-                <strong>{aiQuota.remaining}</strong>/{aiQuota.dailyQuota} lượt.
-                {!isAuthenticated && ' Kết quả chỉ để xem; đăng nhập để lưu plan.'}
-              </span>
-              {!isAuthenticated && onNavigateAuth && (
-                <button
-                  type="button"
-                  onClick={() => onNavigateAuth()}
-                  className="text-[#B83E4D] font-semibold underline underline-offset-2 cursor-pointer self-start sm:self-auto"
-                >
-                  Đăng nhập
-                </button>
-              )}
-            </div>
-          )}
 
           {/* Lỗi nếu có */}
           {errorMessage && (
@@ -1151,6 +1131,11 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
         {/* BƯỚC 2: DANH SÁCH QUÁN GỢI Ý & GIỎ CHỌN QUÁN            */}
         {/* ======================================================= */}
         <div ref={resultsRef} className="scroll-mt-24">
+          {suggestionFallback && hasSearched && !isLoading && (
+            <p role="status" data-testid="ai-fallback-notice" className="text-xs text-[#7A5E61] bg-[#FAF4F2] border border-[#EBDAD7] rounded-lg px-3 py-2 mb-3">
+              {AI_FALLBACK_NOTICE}
+            </p>
+          )}
           {isLoading && (
             <div className="bg-white border border-[#EBDAD7] rounded-[20px] p-10 text-center my-8 shadow-xs">
               <Loader2 className="w-8 h-8 animate-spin text-[#B83E4D] mx-auto mb-3" />
@@ -1158,7 +1143,7 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
                 Đang tìm kiếm quán ăn phù hợp nhất...
               </h3>
               <p className="text-xs text-[#7A5E61]">
-                Trong bán kính {radiusKm} km quanh {areaLocation.name}.
+                Khu vực quanh {areaLocation.name}.
               </p>
             </div>
           )}

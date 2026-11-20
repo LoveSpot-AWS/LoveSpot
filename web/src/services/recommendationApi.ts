@@ -2,7 +2,7 @@
  * AI gợi ý địa điểm và tạo lịch trình (UC-AI-01, UC-AI-02), theo API LoveSpot:
  * - POST /api/ai/place-suggestions: một khu vực trên bản đồ, một ngân sách (mỗi người), danh mục/tag, forCouple, ghi chú.
  * - POST /api/ai/plans: lịch trình 2–5 chặng trong một khu vực; nháp, chưa lưu (lưu qua POST /api/plans).
- * Không còn vị trí, ngân sách hay trọng số riêng từng người (tài liệu kiến trúc, mục 7). Chỉ Member dùng; mỗi lần gọi trừ lượt AI.
+ * Không còn vị trí, ngân sách hay trọng số riêng từng người (tài liệu kiến trúc, mục 7). Guest và Member dùng được; không giới hạn lượt, chỉ giới hạn tốc độ (BR-AI-02).
  */
 import { api, ApiError } from './apiClient';
 import { aiPlaceToRestaurant, districtOf } from './mappers';
@@ -55,33 +55,29 @@ export interface RecommendationRequest {
   interests?: string[];
 }
 
-/** Lượt AI hôm nay: Member theo gói Free, Guest theo IP (BR-AI-02, BR-AI-19). */
-export interface AiQuota {
-  packageName: string;
-  dailyQuota: number;
-  used: number;
-  remaining: number;
-  resetsAt: string;
-}
+/** BR-AI-02: không giới hạn lượt AI, chỉ giới hạn tốc độ; gọi quá nhanh thì backend trả 429 AI_RATE_LIMITED. */
+export const AI_RATE_LIMIT_MESSAGE = 'Bạn thao tác quá nhanh, thử lại sau ít phút.';
 
-export const getAiQuota = () => api<AiQuota>('GET', '/api/ai/quota');
-
-/** Hết lượt (429): thêm giờ có lượt mới theo giờ máy người dùng. */
 export function aiErrorMessage(err: unknown, fallback: string): string {
   if (!(err instanceof ApiError || err instanceof Error)) return fallback;
-  if (err instanceof ApiError && (err.errorCode === 'AI_GUEST_QUOTA_EXCEEDED' || err.errorCode === 'AI_QUOTA_EXCEEDED')) {
-    const resetsAt = (err.details as Record<string, unknown> | undefined)?.resetsAt;
-    if (typeof resetsAt === 'string') {
-      const at = new Date(resetsAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
-      return `${err.message} (Lượt mới từ ${at}.)`;
-    }
-  }
+  if (err instanceof ApiError && err.errorCode === 'AI_RATE_LIMITED') return AI_RATE_LIMIT_MESSAGE;
   return err.message;
 }
 
+/** BR-AI-15: AI trả gợi ý dự phòng (mô hình ngôn ngữ quá tải) thì vẫn có kết quả, kèm thông báo này. */
+export const AI_FALLBACK_NOTICE = 'Gợi ý cơ bản do AI đang quá tải.';
+
+/**
+ * Chỉ báo "quá tải" khi lý do dự phòng là mô hình quá tải, quá giờ hoặc lỗi HTTP (quyết định 20/11/2026). Lý do khác, ví dụ
+ * llm_unavailable (chưa cấu hình mô hình), thì vẫn hiện kết quả xếp hạng nhưng không báo gì.
+ */
+const OVERLOAD_REASONS = new Set(['llm_rate_limited', 'llm_timeout', 'llm_http_error']);
+export const showsFallbackNotice = (fallback: boolean | undefined, reason: string | null | undefined): boolean =>
+  Boolean(fallback) && OVERLOAD_REASONS.has(reason ?? '');
+
 export async function getRecommendations(
   request: RecommendationRequest
-): Promise<{ restaurants: Restaurant[]; requestId: string; quota: AiQuota }> {
+): Promise<{ restaurants: Restaurant[]; requestId: string; fallback: boolean }> {
   const res = await api<Suggestions>('POST', '/api/ai/place-suggestions', {
     area: areaAround(request.latitude, request.longitude, request.radiusKm),
     budgetMax: request.coupleBudget > 0 ? Math.round(request.coupleBudget / 2) : null,
@@ -92,7 +88,7 @@ export async function getRecommendations(
   });
   return {
     requestId: res.requestId,
-    quota: res.quota as AiQuota,
+    fallback: showsFallbackNotice(res.fallback, res.fallbackReason),
     restaurants: res.places.map((s) =>
       aiPlaceToRestaurant(s.place, { rank: Number(s.rank), explanation: s.reason, category: s.place.category })
     )
@@ -161,6 +157,8 @@ export interface ItineraryData {
   itinerary_id: string;
   /** Id lần gọi AI, gửi kèm khi lưu plan (AiRequestId). */
   ai_request_id?: string;
+  /** BR-AI-15: lịch trình dự phòng do mô hình quá tải; true khi cần hiện AI_FALLBACK_NOTICE (showsFallbackNotice). */
+  ai_fallback?: boolean;
   title?: string;
   date?: string | null;
   start_time: string;
@@ -341,6 +339,7 @@ export async function generateItinerary(request: ItineraryRequest): Promise<Itin
 
   return buildItinerary(draft.requestId, draft.planDate, [anchorStop, ...others], {
     ai_request_id: draft.requestId,
+    ai_fallback: showsFallbackNotice(draft.fallback, draft.fallbackReason),
     title: draft.title,
     requested_stops: stopsWanted
   });

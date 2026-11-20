@@ -13,58 +13,40 @@ interface FeaturedLocation {
   objectPosition: string;
 }
 
-// Ảnh trang trí dùng khi quán chưa có ảnh (thư mục picture/ của giao diện).
-const FALLBACK_IMAGES: { image: string; objectPosition: string }[] = [
-  { image: '/picture/p1.jpg', objectPosition: 'center 40%' },
-  { image: '/picture/p2.jpg', objectPosition: 'center 45%' },
-  { image: '/picture/p3.jpg', objectPosition: 'center' },
-  { image: '/picture/p4.jpg', objectPosition: 'center 45%' }
-];
-
 const PLACEHOLDER_IMAGE = '/picture/placeholder.png';
 
-/** 4 quán nổi bật lấy từ API (BR-PLC-20: hoạt động 30 ngày, thiếu thì quán mới cập nhật). */
+/** 4 quán nổi bật lấy từ API (BR-PLC-20: hoạt động 30 ngày, thiếu thì quán mới cập nhật); chưa có ảnh thì dùng ảnh chờ. */
 function toFeaturedLocations(restaurants: Restaurant[]): FeaturedLocation[] {
-  return restaurants.slice(0, 4).map((r, i) => {
-    const fallback = FALLBACK_IMAGES[i % FALLBACK_IMAGES.length];
-    const hasImage = r.image_url && !r.image_url.includes('placeholder');
-    return {
-      id: r.id,
-      name: r.name,
-      image: hasImage ? r.image_url : PLACEHOLDER_IMAGE,
-      objectPosition: hasImage ? 'center' : fallback.objectPosition
-    };
+  return restaurants.slice(0, 4).map((r) => {
+    const hasImage = Boolean(r.image_url) && !r.image_url.includes('placeholder');
+    return { id: r.id, name: r.name, image: hasImage ? r.image_url : PLACEHOLDER_IMAGE, objectPosition: 'center' };
   });
 }
 
 interface FeaturedGridProps {
-  restaurants: Restaurant[];
-  onSelectRestaurant: (restaurant: Restaurant) => void;
+  restaurants?: Restaurant[];
+  onSelectRestaurant?: (restaurant: Restaurant) => void;
   onViewAll: () => void;
 }
 
 export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
-  restaurants,
+  restaurants = [],
   onSelectRestaurant,
   onViewAll
 }) => {
+  const FEATURED_LOCATIONS = toFeaturedLocations(restaurants);
+  const handleCardClick = (id: string) => {
+    const matched = restaurants.find((r) => r.id === id);
+    if (matched && onSelectRestaurant) onSelectRestaurant(matched);
+    else onViewAll();
+  };
+
   const sectionRef = useRef<HTMLDivElement>(null);
   const tagRef = useRef<HTMLDivElement>(null);
   const headlineRef = useRef<HTMLHeadingElement>(null);
   const viewAllBtnRef = useRef<HTMLButtonElement>(null);
   const cardsRef = useRef<(HTMLDivElement | null)[]>([]);
   const imageRefs = useRef<(HTMLImageElement | null)[]>([]);
-
-  const FEATURED_LOCATIONS = toFeaturedLocations(restaurants);
-
-  const handleCardClick = (loc: FeaturedLocation) => {
-    const matched = restaurants.find((r) => r.id === loc.id);
-    if (matched && onSelectRestaurant) {
-      onSelectRestaurant(matched);
-    } else {
-      onViewAll();
-    }
-  };
 
   useEffect(() => {
     // Respect user's motion preferences
@@ -222,8 +204,17 @@ export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
               ref={(el) => {
                 cardsRef.current[idx] = el;
               }}
-              onClick={() => handleCardClick(loc)}
-              className="group bg-white rounded-[14px] overflow-hidden border border-black/[0.07] hover:border-black/25 shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_45px_rgba(0,0,0,0.09)] hover:-translate-y-2 active:scale-[0.985] transition-all duration-500 ease-out cursor-pointer flex flex-col will-change-transform h-[390px] sm:h-[430px] lg:h-[460px]"
+              role="button"
+              tabIndex={0}
+              aria-label={`Xem quán ${loc.name}`}
+              onClick={() => handleCardClick(loc.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleCardClick(loc.id);
+                }
+              }}
+              className="cursor-pointer bg-white rounded-[14px] overflow-hidden border border-black/[0.07] shadow-[0_2px_12px_rgba(0,0,0,0.03)] flex flex-col will-change-transform h-[390px] sm:h-[430px] lg:h-[460px]"
             >
               {/* Card Image Container (Chiếm 78% diện tích, sáng rõ, không méo hình) */}
               <div className="relative flex-[0.78] overflow-hidden bg-[#ECE8E1] rounded-t-[14px]">
@@ -234,18 +225,18 @@ export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
                   src={loc.image}
                   alt={loc.name}
                   loading="lazy"
-                  className="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-700 ease-out will-change-transform"
+                  className="w-full h-full object-cover will-change-transform"
                   style={{ objectPosition: loc.objectPosition }}
                 />
               </div>
 
               {/* Card Bottom Bar (Chiếm 22% diện tích, chỉ chứa Tên địa điểm + Mũi tên vi tế) */}
               <div className="flex-[0.22] px-4 sm:px-5 py-3 sm:py-4 flex items-center justify-between bg-white border-t border-black/[0.05] rounded-b-[14px]">
-                <h3 className="font-display-clarkson font-medium text-base sm:text-[17px] text-[#1A1A1A] group-hover:text-[#C5A880] tracking-[-0.01em] transition-colors duration-300 line-clamp-1">
+                <h3 className="font-display-clarkson font-medium text-base sm:text-[17px] text-[#1A1A1A] tracking-[-0.01em] line-clamp-1">
                   {loc.name}
                 </h3>
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#F5F2EC] group-hover:bg-[#1A1A1A] text-[#1A1A1A] group-hover:text-white flex items-center justify-center shrink-0 transition-all duration-300 ml-2">
-                  <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-300" />
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#F5F2EC] text-[#1A1A1A] flex items-center justify-center shrink-0 ml-2">
+                  <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
               </div>
             </div>
