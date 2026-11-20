@@ -144,6 +144,7 @@ Mọi tài khoản luôn thuộc một gói; gói quyết định số lượt A
 | UC-AI-06 | Cấu hình gói | Admin | Tạo gói, sửa giá, số lượt AI mỗi ngày, thời hạn; ngừng bán gói | Gói không bị xóa, chỉ ngừng bán; sửa số lượt áp dụng ngay cho người đang dùng; luồng chi tiết chưa chốt | BR-AI-07, BR-AI-10 |
 | UC-AI-07 | Gói hết hạn | Hệ thống định kỳ | Đến hạn → đăng ký chuyển `expired` → tài khoản về gói Free |  | BR-AI-03 |
 | UC-AI-08 | Trợ lý chat AI | Guest, Member | Mở khung chat → hỏi về địa điểm, buổi hẹn → hệ thống kiểm tra giới hạn, lấy địa điểm phù hợp từ Lovespot → AI trả lời kèm địa điểm gợi ý; Member xem lại và xóa từng cuộc trò chuyện | Shop không dùng; Guest tối đa 10 tin/ngày mỗi IP, không lưu lịch sử trên server; Member tối đa 20 tin/phút; chỉ đếm lần AI trả lời được; không trừ lượt của UC-AI-01, UC-AI-02; không có địa điểm phù hợp thì trả lời từ chối, không bịa; xóa tài khoản thì xóa hẳn lịch sử chat | BR-AI-20, BR-AI-21, BR-AI-22, BR-AI-23 |
+| UC-LOV-01 | Góc Tình Yêu: Tarot và Thần số học | Guest, Member | Mở Góc Tình Yêu → rút 1 hoặc 3 lá Tarot, hoặc nhập tên và ngày sinh (một người hoặc cặp đôi) → web tính và hiện kết quả kèm ghi chú "Chỉ mang tính giải trí" | Tính trên trình duyệt, không gửi tên/ngày sinh lên server, không lưu kết quả; không dùng AI, không trừ lượt AI; không tự lấy thông tin Couple hay người khác | BR-LOV-01, BR-LOV-02, BR-LOV-03, BR-LOV-04 |
 
 ## 9. Use case nhóm 7 – Đặt chỗ
 

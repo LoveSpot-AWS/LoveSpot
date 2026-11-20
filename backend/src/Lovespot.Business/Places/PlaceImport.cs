@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Lovespot.Business.Common;
 using Lovespot.DataAccess.Entities;
 using Lovespot.DataAccess.Locking;
@@ -116,15 +117,16 @@ public sealed record PlaceImportRow(
     int? PriceMax,
     string? OpenHours,
     string? Phone,
-    IReadOnlyList<string> Images);
+    IReadOnlyList<string> Images,
+    string DataProvider);
 
 public sealed record PlaceImportError(int Line, string? ExternalId, IReadOnlyList<string> Errors);
 
 /// <summary>Kiểm tra từng dòng theo docs/places-import-format.md. BR-PLC-18: thiếu địa chỉ, tọa độ, danh mục thì bỏ dòng, không điền giá trị giả.</summary>
-public static class PlaceImportParser
+public static partial class PlaceImportParser
 {
     public static readonly string[] Columns =
-        ["external_id", "name", "address", "lat", "lng", "category", "tags", "price_min", "price_max", "open_hours", "phone", "images"];
+        ["external_id", "name", "address", "lat", "lng", "category", "tags", "price_min", "price_max", "open_hours", "phone", "images", "data_provider"];
 
     public static readonly string[] RequiredColumns = ["external_id", "name", "address", "lat", "lng", "category"];
 
@@ -267,12 +269,35 @@ public static class PlaceImportParser
         var phone = NullIfEmpty(get("phone"));
         if (phone is { Length: > 20 }) errors.Add("phone dài quá 20 ký tự.");
 
+        // Nguồn dữ liệu (data_provider, ERD bản 14; BR-PLC-22): lấy từ cột data_provider nếu có, không thì suy từ tiền tố external_id.
+        // Tiền tố lạ thì báo lỗi dòng, không đoán.
+        var dataProvider = get("data_provider").ToLowerInvariant();
+        if (dataProvider.Length > 0)
+        {
+            if (!DataProviderPattern().IsMatch(dataProvider))
+            {
+                errors.Add($"data_provider chỉ gồm chữ thường a-z, số, dấu _, bắt đầu bằng chữ, tối đa {PlaceDataProviders.MaxLength} ký tự.");
+            }
+        }
+        else if (externalId.Length > 0)
+        {
+            dataProvider = PlaceDataProviders.FromExternalId(externalId) ?? string.Empty;
+            if (dataProvider.Length == 0)
+            {
+                errors.Add($"Không xác định được nguồn dữ liệu: external_id \"{externalId}\" không có tiền tố đã biết ("
+                    + string.Join(", ", PlaceDataProviders.Prefixes.Select(x => x.Prefix)) + "); thêm cột data_provider.");
+            }
+        }
+
         return errors.Count > 0
             ? (null, errors)
-            : (new PlaceImportRow(line, externalId, name, address, lat, lng, category, tags, priceMin, priceMax, openHours, phone, images), errors);
+            : (new PlaceImportRow(line, externalId, name, address, lat, lng, category, tags, priceMin, priceMax, openHours, phone, images, dataProvider), errors);
     }
 
     private static string? NullIfEmpty(string s) => s.Length == 0 ? null : s;
+
+    [GeneratedRegex("^[a-z][a-z0-9_]{0,49}$")]
+    private static partial Regex DataProviderPattern();
 }
 
 /// <param name="SkippedExisting">external_id đã có trong hệ thống (kể cả đã xóa mềm): bỏ qua, không sửa.</param>
@@ -300,16 +325,30 @@ public interface IPlaceImportService
 /// hiện trong nhật ký là import (BR-ADM-03). BR-PLC-18: chỉ nạp dòng đủ địa chỉ, tọa độ, danh mục. Địa điểm đã có thì bỏ qua để
 /// không ghi đè thông tin Staff, Shop đã sửa (BR-PLC-15) hay trạng thái ẩn (BR-PLC-16). Cả lần nạp trong một transaction;
 /// chạy thử thì làm y như thật rồi hủy transaction, nên thống kê đúng như lần chạy thật.
+/// BR-PLC-23: dòng có nguồn dữ liệu không được phép ở môi trường này (<see cref="DataProviderPolicy"/>) bị bỏ, báo lỗi từng dòng.
+/// Kiểm sau mọi bước đổi dữ liệu dòng (ánh xạ nguồn), ngay trước khi ghi.
 /// </summary>
 public sealed class PlaceImportService(
     IPlaceRepository places,
     IExclusiveLock locks,
     IUnitOfWork unitOfWork,
     IAuditActorScope auditActor,
-    TimeProvider clock) : IPlaceImportService
+    TimeProvider clock,
+    DataProviderPolicy providers) : IPlaceImportService
 {
     /// <summary>Hai lần nạp không chạy cùng lúc.</summary>
     public const long ImportLockKey = 7103;
+
+    /// <summary>BR-PLC-23: tách dòng có nguồn không được phép thành dòng lỗi; danh sách lỗi xếp theo số dòng.</summary>
+    public static (IReadOnlyList<PlaceImportRow> Rows, IReadOnlyList<PlaceImportError> Errors) ApplyProviderPolicy(
+        IReadOnlyList<PlaceImportRow> rows, IReadOnlyList<PlaceImportError> errors, DataProviderPolicy policy)
+    {
+        var rejected = rows.Where(r => !policy.IsAllowed(r.DataProvider))
+            .Select(r => new PlaceImportError(r.Line, r.ExternalId, [policy.RejectMessage(r.DataProvider)]))
+            .ToList();
+        if (rejected.Count == 0) return (rows, errors);
+        return (rows.Where(r => policy.IsAllowed(r.DataProvider)).ToList(), errors.Concat(rejected).OrderBy(e => e.Line).ToList());
+    }
 
     public async Task<PlaceImportReport> ImportAsync(string csvText, bool dryRun, CancellationToken ct, bool scrapedMapping = false)
     {
@@ -321,6 +360,9 @@ public sealed class PlaceImportService(
         {
             (rows, errors, dropped) = ApplyMapping(parsed, parseErrors);
         }
+
+        // BR-PLC-23: kiểm nguồn sau ánh xạ, ngay trước khi ghi.
+        (rows, errors) = ApplyProviderPolicy(rows, errors, providers);
 
         auditActor.ActAsImport();
         PlaceImportReport? report = null;
@@ -378,6 +420,7 @@ public sealed class PlaceImportService(
                     OpenHours = row.OpenHours,
                     Phone = row.Phone,
                     Source = PlaceSource.Imported,
+                    DataProvider = row.DataProvider,
                     Status = PlaceStatus.Active,
                     SourceUpdatedAt = now,
                     CreatedAt = now,

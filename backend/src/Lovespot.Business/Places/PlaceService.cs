@@ -33,6 +33,8 @@ public sealed record CategoryDto(int Id, string Name);
 /// <summary>Shop đã được duyệt của địa điểm; có Shop đã duyệt thì quán nhận đặt chỗ (BR-PLC-05).</summary>
 public sealed record PlaceShopDto(Guid Id, string BusinessName);
 
+/// <param name="DataProvider">Nhà cung cấp dữ liệu của quán nhập vào (osm, prod_r, pilot_p…); null với quán người dùng, Shop tạo.
+/// "osm" thì web ghi "© OpenStreetMap contributors" (BR-PLC-22).</param>
 public sealed record PlaceDetailDto(
     Guid Id,
     string Name,
@@ -50,7 +52,8 @@ public sealed record PlaceDetailDto(
     PlaceShopDto? Shop,
     bool Bookable,
     decimal? AverageRating = null,
-    int ReviewCount = 0);
+    int ReviewCount = 0,
+    string? DataProvider = null);
 
 /// <param name="TagIds">Quán phải có tất cả các tag đã chọn (BR-PLC-13).</param>
 /// <param name="MinPrice">Quán có giá cao nhất từ mức này trở lên.</param>
@@ -149,7 +152,8 @@ public sealed class PlaceService(
             shop is null ? null : new PlaceShopDto(shop.Id, shop.BusinessName),
             Bookable: shop is not null,
             AverageRating: average,
-            ReviewCount: count);
+            ReviewCount: count,
+            DataProvider: place.DataProvider);
     }
 
     public async Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(CancellationToken ct) =>

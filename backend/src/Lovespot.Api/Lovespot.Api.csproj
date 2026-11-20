@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
-    <!-- Khóa ở máy dev (Ai:ApiKey...) đặt bằng dotnet user-secrets, xem README mục "Chạy trên máy mới". Không ghi vào repo. -->
+    <!-- Khóa, mật khẩu ở máy dev (Ai:ApiKey...) đặt bằng dotnet user-secrets (API và công cụ EF cùng đọc), xem README mục "Chạy trên máy mới". Không ghi vào repo. -->
     <UserSecretsId>lovespot-api</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>

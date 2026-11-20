@@ -6,7 +6,7 @@ Oct 26, 2026 · @Dac
 
 Mở cuộc trò chuyện mới và dán link của **hai tài liệu** sau, kèm yêu cầu đọc trước khi làm tiếp:
 
-1. **Tài liệu này** (Bàn giao ngữ cảnh): tổng quan, quyết định thiết kế dữ liệu, mã nguồn ERD bản 13, trạng thái tài liệu.
+1. **Tài liệu này** (Bàn giao ngữ cảnh): tổng quan, quyết định thiết kế dữ liệu, mã nguồn ERD bản 14, trạng thái tài liệu.
 2. **[Lovespot – Business Rules](https://claude.ai/artifact/8GUHqxBay9Bzi8AsKpjYFy)**: toàn bộ quy tắc nghiệp vụ đã chốt và danh sách điểm chưa chốt. Đây là nguồn sự thật về quy tắc; khi hai tài liệu khác nhau thì theo Business Rules.
 
 Câu mở đầu gợi ý cho chat mới:
@@ -47,7 +47,7 @@ Business Rules đã xong; bước kế tiếp là cập nhật Use Case Diagram 
 | Tài liệu | Tình trạng |
 | --- | --- |
 | Business Rules | Xong, kèm 22 điểm chưa chốt và các quy tắc Đề xuất chờ duyệt |
-| ERD | Bản 13: mã nguồn và bảng enum ở phần dưới; file Figma "Lovespot-ERD-v11" đã cập nhật lên bản 12 (nên đổi tên file); hai bảng chat AI của bản 13 chưa vẽ trên Figma |
+| ERD | Bản 14: mã nguồn và bảng enum ở phần dưới; file Figma "Lovespot-ERD-v11" đã cập nhật lên bản 12 (nên đổi tên file); hai bảng chat AI của bản 13 chưa vẽ trên Figma; cột PLACES.data\_provider của bản 14 chưa vẽ trên Figma |
 | Use Case Diagram | Có bản tổng quan nhưng đã cũ: thiếu mạng xã hội, kết nối, chặn, nhắn tin với Shop; vẫn có cổng thanh toán trong đặt chỗ |
 | Swimlane flow | Có trên Figma; một số flow đã cũ (xem phần cuối) |
 | SRS, đặc tả Use Case, Data Dictionary | Chưa có |
@@ -90,7 +90,9 @@ Những quyết định dưới đây giải thích vì sao ERD có hình dạng
 | Đăng nhập | Amazon Cognito giữ mật khẩu và liên kết Google, Facebook; USERS có cognito\_sub (unique), bỏ password\_hash, không dùng bảng USER\_IDENTITIES. Vai trò và trạng thái tài khoản vẫn đọc từ USERS | Theo kiến trúc AWS đã duyệt; khóa tài khoản có hiệu lực ngay, không phụ thuộc token |
 | Tham số vận hành | Bảng SYSTEM\_SETTINGS dạng key–value (value là JSON) cho các tham số ở SRS mục 12: thời hạn thùng rác, ngưỡng no\_show, ngưỡng Shop hủy đơn, bậc xử phạt, thời hạn lưu nhật ký. Giá và số lượt AI của gói vẫn nằm ở PACKAGES. Bật ghi nhật ký cho bảng này | BR-ADM-12: Admin chỉnh trên web quản trị, không cần triển khai lại |
 | Tạo dòng USERS | Backend tạo dòng USERS ở lần gọi API hoàn tất hồ sơ đầu tiên (ngày sinh, giới tính), kiểm tra đủ 18 tuổi tại đây. Không dùng Lambda Post Confirmation | BR-ACC-14; bớt một Lambda phải quản lý |
-| Kiểm tra lượt AI | Backend (module AiPlans) đếm AI\_REQUESTS trong ngày và so với PACKAGES.ai\_quota trước khi gọi model; từ 15/11/2026 bỏ service couple-ai-api riêng, chính AiPlans lấy địa điểm ứng viên từ database, gọi model (Bedrock ở production) và loại place\_id ngoài danh sách | BR-AI-02; khác bước 5 của PDF AWS |
+| Kiểm tra lượt AI | Backend (module AiPlans) đếm AI\_REQUESTS trong ngày và so với PACKAGES.ai\_quota trước khi gọi AI. Từ 17/11/2026 (thay quyết định 15/11): AiPlans lấy địa điểm ứng viên từ database rồi gọi service FastAPI riêng (AI\_service, TOPSIS + LLM) qua HTTP nội bộ bằng HttpAiClient có khóa nội bộ; backend loại mọi place\_id ngoài danh sách. LLM: OpenRouter (NVIDIA Nemotron) cho cả dev và production, không dùng Amazon Bedrock (18/11/2026). Review cào chỉ là tín hiệu nội bộ cho AI (BR-PLC-21). | BR-AI-02; khác bước 5 của PDF AWS |
+| Nhập dữ liệu quán cào (17/11/2026) | PLACES.id = UUID v5 từ external\_id (nhập lại không nhân đôi, không đổi cấu trúc bảng). Danh mục: restaurant, fast\_food, food\_court → Nhà hàng; cafe → Cà phê; bakery, ice\_cream → danh mục mới "Bánh & tráng miệng". Tag: chỉ nhập tag món ăn tiếng Việt; tag hẹn hò suy từ review và slug tiếng Anh không nhập (chỉ FastAPI dùng nội bộ). Chưa tạo bảng review trong database: review ở file của FastAPI; tạo bảng khi FastAPI chuyển sang đọc database. File dữ liệu cào không nằm trong git: nhóm AI xóa bằng commit thường, mọi PR liên quan merge vào main bằng Squash and merge (không force push; viết lại lịch sử chỉ khi bắt buộc). Dữ liệu phát hành dạng gói zip có phiên bản + data/manifest.json (sha256), để ở bucket S3 riêng tư, chia sẻ bằng link có hạn; tải bằng scripts/fetch-data. Chỉ chia sẻ gói đã làm sạch (v3, lệnh Lovespot.Tools sanitize-reviews): bỏ cột author, che số điện thoại, email, link, tên Instagram, số tài khoản ngân hàng trong nội dung review; gói v1, v2 không chia sẻ. Toàn bộ 20.542 review thuộc quán Foody nên dữ liệu production theo BR-PLC-23 sẽ không có review; TOPSIS chấm quán OSM chủ yếu theo giá, khoảng cách, danh mục. Thực thi BR-PLC-23: làm ngay bộ nhập từ chối nguồn không được phép theo cấu hình môi trường; trước khi lên production làm thêm: cấu hình Places:AllowedDataProviders bắt buộc ở Production, kiểm lúc khởi động API không có quán nguồn cấm, gói dữ liệu production riêng chỉ có OSM. Quán và review giấy phép độc quyền (prod\_r, pilot\_p) chỉ dùng dev/staging/demo (BR-PLC-23). District và AnchorPlaceId trong API gợi ý: để PR sau. Trạng thái 17/11: DB dev đã nạp 3.030 quán (OSM 2.149, prod\_r 811, pilot\_p 70; Nhà hàng 1.823, Cà phê 939, Bánh & tráng miệng 268); nhánh feature/ai-service-integration chờ PR của nhóm AI. Nhóm AI còn nợ: kiểm X-Api-Key, gỡ CSV khỏi lịch sử git, bỏ CORS \* và /demo, prompt và câu dự phòng không trích review ngoài. Ghi nguồn OSM: BR-PLC-22. | BR-PLC-17, BR-PLC-21 |
+| Nguồn dữ liệu quán (17/11/2026) | Thêm PLACES.data\_provider (chuỗi, ví dụ osm, prod\_r, pilot\_p): nhà cung cấp dữ liệu của quán nhập vào; để trống với quán do người dùng hoặc Shop tạo. Khác PLACES.source (đường vào hệ thống: imported, user, shop). Bộ nhập điền cột này; quán đã nhập được điền lại theo tiền tố external\_id một lần trong migration. Dùng để ghi nguồn OSM (BR-PLC-22) và đếm theo nguồn. ERD bản 14. | BR-PLC-17, BR-PLC-22 |
 | Phạm vi nhật ký | Không bật trigger nhật ký cho SWIPES, REACTIONS, MESSAGES, AI\_REQUESTS, NOTIFICATIONS | BR-ADM-09 |
 | Khóa bản ghi trong nhật ký | AUDIT\_LOGS.record\_id đổi từ uuid sang text: uuid và số ghi nguyên dạng chuỗi (ví dụ SYSTEM\_SETTINGS ghi key, CATEGORIES ghi "5"); khóa ghép ghi JSON các cột khóa theo thứ tự cột, ví dụ {"user\_id":"…","place\_id":"…"}. Trigger đọc khóa chính của bảng, không giả định cột id. Có index (table\_name, record\_id) | BR-ADM-02; các bảng khóa số, khóa chuỗi và khóa ghép vẫn tìm và khôi phục được; đổi lại là mất kiểm tra kiểu uuid |
 | Hồ sơ tài khoản Shop | USERS.gender\_id và birth\_date cho phép trống; CHECK: role = member thì bắt buộc có cả hai | BR-ACC-15 |
@@ -102,7 +104,7 @@ Những quyết định dưới đây giải thích vì sao ERD có hình dạng
 | Trợ lý chat AI | Thêm AI\_CHAT\_CONVERSATIONS (xóa mềm, có nhật ký) và AI\_CHAT\_MESSAGES (role user/assistant, place\_ids là mảng uuid các địa điểm AI gợi ý, ai\_request\_id trỏ về lần gọi AI; không ghi nhật ký như MESSAGES). Chỉ Member có dữ liệu; Guest không lưu. Xóa tài khoản thì xóa hẳn cả hai bảng của người đó. ERD bản 13. | BR-AI-20, BR-AI-21, BR-AI-22, BR-AI-23 |
 | AI cho Guest | AI\_REQUESTS.user\_id cho phép trống với lượt gọi của Guest; thêm client\_ip\_hash (HMAC của IP, không lưu IP gốc) để đếm giới hạn theo IP. CHECK: có user\_id hoặc có client\_ip\_hash. Miễn phí: tham số billing.sales\_enabled = false, ai.guest\_daily\_quota = 3 | BR-AI-01, BR-AI-18, BR-AI-19 |
 
-## Mã nguồn ERD bản 13
+## Mã nguồn ERD bản 14
 
 Đây là bản ERD mới nhất, dạng Mermaid; dán vào chat mới hoặc công cụ hỗ trợ Mermaid để vẽ lại. Các bảng `ENUM_` chỉ là ghi chú giá trị, không phải bảng thật.
 
@@ -195,7 +197,7 @@ erDiagram
   MESSAGES { uuid id PK uuid conversation_id FK uuid sender_id FK text content datetime created_at datetime read_at datetime deleted_at }
   FOLLOWS { uuid id PK uuid follower_id FK uuid following_user_id FK uuid following_shop_id FK datetime created_at }
   NOTIFICATIONS { uuid id PK uuid recipient_id FK uuid actor_id FK enum type enum target_type uuid target_id datetime read_at datetime created_at }
-  PLACES { uuid id PK string external_id UK string name string address decimal lat decimal lng int category_id FK int price_min int price_max json open_hours string phone enum source enum status uuid created_by FK text reject_reason datetime source_updated_at datetime created_at datetime updated_at datetime deleted_at }
+  PLACES { uuid id PK string external_id UK string name string address decimal lat decimal lng int category_id FK int price_min int price_max json open_hours string phone enum source string data_provider enum status uuid created_by FK text reject_reason datetime source_updated_at datetime created_at datetime updated_at datetime deleted_at }
   CATEGORIES { int id PK string name datetime created_at }
   PLACE_TAGS { uuid place_id PK int tag_id PK datetime created_at }
   PLACE_IMAGES { uuid id PK uuid place_id FK string url int sort_order datetime created_at }

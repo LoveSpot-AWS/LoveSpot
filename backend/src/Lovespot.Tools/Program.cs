@@ -10,6 +10,8 @@ using Microsoft.Extensions.Hosting;
 //   import-places <file.csv> [--dry-run] [--map scraped]
 //     Nạp địa điểm theo docs/places-import-format.md (BR-PLC-17, BR-PLC-18). Id địa điểm = UUID v5 của external_id (PlaceIds).
 //     --map scraped: file seed của AI_service; đổi danh mục, chỉ giữ tag món ăn tiếng Việt (ScrapedPlaceMapping).
+//     BR-PLC-23: chỉ nạp nguồn trong Places:AllowedDataProviders của môi trường (appsettings.{DOTNET_ENVIRONMENT}.json:
+//     Development, Staging cho osm, prod_r, pilot_p; Production chỉ osm; thiếu cấu hình thì từ chối mọi dòng).
 //   sanitize-reviews <vào.csv> <ra.csv>
 //     Làm sạch reviews.csv trước khi đóng gói dữ liệu (ReviewSanitizer): bỏ cột author, che số điện thoại, email, URL trong
 //     review_text. Không cần cơ sở dữ liệu. scripts/pack-data.* gọi lệnh này.

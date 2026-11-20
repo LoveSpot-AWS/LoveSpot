@@ -138,6 +138,9 @@ Nhắn tin chỉ có dạng 1-1, giữa hai người dùng hoặc giữa khách 
 | BR-PLC-18 | Chỉ nạp địa điểm từ file có đủ địa chỉ, tọa độ và danh mục; không tự điền giá trị giả. Đánh giá lấy từ nguồn ngoài không được nhập thành bài đăng của người dùng. | Chốt |
 | BR-PLC-19 | Số sao trung bình và số đánh giá của địa điểm chỉ tính từ bài review của người dùng Lovespot đang hiển thị (BR-SOC-02); không hiện điểm hay phân tích cảm xúc từ nguồn ngoài. Quán chưa có review thì chưa có sao. | Chốt |
 | BR-PLC-20 | Quán nổi bật ở trang chủ được chọn tự động theo hoạt động 30 ngày gần nhất (lượt lưu và review tốt); khi chưa đủ dữ liệu thì hiện quán mới cập nhật. Chỉ gồm địa điểm đang active. | Chốt |
+| BR-PLC-21 | Review lấy từ nguồn bên ngoài (dữ liệu cào) chỉ lưu làm tín hiệu nội bộ cho AI xếp hạng địa điểm: không hiển thị cho người dùng, không tạo thành bài đăng (BR-PLC-18), không tính vào điểm sao của Lovespot (BR-PLC-19). Lý do gợi ý AI hiện cho người dùng chỉ dựa trên thông tin của địa điểm (danh mục, giá, khoảng cách, giờ mở cửa, tag món ăn), không nêu ý rút từ review ngoài (ví dụ "lãng mạn", "view đẹp"), không nêu điểm hay số đánh giá của nguồn ngoài. | Chốt |
+| BR-PLC-22 | Địa điểm nhập từ OpenStreetMap phải ghi nguồn "© OpenStreetMap contributors" theo giấy phép ODbL: ở góc bản đồ và ở trang chi tiết của các địa điểm có nguồn OSM. | Chốt |
+| BR-PLC-23 | Địa điểm nhập từ nguồn có giấy phép độc quyền (Foody, pilot directory) chỉ dùng ở môi trường phát triển, staging và demo. Production công khai chỉ có địa điểm từ nguồn có giấy phép cho dùng lại (OpenStreetMap) và địa điểm do người dùng hoặc Shop tạo, trừ khi đã xin được phép của chủ dữ liệu. Review của các nguồn này theo cùng giới hạn. | Chốt |
 
 ## Mạng xã hội
 
@@ -242,6 +245,17 @@ Mọi xử phạt đều do con người xác nhận: Staff cảnh cáo và khó
 | BR-MOD-18 | Bị ban vĩnh viễn: Couple kết thúc (BR-MAT-16) và người còn lại nhận thông báo Couple đã kết thúc, không nêu lý do; đơn đặt chỗ chưa tới giờ của người bị ban (là khách hoặc là Shop) tự hủy bởi hệ thống, bên kia nhận thông báo, tiền cọc do hai bên tự thỏa thuận (BR-BKG-04). | Chốt |
 | BR-MOD-19 | Hai người đã chặn nhau vẫn báo cáo được tài khoản của nhau và tin nhắn trong lịch sử trò chuyện (BR-MAT-11); bài và bình luận đã bị ẩn với nhau thì không báo cáo được. | Chốt |
 | BR-MOD-20 | Người đang tự khóa tài khoản mà bị khóa có thời hạn: khi hết hạn hoặc được gỡ, tài khoản trở về tự khóa, không tự mở; đăng nhập lại thì mở theo BR-ACC-08. | Chốt |
+
+## Góc Tình Yêu
+
+Góc Tình Yêu gồm Tarot (rút 1 hoặc 3 lá) và Thần số học (cá nhân, cặp đôi), chỉ mang tính giải trí. Thêm vào phase 1 ngày 20/11/2026.
+
+| Mã | Quy tắc | Trạng thái |
+| --- | --- | --- |
+| BR-LOV-01 | Guest và Member dùng được Góc Tình Yêu; Shop không dùng. Không tính vào lượt AI và không gọi AI service. | Chốt |
+| BR-LOV-02 | Mọi kết quả Tarot và Thần số học ghi rõ "Chỉ mang tính giải trí"; không đưa lời khuyên về sức khỏe, tài chính, pháp lý hay quyết định chia tay, kết hôn. | Chốt |
+| BR-LOV-03 | Tính toán chạy trên trình duyệt. Tên, ngày sinh nhập vào (của mình hoặc của người kia) không gửi lên server, không lưu vào database; kết quả không được lưu. | Chốt |
+| BR-LOV-04 | Thần số học cặp đôi không tự lấy thông tin của Couple hay người dùng khác; người dùng tự nhập. | Chốt |
 
 ## Quản trị, lịch sử và khôi phục dữ liệu
 

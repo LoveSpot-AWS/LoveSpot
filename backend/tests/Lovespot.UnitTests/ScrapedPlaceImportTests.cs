@@ -30,7 +30,7 @@ public class ScrapedPlaceImportTests
         Assert.Equal(Guid.Parse("886313e1-3b8a-5372-9b90-0c9aee199e5d"), PlaceIds.UuidV5(PlaceIds.DnsNamespace, "python.org"));
 
     private static PlaceImportRow Row(string category, params string[] tags) =>
-        new(2, "prod_r_x", "Quán", "1 Lê Lợi", 10.7m, 106.7m, category, tags, null, null, null, null, []);
+        new(2, "prod_r_x", "Quán", "1 Lê Lợi", 10.7m, 106.7m, category, tags, null, null, null, null, [], "prod_r");
 
     [Theory]
     [InlineData("restaurant", "Nhà hàng")]

@@ -7,7 +7,7 @@ Rà ngày 15/11/2026 trên `web/` (web người dùng) và `admin/` (web quản 
 **Chưa có** = chưa có màn hình (API backend đã có, trừ khi ghi khác).
 
 **Điều hướng của `web/`:** không dùng router; `src/routing.ts` đọc và ghi hash, `App.tsx` đổi màn hình theo đó: `#home` (mặc định),
-`#places`, `#place/<id>`, `#itinerary` (cũng `#recommend`), `#profile`, `#auth` hoặc `#login`, `#register`. Hoàn tất hồ sơ và đồng ý
+`#places`, `#place/<id>`, `#plan/<id>`, `#itinerary` (cũng `#recommend`), `#profile`, `#auth` hoặc `#login`, `#register`. Hoàn tất hồ sơ và đồng ý
 chính sách mới hiện tự động sau khi đăng nhập (`OnboardingPage`), không có route riêng.
 
 **E2E:** `web/e2e/*.spec.ts` (Playwright), chạy `npm run e2e` trong `web/`: tự bật API local (Development) và bản build qua
@@ -22,14 +22,14 @@ không cần màn hình nên không đếm.
 | --- | --- | --- | --- | --- |
 | UC-ACC (7) | 2 | 2 | 3 | Thiếu rút đồng ý, tự khóa, xóa tài khoản |
 | UC-PLC (9) | 2 | 1 | 6 | Phía Shop và phía duyệt chưa có gì |
-| UC-AI (7, không tính UC-AI-07 định kỳ) | 0 | 3 | 4 | AI gợi ý, tạo plan có; quản lý plan còn thiếu; gói, chat AI chưa |
+| UC-AI (7, không tính UC-AI-07 định kỳ) | 1 | 2 | 4 | Quản lý plan có; AI gợi ý, tạo plan một phần; gói, chat AI chưa |
 | UC-SOC (11) | 0 | 0 | 11 | Chưa có bảng tin; chỉ hiện review trong chi tiết quán |
 | UC-MAT (12) | 0 | 0 | 12 | Chưa có ghép đôi, Couple, kết nối, follow, chặn, tìm người |
 | UC-MSG (4) | 0 | 0 | 4 | Chưa có nhắn tin, chưa nối SignalR |
 | UC-BKG (5, không tính UC-BKG-06 định kỳ) | 0 | 0 | 5 | Chưa có đặt chỗ |
 | UC-MOD (7, không tính UC-MOD-08 định kỳ) | 1 | 0 | 6 | Có màn hình giới hạn và kháng nghị; chưa có báo cáo, phía Staff |
 | UC-ADM (4) | 0 | 0 | 4 | `admin/` mới có khung menu và danh sách địa điểm; chưa deploy |
-| **Tổng (66)** | **5** | **6** | **55** | |
+| **Tổng (66)** | **6** | **5** | **55** | |
 
 ## Bản đồ hiện có
 
@@ -41,6 +41,9 @@ không cần màn hình nên không đếm.
   "Tìm trong khu vực này" lọc theo khung bản đồ) và `#place/<id>` (một quán). Marker là `circleMarker` (SVG), popup dựng bằng DOM:
   không cần ảnh marker, không chèn HTML từ dữ liệu quán.
 - Ô bản đồ của cả ba lấy từ `server.arcgisonline.com` (Esri), lỗi thì chuyển sang `tile.openstreetmap.fr` (OSM HOT); CSP đã cho phép.
+- Góc cả ba bản đồ luôn ghi "© OpenStreetMap contributors" (BR-PLC-22, `components/map/attribution.ts`), không phụ thuộc nguồn ô
+  bản đồ. Trang `#place/<id>` của quán có `dataProvider = osm` (cột `places.data_provider`, ERD bản 14) ghi thêm "Dữ liệu quán:
+  © OpenStreetMap contributors"; e2e `e2e/osm-attribution.spec.ts`.
 - **UC-PLC-01 đã có màn hình** (`#places`, `#place/<id>`): Guest xem được; lọc theo từ khóa, danh mục, tag (quán có tất cả tag đã
   chọn), khoảng giá; danh sách và bản đồ đồng bộ (điện thoại chuyển qua lại); chi tiết quán có ảnh, giờ mở, giá, tag, Shop, review,
   nút lưu, nút chỉ đường. `FilterBar` viết lại theo dữ liệu từ `GET /api/categories`, `GET /api/place-tags`.
@@ -61,7 +64,7 @@ Trong mỗi nhóm, use case xếp theo thứ tự nên làm.
 | UC-PLC-03 | Lưu địa điểm | Có | Nút lưu ở `#place/<id>` và `#itinerary`; tab "Yêu thích" ở `#profile` | `GET`, `PUT`, `DELETE /api/me/saved-places` | Nút lưu trong `DetailModal` của trang chủ |
 | UC-AI-01 | AI gợi ý địa điểm | Một phần | `#itinerary` (`ItineraryPlanner`) | `POST /api/ai/place-suggestions`, `GET /api/ai/quota` | Khu vực chọn theo quận cố định (`data/hcmLocations.ts`), chưa chọn trên bản đồ |
 | UC-AI-02 | AI tạo plan hẹn hò | Một phần | `#itinerary` (`ItineraryPlanner`, `ItineraryMap`) | `POST /api/ai/plans`; lưu bằng `POST /api/plans` | Chọn plan cho Couple (`forCouple`) |
-| UC-AI-03 | Quản lý plan | Một phần | Tab "Lịch trình" ở `#profile` | `GET /api/plans?scope=mine`, `GET`, `DELETE /api/plans/{id}` | Sửa chặng, giờ, ghi chú, thứ tự (`PATCH`, `PUT .../items`); plan chung Couple (`scope=couple`); chia sẻ lên tường; đặt chỗ từ chặng |
+| UC-AI-03 | Quản lý plan | Có | Tab "Lịch trình đã lưu" ở `#profile` (plan cá nhân và plan chung Couple; nhãn plan chung, đã chia sẻ, chỉ xem) → `#plan/<id>` (`PlanPage`: tên, ngày, chặng, bản đồ) | `GET /api/plans`, `GET`, `PATCH`, `DELETE /api/plans/{id}`; `POST`, `PATCH`, `DELETE /api/plans/{id}/items`, `PUT .../items/order`; tìm quán `GET /api/places?q=` | Sửa giờ, ghi chú, đổi quán, thứ tự, thêm, xóa chặng; chia sẻ chỉ người tạo (BR-AI-16); Couple kết thúc thì chỉ xem (BR-AI-17); chặng có đơn không đổi quán, không xóa (BR-BKG-10). Đặt chỗ từ chặng chờ UC-BKG-01. e2e `e2e/plans.spec.ts` |
 | UC-ACC-04 | Cập nhật hồ sơ | Một phần | `#profile` | `GET /api/me`, `PATCH /api/me/profile` | Chỉ sửa giới thiệu và ảnh đại diện (ô URL, biến tên là `editPhone`); thiếu sở thích, giới tính muốn tìm, số điện thoại; tải ảnh chờ S3 |
 | UC-ACC-03 | Quên mật khẩu | Một phần | `#login` → "Quên mật khẩu?" | Cognito (`resetPassword`) | Chỉ khi bật Cognito (Demo ẩn nút); chỉ qua email |
 | UC-MOD-06 | Gửi kháng nghị (màn hình giới hạn) | Có | Tự hiện khi tài khoản `suspended`, `banned` (`RestrictedPage`), mọi route khác bị thay | `POST /api/me/sign-in` (`restriction`), `GET /api/me/sanctions`, `POST /api/me/sanctions/{id}/appeals` | Bị khóa giữa lúc dùng: API trả `ACC_RESTRICTED` thì tự chuyển sang màn hình này. e2e `e2e/restricted.spec.ts` |

@@ -53,6 +53,51 @@ public class PlaceImportParserTests
         Assert.Contains(errors.Single(e => e.Line == 9).Errors, m => m.Contains("URL"));
     }
 
+    private const string Header = "external_id,name,address,lat,lng,category";
+
+    private static (IReadOnlyList<PlaceImportRow> Rows, IReadOnlyList<PlaceImportError> Errors) ParseIds(params string[] ids) =>
+        PlaceImportParser.Parse(Header + "\n" + string.Join("\n", ids.Select(id => $"{id},Quán,1 Đường A,10.7,106.7,Cà phê")) + "\n");
+
+    /// <summary>ERD bản 14: không có cột data_provider thì suy từ tiền tố đầy đủ của external_id.</summary>
+    [Fact]
+    public void Data_provider_derived_from_full_external_id_prefix()
+    {
+        var (rows, errors) = ParseIds("osm_10771425770", "prod_r_005870abd55c", "pilot_p_41eb5f3d1e1a");
+        Assert.Empty(errors);
+        Assert.Equal(["osm", "prod_r", "pilot_p"], rows.Select(r => r.DataProvider));
+    }
+
+    /// <summary>Tiền tố lạ (kể cả gần giống, hoặc chỉ có tiền tố) thì báo lỗi dòng, không đoán.</summary>
+    [Theory]
+    [InlineData("prod_005870abd55c")]
+    [InlineData("pilot_41eb5f3d1e1a")]
+    [InlineData("osmx_1")]
+    [InlineData("OSM_1")]
+    [InlineData("osm_")]
+    [InlineData("google_123")]
+    public void Unknown_external_id_prefix_is_row_error(string id)
+    {
+        var (rows, errors) = ParseIds(id);
+        Assert.Empty(rows);
+        Assert.Contains(errors.Single().Errors, m => m.StartsWith("Không xác định được nguồn dữ liệu") && m.Contains("data_provider"));
+    }
+
+    /// <summary>Cột data_provider có giá trị thì dùng giá trị đó (chữ thường), kể cả khi tiền tố external_id gợi ý nguồn khác.</summary>
+    [Fact]
+    public void Data_provider_column_wins_and_is_validated()
+    {
+        var (rows, errors) = PlaceImportParser.Parse(
+            Header + ",data_provider\n"
+            + "google_1,Quán,1 Đường A,10.7,106.7,Cà phê,Google_Maps\n"
+            + "osm_2,Quán,1 Đường A,10.7,106.7,Cà phê,prod_r\n"
+            + "osm_3,Quán,1 Đường A,10.7,106.7,Cà phê,\n"
+            + "x_4,Quán,1 Đường A,10.7,106.7,Cà phê,có dấu\n"
+            + $"x_5,Quán,1 Đường A,10.7,106.7,Cà phê,{new string('a', 51)}\n");
+        Assert.Equal(["google_maps", "prod_r", "osm"], rows.Select(r => r.DataProvider));
+        Assert.Equal([5, 6], errors.Select(e => e.Line));
+        Assert.All(errors, e => Assert.Contains(e.Errors, m => m.StartsWith("data_provider")));
+    }
+
     [Fact]
     public void Missing_required_column_rejects_whole_file() =>
         Assert.Contains("lat", Assert.Throws<FormatException>(() => PlaceImportParser.Parse("external_id,name,address,lng,category\nx,a,b,1,c\n")).Message);
