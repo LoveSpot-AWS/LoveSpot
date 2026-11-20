@@ -54,14 +54,16 @@ Model ngôn ngữ (OpenRouter, Bedrock) do `AI_service` gọi, backend không g�
 - **Gợi ý dự phòng (BR-AI-15, 20/11/2026):** khi model ngôn ngữ quá tải hoặc hết hạn mức (OpenRouter 429, hết thời gian, lỗi) mà
   `AI_service` vẫn trả kết quả xếp hạng theo điểm (TOPSIS), response ghi thêm:
   - `fallback` (bool, tùy chọn, mặc định `false`): `true` khi kết quả là dự phòng;
-  - `fallback_reason` (string, tùy chọn): lý do ngắn, ví dụ `openrouter_429`, `llm_timeout`, `llm_error`, `invalid_llm_output`.
+  - `fallback_reason` (string, tùy chọn): lý do ngắn, ví dụ `llm_rate_limited`, `llm_timeout`, `llm_unavailable`, `llm_invalid_plan`.
     Không ghi khóa, không ghi nội dung prompt hay câu trả lời của model.
 
   Backend (`HttpAiClient`) đọc hai trường này. `fallback = true`: vẫn trả 200 kèm kết quả và `fallback: true` cho web, lưu
   `ai_requests` (BR-AI-05) với `response` có `"fallback": true` và `"fallback_reason"` để thống kê (không thêm cột). Thiếu trường
   thì coi là `false` (tương thích bản `AI_service` cũ). Web hiện một dòng nhỏ "Gợi ý cơ bản do AI đang quá tải."
-- **Chưa có model ngôn ngữ** (không đặt `OPENROUTER_API_KEY`, chế độ TOPSIS cố định khi test): không phải dự phòng do quá tải,
-  `AI_service` không đặt `fallback = true`.
+- **Chưa có model ngôn ngữ** (không đặt `OPENROUTER_API_KEY`, chế độ TOPSIS cố định khi test): `AI_service` từ `04ce8b2` vẫn trả
+  `fallback = true`, `fallback_reason = "llm_unavailable"`, nên web hiện câu "AI đang quá tải" ở mọi lần gọi (chờ quyết định có
+  tách trường hợp này ra không). Lý do khác: `llm_rate_limited` (OpenRouter 429), `llm_timeout`, `llm_http_error`,
+  `llm_invalid_json`, `llm_invalid_plan`.
 - **Trường chưa dùng:** `district`, `anchor_venue_id`, `couple_budget`, `for_couple` (để PR sau).
 | (trống) | | Mọi lần gọi báo lỗi, người dùng nhận 503 `AI_UNAVAILABLE` |
 
