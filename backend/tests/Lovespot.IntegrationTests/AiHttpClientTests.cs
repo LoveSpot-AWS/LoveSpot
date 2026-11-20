@@ -83,7 +83,97 @@ public sealed class AiHttpClientTests(ApiFixture fixture) : IDisposable
         var places = r["places"].EnumerateArray().ToList();
         Assert.Equal([ids[0], ids[1]], places.Select(p => p.GetProperty("place").GetProperty("id").GetString()));
         Assert.Equal(["Lý do A", "Lý do B"], places.Select(p => p.GetProperty("reason").GetString()));
+        // AI_service bản cũ không gửi "fallback": coi là false, lần gọi có kết quả nên trừ lượt (BR-AI-15).
+        Assert.False(r["fallback"].GetBoolean());
         Assert.Equal(before + 1, await Used(m));
+    }
+
+    /// <summary>
+    /// BR-AI-15: mô hình ngôn ngữ quá tải hoặc hết hạn mức, AI_service trả gợi ý dự phòng kèm "fallback": true. Backend vẫn trả kết
+    /// quả (200, fallback = true), lưu ai_requests kèm cờ dự phòng (BR-AI-05) và không tính lượt.
+    /// </summary>
+    [Fact]
+    public async Task Suggestions_fallback_returns_result_without_using_quota()
+    {
+        var m = await MemberWithPlaces("aihttp-fallback");
+        var before = await Used(m);
+        _factory.Ai.Respond = (call, _) =>
+        {
+            var ids = CandidateIds(call);
+            return Task.FromResult(FakeAiService.Json(new
+            {
+                ai_provider = "topsis_fallback",
+                fallback = true,
+                fallback_reason = "openrouter_429",
+                places = new object[] { new { place_id = ids[0], rank = 1, reason = "Lý do dự phòng" } },
+            }));
+        };
+
+        var r = (await Post("/api/ai/place-suggestions", m, new { area = Area, limit = 5 })).Ok();
+
+        Assert.True(r["fallback"].GetBoolean());
+        Assert.Equal("Lý do dự phòng", Assert.Single(r["places"].EnumerateArray()).GetProperty("reason").GetString());
+        Assert.Equal(before, await Used(m));
+        Assert.Equal(before, r["quota"].GetProperty("used").GetInt32());
+        var stored = await StoredResponse(Guid.Parse(r["requestId"].GetString()!));
+        Assert.True(stored.GetProperty("fallback").GetBoolean());
+        Assert.Equal("openrouter_429", stored.GetProperty("fallback_reason").GetString());
+    }
+
+    [Fact]
+    public async Task Plan_fallback_returns_result_without_using_quota()
+    {
+        var m = await MemberWithPlaces("aihttp-plan-fallback");
+        var before = await Used(m);
+        var date = DateTime.UtcNow.AddDays(2).ToString("yyyy-MM-dd");
+        _factory.Ai.Respond = (call, _) =>
+        {
+            var ids = CandidateIds(call);
+            return Task.FromResult(FakeAiService.Json(new
+            {
+                title = "Lịch trình dự phòng",
+                fallback = true,
+                fallback_reason = "llm_timeout",
+                stops = new object[]
+                {
+                    new { order = 1, place_id = ids[0], start_time = "18:00", reason = "Chặng 1" },
+                    new { order = 2, place_id = ids[1], start_time = "19:30", reason = "Chặng 2" },
+                },
+            }));
+        };
+
+        var r = (await Post("/api/ai/plans", m, new { area = Area, planDate = date, stops = 2 })).Ok();
+
+        Assert.True(r["fallback"].GetBoolean());
+        Assert.Equal(2, r["items"].GetArrayLength());
+        Assert.Equal(before, await Used(m));
+        Assert.True((await StoredResponse(Guid.Parse(r["requestId"].GetString()!))).GetProperty("fallback").GetBoolean());
+    }
+
+    /// <summary>Hết lượt rồi thì không gọi AI nữa, kể cả khi các lần trước có lần dự phòng: lần dự phòng không làm mất lượt.</summary>
+    [Fact]
+    public async Task Fallback_calls_do_not_consume_quota_but_normal_calls_do()
+    {
+        var m = await MemberWithPlaces("aihttp-fallback-mix");
+        var before = await Used(m);
+        var fallback = true;
+        _factory.Ai.Respond = (call, _) => Task.FromResult(FakeAiService.Json(new
+        {
+            fallback,
+            places = new object[] { new { place_id = CandidateIds(call)[0], rank = 1, reason = "x" } },
+        }));
+
+        for (var i = 0; i < 3; i++)
+        {
+            (await Post("/api/ai/place-suggestions", m, new { area = Area })).Ok();
+        }
+
+        Assert.Equal(before, await Used(m));
+        fallback = false;
+        (await Post("/api/ai/place-suggestions", m, new { area = Area })).Ok();
+        Assert.Equal(before + 1, await Used(m));
+        Assert.Equal(4, await ApiClient.Count(
+            "select count(*) from ai_requests where user_id = @u and response is not null", ("u", m.Id)));
     }
 
     [Fact]

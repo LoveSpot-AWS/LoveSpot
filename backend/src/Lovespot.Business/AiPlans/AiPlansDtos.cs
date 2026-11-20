@@ -16,13 +16,19 @@ public sealed record AiPlaceDto(
 public sealed record SuggestedPlaceDto(AiPlaceDto Place, int Rank, string Reason);
 
 /// <param name="RequestId">Id lần gọi AI (ai_requests).</param>
-public sealed record PlaceSuggestionsDto(Guid RequestId, IReadOnlyList<SuggestedPlaceDto> Places, AiQuotaDto Quota);
+/// <param name="Fallback">
+/// BR-AI-15: true khi đây là gợi ý dự phòng (mô hình ngôn ngữ quá tải hoặc hết hạn mức): vẫn có kết quả nhưng không tính lượt.
+/// </param>
+public sealed record PlaceSuggestionsDto(
+    Guid RequestId, IReadOnlyList<SuggestedPlaceDto> Places, AiQuotaDto Quota, bool Fallback = false);
 
 public sealed record DraftItemDto(AiPlaceDto Place, TimeOnly StartTime, string Note);
 
 /// <param name="RequestId">Gửi lại trong POST /api/plans để plan được ghi là do AI tạo.</param>
+/// <param name="Fallback">Như <see cref="PlaceSuggestionsDto.Fallback"/> (BR-AI-15).</param>
 public sealed record PlanDraftDto(
-    Guid RequestId, string Title, DateOnly PlanDate, bool ForCouple, IReadOnlyList<DraftItemDto> Items, AiQuotaDto Quota);
+    Guid RequestId, string Title, DateOnly PlanDate, bool ForCouple, IReadOnlyList<DraftItemDto> Items, AiQuotaDto Quota,
+    bool Fallback = false);
 
 /// <param name="Status">Trạng thái đơn đặt chỗ đang hiệu lực của chặng (pending, confirmed, done, no_show).</param>
 public sealed record PlanItemBookingDto(Guid Id, string Status);

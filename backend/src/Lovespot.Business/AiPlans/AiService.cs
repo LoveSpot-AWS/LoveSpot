@@ -156,7 +156,7 @@ public sealed class AiService(
             .Select((p, i) => new SuggestedPlaceDto(
                 PlanMapper.ToPlaceDto(byId[p.PlaceId]), i + 1, AiReasonFallback.Resolve(p.Reason, byId[p.PlaceId], request.Area)))
             .ToList();
-        return new PlaceSuggestionsDto(row.Id, places, await QuotaAsync(caller, ct));
+        return new PlaceSuggestionsDto(row.Id, places, await QuotaAsync(caller, ct), result.Fallback);
     }
 
     /// <summary>
@@ -199,13 +199,15 @@ public sealed class AiService(
             .Select(s => new DraftItemDto(
                 PlanMapper.ToPlaceDto(byId[s.PlaceId]), s.StartTime, AiReasonFallback.Resolve(s.Reason, byId[s.PlaceId], request.Area)))
             .ToList();
-        return new PlanDraftDto(row.Id, result.Title, request.PlanDate, request.ForCouple, items, await QuotaAsync(caller, ct));
+        return new PlanDraftDto(
+            row.Id, result.Title, request.PlanDate, request.ForCouple, items, await QuotaAsync(caller, ct), result.Fallback);
     }
 
     /// <summary>
     /// Dưới khóa theo người dùng, hoặc theo IP đã băm với Guest (BR-AI-15, BR-AI-19): đếm lượt, gọi AI, lưu lần gọi;
     /// hai request đồng thời không vượt hạn mức. AI lỗi thì vẫn lưu với response trống (không tính lượt, BR-AI-05)
-    /// rồi trả 503 AI_UNAVAILABLE sau khi đã commit.
+    /// rồi trả 503 AI_UNAVAILABLE sau khi đã commit. AI trả gợi ý dự phòng (Fallback = true trong kết quả) thì response lưu
+    /// kèm "fallback": true, kết quả trả bình thường nhưng không tính lượt (IAiPlansRepository.CountAnsweredSinceAsync).
     /// </summary>
     private async Task<(AiRequest Row, TResult Result)> CallAsync<TRequest, TResult>(
         AiCaller caller,
@@ -240,6 +242,11 @@ public sealed class AiService(
                 result = answer;
                 row.Response = JsonSerializer.Serialize(answer, Json);
                 row.TokensUsed = tokens;
+                if (row.Response.Contains("\"fallback\":true", StringComparison.Ordinal))
+                {
+                    logger.LogInformation("AI trả gợi ý dự phòng cho {Caller}, không tính lượt (BR-AI-15).",
+                        caller.UserId?.ToString() ?? "Guest");
+                }
             }
             catch (AiServiceException ex)
             {

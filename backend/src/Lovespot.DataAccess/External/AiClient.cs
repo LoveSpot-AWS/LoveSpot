@@ -37,7 +37,13 @@ public sealed record AiPlaceSuggestionRequest(
 /// </summary>
 public sealed record AiPlaceChoice(Guid PlaceId, int Rank, string? Reason);
 
-public sealed record AiPlaceSuggestionResult(IReadOnlyList<AiPlaceChoice> Places, int? TokensUsed);
+/// <param name="Fallback">
+/// BR-AI-15: AI_service trả gợi ý dự phòng (xếp hạng theo điểm, không qua mô hình ngôn ngữ) vì mô hình quá tải hoặc hết hạn mức.
+/// Kết quả vẫn dùng được nhưng không tính lượt. Trường "fallback" thiếu trong JSON thì là false (AI_service bản cũ).
+/// </param>
+/// <param name="FallbackReason">Lý do dự phòng AI_service ghi kèm ("fallback_reason"), chỉ để lưu và phân tích.</param>
+public sealed record AiPlaceSuggestionResult(
+    IReadOnlyList<AiPlaceChoice> Places, int? TokensUsed, bool Fallback = false, string? FallbackReason = null);
 
 /// <param name="Stops">Số chặng cần tạo.</param>
 /// <param name="StartTime">Giờ bắt đầu chặng đầu tiên, giờ Việt Nam.</param>
@@ -54,7 +60,9 @@ public sealed record AiPlanRequest(
 /// <summary>Như <see cref="AiPlaceChoice"/>: chỉ đọc place_id, order, start_time, reason (BR-PLC-19, BR-PLC-21).</summary>
 public sealed record AiPlanStop(Guid PlaceId, int Order, TimeOnly StartTime, string? Reason);
 
-public sealed record AiPlanResult(string Title, IReadOnlyList<AiPlanStop> Stops, int? TokensUsed);
+/// <param name="Fallback">Như <see cref="AiPlaceSuggestionResult.Fallback"/> (BR-AI-15).</param>
+public sealed record AiPlanResult(
+    string Title, IReadOnlyList<AiPlanStop> Stops, int? TokensUsed, bool Fallback = false, string? FallbackReason = null);
 
 /// <summary>Dịch vụ AI không trả được kết quả (lỗi mạng, hết thời gian, trả lỗi, dữ liệu sai).</summary>
 public sealed class AiServiceException(string message, Exception? inner = null) : Exception(message, inner);
@@ -142,11 +150,18 @@ public sealed class HttpAiClient(HttpClient http) : IAiClient
 /// <summary>
 /// Bản giả lập, chỉ dùng ở Development (lớp API chặn ở môi trường khác). Chấm điểm mỗi ứng viên bằng số tag trùng sở thích
 /// (của cả hai người khi là Couple) và mức giá so với ngân sách, lý do theo mẫu câu. Ghi chú có chứa
-/// Ai:Fake:FailKeyword (mặc định "[ai-fail]") thì giả lập dịch vụ AI lỗi, để thử BR-AI-15.
+/// Ai:Fake:FailKeyword (mặc định "[ai-fail]") thì giả lập dịch vụ AI lỗi; có Ai:Fake:FallbackKeyword (mặc định "[ai-fallback]")
+/// thì giả lập gợi ý dự phòng khi mô hình quá tải. Cả hai để thử BR-AI-15.
 /// </summary>
 public sealed class FakeAiClient(IConfiguration configuration) : IAiClient
 {
     private string FailKeyword => configuration["Ai:Fake:FailKeyword"] ?? "[ai-fail]";
+    private string FallbackKeyword => configuration["Ai:Fake:FallbackKeyword"] ?? "[ai-fallback]";
+
+    private bool FallbackAsked(string? note) =>
+        note is not null && note.Contains(FallbackKeyword, StringComparison.OrdinalIgnoreCase);
+
+    private const string FakeFallbackReason = "giả lập mô hình quá tải";
 
     public Task<AiPlaceSuggestionResult> SuggestPlacesAsync(AiPlaceSuggestionRequest request, CancellationToken ct)
     {
@@ -155,7 +170,8 @@ public sealed class FakeAiClient(IConfiguration configuration) : IAiClient
             .Take(request.Limit)
             .Select((x, i) => new AiPlaceChoice(x.Place.Id, i + 1, Reason(x.Place, x.Matches, request.PartnerInterests.Count > 0)))
             .ToList();
-        return Task.FromResult(new AiPlaceSuggestionResult(ranked, null));
+        var fallback = FallbackAsked(request.Note);
+        return Task.FromResult(new AiPlaceSuggestionResult(ranked, null, fallback, fallback ? FakeFallbackReason : null));
     }
 
     public Task<AiPlanResult> GeneratePlanAsync(AiPlanRequest request, CancellationToken ct)
@@ -169,7 +185,8 @@ public sealed class FakeAiClient(IConfiguration configuration) : IAiClient
                 x.Place.Id, i + 1, request.StartTime.AddMinutes(90 * i), Reason(x.Place, x.Matches, request.PartnerInterests.Count > 0)))
             .ToList();
         var title = $"Hẹn hò ngày {request.PlanDate:dd/MM/yyyy}";
-        return Task.FromResult(new AiPlanResult(title, stops, null));
+        var fallback = FallbackAsked(request.Note);
+        return Task.FromResult(new AiPlanResult(title, stops, null, fallback, fallback ? FakeFallbackReason : null));
     }
 
     private void FailIfAsked(string? note)

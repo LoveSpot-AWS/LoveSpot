@@ -46,4 +46,20 @@ public sealed class AiGuestTests(ApiFixture fixture)
         Assert.Equal(before + 1, await ApiClient.Count("select count(*) from ai_requests where user_id is null"));
         Assert.Equal(await GuestQuota(), (await guest.Get("/api/ai/quota")).Ok()["remaining"].GetInt32());
     }
+
+    /// <summary>BR-AI-15: Guest nhận gợi ý dự phòng (mô hình quá tải) thì vẫn có kết quả, lần gọi được lưu, không tính lượt.</summary>
+    [Fact]
+    public async Task BR_AI_15_guest_fallback_returns_result_but_is_not_counted()
+    {
+        await EnsurePlace();
+        var guest = Guest();
+        var before = await ApiClient.Count("select count(*) from ai_requests where user_id is null and response is not null");
+
+        var r = (await guest.Post("/api/ai/place-suggestions", body: new { area = Area, note = "[ai-fallback]" })).Ok();
+
+        Assert.True(r["fallback"].GetBoolean());
+        Assert.NotEmpty(r["places"].EnumerateArray());
+        Assert.Equal(before + 1, await ApiClient.Count("select count(*) from ai_requests where user_id is null and response is not null"));
+        Assert.Equal(await GuestQuota(), (await guest.Get("/api/ai/quota")).Ok()["remaining"].GetInt32());
+    }
 }

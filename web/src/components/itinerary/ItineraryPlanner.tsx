@@ -34,6 +34,7 @@ import {
   generateItinerary,
   getAiQuota,
   aiErrorMessage,
+  AI_FALLBACK_NOTICE,
   AiQuota,
   ItineraryRequest,
   ItineraryData
@@ -155,6 +156,8 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
   const [interestOptions, setInterestOptions] = useState<Interest[]>([]);
   const [guestInterests, setGuestInterests] = useState<string[]>([]);
   const [aiQuota, setAiQuota] = useState<AiQuota | null>(null);
+  // BR-AI-15: lần gợi ý gần nhất là gợi ý dự phòng (không trừ lượt).
+  const [suggestionFallback, setSuggestionFallback] = useState<boolean>(false);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -309,6 +312,7 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
         interests: isAuthenticated ? undefined : guestInterests
       });
       setAiQuota(response.quota);
+      setSuggestionFallback(response.fallback);
       setRecommendations(response.restaurants);
       setFairnessScore(null);
       setHasSearched(true);
@@ -496,6 +500,11 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
         {/* Itinerary result display */}
         {itinerary && !isGeneratingItinerary && (
           <div ref={itineraryRef} className="space-y-6">
+            {itinerary.ai_fallback && (
+              <p role="status" data-testid="ai-fallback-notice" className="text-xs text-[#7A5E61] bg-[#FAF4F2] border border-[#EBDAD7] rounded-lg px-3 py-2">
+                {AI_FALLBACK_NOTICE}
+              </p>
+            )}
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[#EBDAD7]">
               <div>
                 <span className="text-[10px] font-mono uppercase tracking-widest text-[#B83E4D] font-bold block mb-1">
@@ -1137,6 +1146,11 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
         {/* BƯỚC 2: DANH SÁCH QUÁN GỢI Ý & GIỎ CHỌN QUÁN            */}
         {/* ======================================================= */}
         <div ref={resultsRef} className="scroll-mt-24">
+          {suggestionFallback && hasSearched && !isLoading && (
+            <p role="status" data-testid="ai-fallback-notice" className="text-xs text-[#7A5E61] bg-[#FAF4F2] border border-[#EBDAD7] rounded-lg px-3 py-2 mb-3">
+              {AI_FALLBACK_NOTICE}
+            </p>
+          )}
           {isLoading && (
             <div className="bg-white border border-[#EBDAD7] rounded-[20px] p-10 text-center my-8 shadow-xs">
               <Loader2 className="w-8 h-8 animate-spin text-[#B83E4D] mx-auto mb-3" />

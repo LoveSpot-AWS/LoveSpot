@@ -79,9 +79,12 @@ export function aiErrorMessage(err: unknown, fallback: string): string {
   return err.message;
 }
 
+/** BR-AI-15: AI trả gợi ý dự phòng (mô hình ngôn ngữ quá tải) thì vẫn có kết quả và không trừ lượt. */
+export const AI_FALLBACK_NOTICE = 'Gợi ý cơ bản do AI đang quá tải, bạn không bị trừ lượt.';
+
 export async function getRecommendations(
   request: RecommendationRequest
-): Promise<{ restaurants: Restaurant[]; requestId: string; quota: AiQuota }> {
+): Promise<{ restaurants: Restaurant[]; requestId: string; quota: AiQuota; fallback: boolean }> {
   const res = await api<Suggestions>('POST', '/api/ai/place-suggestions', {
     area: areaAround(request.latitude, request.longitude, request.radiusKm),
     budgetMax: request.coupleBudget > 0 ? Math.round(request.coupleBudget / 2) : null,
@@ -93,6 +96,7 @@ export async function getRecommendations(
   return {
     requestId: res.requestId,
     quota: res.quota as AiQuota,
+    fallback: Boolean(res.fallback),
     restaurants: res.places.map((s) =>
       aiPlaceToRestaurant(s.place, { rank: Number(s.rank), explanation: s.reason, category: s.place.category })
     )
@@ -161,6 +165,8 @@ export interface ItineraryData {
   itinerary_id: string;
   /** Id lần gọi AI, gửi kèm khi lưu plan (AiRequestId). */
   ai_request_id?: string;
+  /** BR-AI-15: lịch trình dự phòng do mô hình quá tải, không trừ lượt. */
+  ai_fallback?: boolean;
   title?: string;
   date?: string | null;
   start_time: string;
@@ -341,6 +347,7 @@ export async function generateItinerary(request: ItineraryRequest): Promise<Itin
 
   return buildItinerary(draft.requestId, draft.planDate, [anchorStop, ...others], {
     ai_request_id: draft.requestId,
+    ai_fallback: Boolean(draft.fallback),
     title: draft.title,
     requested_stops: stopsWanted
   });

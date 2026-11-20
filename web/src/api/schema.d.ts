@@ -8267,6 +8267,8 @@ export interface components {
             requestId: string;
             places: components["schemas"]["SuggestedPlaceDto"][];
             quota: components["schemas"]["AiQuotaDto"];
+            /** @default false */
+            fallback: boolean;
         };
         PlaceSummaryDto: {
             /** Format: uuid */
@@ -8300,6 +8302,8 @@ export interface components {
             forCouple: boolean;
             items: components["schemas"]["DraftItemDto"][];
             quota: components["schemas"]["AiQuotaDto"];
+            /** @default false */
+            fallback: boolean;
         };
         PlanDto: {
             /** Format: uuid */

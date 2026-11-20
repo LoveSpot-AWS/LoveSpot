@@ -39,8 +39,8 @@ Model ngôn ngữ (OpenRouter, Bedrock) do `AI_service` gọi, backend không g�
 
 | | Backend gửi | `AI_service` trả |
 | --- | --- | --- |
-| `POST v1/place-suggestions` | `user_interests`, `partner_interests`, `budget_max`, `note`, `limit`, `candidates[]` (`id`, `name`, `category`, `price_min`, `price_max`, `lat`, `lng`, `tags`) | `places[]` (`place_id`, `rank`, `reason`, kèm trường thêm backend bỏ qua), `tokens_used` |
-| `POST v1/date-plans` | `plan_date` (`yyyy-MM-dd`), `start_time` (`HH:mm:ss`), `stops`, sở thích, `budget_max`, `note`, `candidates[]` | `title`, `stops[]` (`order`, `place_id`, `start_time` dạng `HH:mm`, `reason`), `tokens_used` |
+| `POST v1/place-suggestions` | `user_interests`, `partner_interests`, `budget_max`, `note`, `limit`, `candidates[]` (`id`, `name`, `category`, `price_min`, `price_max`, `lat`, `lng`, `tags`) | `places[]` (`place_id`, `rank`, `reason`, kèm trường thêm backend bỏ qua), `tokens_used`, `fallback`, `fallback_reason` |
+| `POST v1/date-plans` | `plan_date` (`yyyy-MM-dd`), `start_time` (`HH:mm:ss`), `stops`, sở thích, `budget_max`, `note`, `candidates[]` | `title`, `stops[]` (`order`, `place_id`, `start_time` dạng `HH:mm`, `reason`), `tokens_used`, `fallback`, `fallback_reason` |
 | `GET health` | | Trạng thái, số quán; dùng làm healthcheck của container |
 
 - **Id ứng viên:** `id` là `Place.Id`. Địa điểm nạp từ seed của `AI_service` có `Place.Id` = UUID v5 của `external_id`
@@ -48,8 +48,19 @@ Model ngôn ngữ (OpenRouter, Bedrock) do `AI_service` gọi, backend không g�
   được điểm, review nội bộ của quán. Quán tạo trong Lovespot (đề xuất, Shop) có id UUID v7: `AI_service` xếp hạng bằng giá trị trung tính.
 - **Khóa:** header `X-Api-Key` = `Ai:ApiKey`; phía `AI_service` là biến `AI_SERVICE_API_KEY`. Ngoài Development thiếu khóa thì
   backend từ chối khởi động.
-- **Lỗi:** mã HTTP khác 2xx (422, 401, 500…), hết thời gian, mất kết nối, JSON sai đều là `AiServiceException` (mục 6). Khi model
-  ngôn ngữ lỗi hoặc không có khóa, `AI_service` tự dùng TOPSIS và vẫn trả 200: lần đó tính lượt như bình thường (có kết quả).
+- **Lỗi:** mã HTTP khác 2xx (422, 401, 500…), hết thời gian, mất kết nối, JSON sai đều là `AiServiceException` (mục 6).
+- **Gợi ý dự phòng (BR-AI-15, 20/11/2026):** khi model ngôn ngữ quá tải hoặc hết hạn mức (OpenRouter 429, hết thời gian, lỗi) mà
+  `AI_service` vẫn trả kết quả xếp hạng theo điểm (TOPSIS), response ghi thêm:
+  - `fallback` (bool, tùy chọn, mặc định `false`): `true` khi kết quả là dự phòng;
+  - `fallback_reason` (string, tùy chọn): lý do ngắn, ví dụ `openrouter_429`, `llm_timeout`, `llm_error`, `invalid_llm_output`.
+    Không ghi khóa, không ghi nội dung prompt hay câu trả lời của model.
+
+  Backend (`HttpAiClient`) đọc hai trường này. `fallback = true`: vẫn trả 200 kèm kết quả và `fallback: true` cho web, lưu
+  `ai_requests` (BR-AI-05) với `response` có `"fallback": true`, **không** tính vào lượt mỗi ngày (Member và Guest). Thiếu trường
+  thì coi là `false` (tương thích bản `AI_service` hiện tại), lần đó tính lượt như bình thường. Web hiện một dòng nhỏ "Gợi ý cơ
+  bản do AI đang quá tải, bạn không bị trừ lượt."
+- **Chưa có model ngôn ngữ** (không đặt `OPENROUTER_API_KEY`, chế độ TOPSIS cố định khi test): không phải dự phòng do quá tải,
+  `AI_service` không đặt `fallback = true`; lần đó tính lượt.
 - **Trường chưa dùng:** `district`, `anchor_venue_id`, `couple_budget`, `for_couple` (để PR sau).
 | (trống) | | Mọi lần gọi báo lỗi, người dùng nhận 503 `AI_UNAVAILABLE` |
 
@@ -157,12 +168,14 @@ Model ngôn ngữ (OpenRouter, Bedrock) do `AI_service` gọi, backend không g�
 
 ## 6. Lỗi
 
-Model không trả lời, hết thời gian, JSON sai schema, hoặc không còn kết quả hợp lệ sau bước 4: `IAiClient` ném
-`AiServiceException`, người dùng nhận 503 `AI_UNAVAILABLE` và không bị trừ lượt (BR-AI-15). Không ghi nội dung prompt hay câu
-trả lời vào log.
+`AI_service` không trả lời, hết thời gian (`Ai:TimeoutSeconds`), trả mã lỗi, JSON sai schema, hoặc không còn kết quả hợp lệ sau
+bước 4: `IAiClient` ném `AiServiceException`, người dùng nhận 503 `AI_UNAVAILABLE` và không bị trừ lượt (BR-AI-15). `AI_service` trả
+gợi ý dự phòng (`fallback = true`, mục 2a) không phải lỗi: người dùng nhận kết quả, không bị trừ lượt. Không ghi nội dung prompt hay
+câu trả lời vào log.
 
 ## 7. Bản giả lập
 
 `Ai:Client = Fake` không gọi model. Bản này chấm điểm theo số tag và danh mục trùng sở thích, rồi theo mức giá so với ngân sách;
-lý do theo mẫu câu; các chặng cách nhau 90 phút. Ghi chú có chứa `[ai-fail]` thì giả lập AI lỗi. Chỉ chạy ở Development, hoặc
+lý do theo mẫu câu; các chặng cách nhau 90 phút. Ghi chú có chứa `[ai-fail]` thì giả lập AI lỗi; có `[ai-fallback]` thì giả lập
+gợi ý dự phòng (`fallback = true`, BR-AI-15). Chỉ chạy ở Development, hoặc
 Staging đang bật chế độ Demo; môi trường khác thì backend từ chối khởi động.
