@@ -63,6 +63,8 @@ class PlaceSuggestionsResponse(BaseModel):
     ai_provider: str = "topsis_fallback"
     places: List[SuggestedPlaceItem]
     tokens_used: Optional[int] = None
+    fallback: bool = False
+    fallback_reason: Optional[str] = None
 
     model_config = {"populate_by_name": True}
 
@@ -132,5 +134,7 @@ class PlanGenerationResponse(BaseModel):
         "chưa tính lưu lượng giao thông thời gian thực."
     )
     tokens_used: Optional[int] = None
+    fallback: bool = False
+    fallback_reason: Optional[str] = None
 
     model_config = {"populate_by_name": True}

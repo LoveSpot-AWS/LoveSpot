@@ -28,4 +28,3 @@ __all__ = [
     "generate_fallback_suggestion_reasons",
     "generate_fallback_plan",
 ]
-

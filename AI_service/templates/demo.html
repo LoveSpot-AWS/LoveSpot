@@ -38,7 +38,7 @@
 
     .panel { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); margin-bottom: 24px; }
     .panel-title { font-size: 16px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; color: #881337; }
-    
+
     .form-group { margin-bottom: 16px; }
     label { display: block; font-size: 13px; font-weight: 600; color: var(--text-main); margin-bottom: 6px; }
     select, input, textarea { width: 100%; padding: 10px 14px; border: 1px solid var(--border-color); border-radius: 10px; font-size: 14px; color: var(--text-main); background: #FAF7F2; outline: none; transition: all 0.2s; }
@@ -63,7 +63,7 @@
     .place-card { background: #FFFFFF; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px; margin-bottom: 14px; transition: all 0.2s; position: relative; }
     .place-card:hover { border-color: #F43F5E; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.06); }
     .place-card.neighbor { background: #FFFDF5; border-left: 4px solid #F59E0B; }
-    
+
     .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
     .place-rank { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; background: #FFE4E6; color: #BE123C; font-weight: 700; font-size: 13px; border-radius: 8px; margin-right: 8px; }
     .place-name { font-size: 16px; font-weight: 700; color: var(--text-main); }
@@ -76,7 +76,7 @@
 
     .place-meta { font-size: 13px; color: var(--text-muted); margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 12px; }
     .place-reason { font-size: 13.5px; color: #4B5563; background: #FAF6F0; padding: 10px 12px; border-radius: 8px; border-left: 3px solid #E11D48; margin-bottom: 12px; }
-    
+
     .btn-anchor { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 12px; font-weight: 600; border-radius: 8px; background: #FFF1F2; color: #E11D48; border: 1px solid #FECDD3; cursor: pointer; }
     .btn-anchor:hover { background: #FFE4E6; }
     .btn-anchor.selected { background: #E11D48; color: #FFF; border-color: #E11D48; }
@@ -89,7 +89,7 @@
     .timeline-time { font-size: 13px; font-weight: 700; color: #BE123C; margin-bottom: 4px; }
     .timeline-content { background: #FFF; border: 1px solid var(--border-color); border-radius: 12px; padding: 14px; }
     .transit-indicator { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #D97706; background: #FEF3C7; padding: 6px 12px; border-radius: 8px; margin: 12px 0; font-weight: 600; width: fit-content; }
-    
+
     .disclaimer-box { background: #F8FAFC; border: 1px solid #E2E8F0; padding: 12px; border-radius: 8px; font-size: 12px; color: #64748B; margin-top: 16px; }
     .loading-spinner { display: none; text-align: center; padding: 40px; color: var(--primary); font-weight: 600; }
   </style>
@@ -104,8 +104,11 @@
           <p>Local AI Service Engine & Warm Light Verification Interface</p>
         </div>
       </div>
-      <div id="healthBadge" class="badge-status">
-        Đang nạp 3.030 địa điểm GPS...
+      <div style="display:flex; align-items:center; gap:12px;">
+        <input type="password" id="apiKeyInput" placeholder="X-Api-Key (nếu bật bảo mật)" style="padding:6px 12px; font-size:12px; width:180px; border-radius:8px; border:1px solid var(--border-color); background:#FFF;">
+        <div id="healthBadge" class="badge-status">
+          Đang nạp 3.030 địa điểm GPS...
+        </div>
       </div>
     </header>
 
@@ -286,11 +289,19 @@
           limit: 10
         };
 
+        const apiKey = document.getElementById('apiKeyInput')?.value?.trim();
+        const headers = {'Content-Type': 'application/json'};
+        if (apiKey) headers['X-Api-Key'] = apiKey;
+
         const res = await fetch('/v1/place-suggestions', {
           method: 'POST',
-          headers: {'Content-Type': 'application/json'},
+          headers: headers,
           body: JSON.stringify(payload)
         });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.detail || `HTTP ${res.status}`);
+        }
         const data = await res.json();
 
         renderPlaces(data);
@@ -326,8 +337,8 @@
         const card = document.createElement('div');
         card.className = `place-card ${p.is_neighbor_district ? 'neighbor' : ''}`;
 
-        const priceText = (p.price_min && p.price_max) 
-          ? `${p.price_min.toLocaleString()}đ - ${p.price_max.toLocaleString()}đ` 
+        const priceText = (p.price_min && p.price_max)
+          ? `${p.price_min.toLocaleString()}đ - ${p.price_max.toLocaleString()}đ`
           : 'Chưa cập nhật giá';
 
         const originBadgeClass = p.source_origin === 'production_foody' ? 'badge-foody' : 'badge-osm';
@@ -351,7 +362,6 @@
           <div class="place-meta">
             <span>🏠 ${p.address || 'Đang cập nhật địa chỉ'}</span>
             <span>💰 ${priceText}</span>
-            ${p.rating ? `<span>⭐ ${(p.rating).toFixed(1)}/10 (${p.review_count} đánh giá)</span>` : ''}
           </div>
           <div class="place-reason">
             💡 <strong>Lý do gợi ý:</strong> ${p.reason}
@@ -399,11 +409,19 @@
           user_interests: interests
         };
 
+        const apiKey = document.getElementById('apiKeyInput')?.value?.trim();
+        const headers = {'Content-Type': 'application/json'};
+        if (apiKey) headers['X-Api-Key'] = apiKey;
+
         const res = await fetch('/v1/date-plans', {
           method: 'POST',
-          headers: {'Content-Type': 'application/json'},
+          headers: headers,
           body: JSON.stringify(payload)
         });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.detail || `HTTP ${res.status}`);
+        }
         const data = await res.json();
         renderPlan(data);
       } catch (e) {
@@ -458,4 +476,3 @@
   </script>
 </body>
 </html>
-

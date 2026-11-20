@@ -89,4 +89,3 @@ def test_opening_hours_honesty():
         v_info = service.retriever.get_venue_by_id(stop.venue_id) or {}
         has_hours = bool(v_info.get("has_opening_hours", False))
         assert stop.is_hours_verified == has_hours
-

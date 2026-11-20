@@ -19,4 +19,3 @@ __all__ = [
     "rank_venues_topsis",
     "run_topsis",
 ]
-

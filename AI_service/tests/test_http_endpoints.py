@@ -1,29 +1,28 @@
-"""HTTP Integration Tests for LoveSpot FastAPI Service.
-
-Tests real HTTP request/response flows using Starlette TestClient (ASGI HTTP harness)
-and verifies complete contract compatibility with LoveSpot Backend:
-- GET  /health
-- POST /v1/place-suggestions (District 1 and Can Gio, budget handling, UUID v5)
-- POST /v1/date-plans (Multi-stop date itinerary anchored at chosen venue)
-- Fallback to TOPSIS when Gemini API key is not configured
-"""
+"""Integration tests for LoveSpot FastAPI HTTP endpoints."""
+import os
 import sys
 import uuid
 from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-# Ensure AI_service root is on sys.path
+# Add parent directory to sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import config
+import main
 from main import app
 
 
 @pytest.fixture(scope="module")
 def client():
-    """Create test HTTP client with preloaded datasets."""
+    """Create test HTTP client with preloaded datasets and test auth key."""
+    old_key = getattr(config, "AI_SERVICE_API_KEY", "")
+    config.AI_SERVICE_API_KEY = "test_secure_key_123"
     with TestClient(app) as test_client:
+        test_client.headers.update({"X-Api-Key": "test_secure_key_123"})
         yield test_client
+    config.AI_SERVICE_API_KEY = old_key
 
 
 def test_http_health_check(client):
@@ -34,10 +33,12 @@ def test_http_health_check(client):
     data = response.json()
     assert data["status"] == "healthy"
     assert data["service"] == "LoveSpot AI_service"
-    assert data["model_configured"] == "nvidia/nemotron-3.5-super-vl:free"
+    assert data["model_configured"] == "nvidia/nemotron-3.5-lightning:free"
     assert data["llm_provider"] == "openrouter"
-    assert data["total_venues"] == 3030
-    assert data["total_reviews"] == 20542
+    assert data["total_venues"] > 0
+    assert data["total_reviews"] > 0
+    assert data["total_venues"] == main.ai_service.retriever.total_venues
+    assert data["total_reviews"] == main.ai_service.retriever.total_reviews
     assert data["districts_covered"] == 22
     # Deprecated Gemini status must be False
     assert not data["gemini_api_available"]
@@ -62,7 +63,7 @@ def test_http_place_suggestions_district_1(client):
     assert data["total_found"] == 10
     # District 1 has >100 eligible venues, must not expand to neighbors
     assert not data["is_expanded_to_neighbors"]
-    assert data["ai_provider"] in ["nvidia/nemotron-3.5-super-vl:free", "topsis_fallback"]
+    assert data["ai_provider"] in ["nvidia/nemotron-3.5-lightning:free", "topsis_fallback"]
     assert len(data["places"]) == 10
 
     seen_ids = set()
@@ -143,7 +144,7 @@ def test_http_date_plans_generation(client):
         "plan_date": "2026-11-20",
         "start_time": "18:30",
         "stops": 3,
-        "note": "Ăn tối lãng mạn rồi cà phê yên tĩnh",
+        "note": "Ăn tối rồi cà phê",
         "interests": ["ẩm thực", "cà phê"]
     }
 
@@ -174,4 +175,3 @@ def test_http_date_plans_generation(client):
     stop3 = data["stops"][2]
     assert stop3["stop_order"] == 3
     assert stop3["venue_id"] != anchor_id
-

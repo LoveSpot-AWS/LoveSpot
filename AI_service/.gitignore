@@ -30,4 +30,3 @@ logs/
 data/*.csv
 data/*.zip
 data/postgres_import/
-

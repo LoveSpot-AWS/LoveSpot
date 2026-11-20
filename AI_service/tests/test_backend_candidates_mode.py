@@ -159,4 +159,3 @@ def test_generate_plan_with_backend_candidates():
     # Every stop place_id must belong to the candidates
     for s in resp.stops:
         assert s.place_id in candidate_guids
-

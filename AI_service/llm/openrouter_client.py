@@ -19,6 +19,12 @@ from config import (
     OPENROUTER_API_KEY,
     OPENROUTER_BASE_URL,
     FORBIDDEN_MODEL_KEYWORDS,
+    OPENROUTER_MAX_TOKENS,
+    OPENROUTER_REASONING_MAX_TOKENS,
+    OPENROUTER_TOTAL_DEADLINE_SECONDS,
+    OPENROUTER_CALL_TIMEOUT_SECONDS,
+    OPENROUTER_MAX_RETRIES,
+    OPENROUTER_RETRY_BACKOFF_SECONDS,
 )
 
 logger = logging.getLogger("lovespot.ai.openrouter")
@@ -34,15 +40,17 @@ class OpenRouterClient:
         base_url: Optional[str] = None,
         mock_mode: bool = False,
     ):
-        raw_key = api_key if api_key is not None else OPENROUTER_API_KEY
-        if not raw_key:
-            raw_key = os.environ.get("OPENROUTER_API_KEY", "")
+        if api_key is not None:
+            raw_key = api_key
+        else:
+            raw_key = OPENROUTER_API_KEY or os.environ.get("OPENROUTER_API_KEY", "")
         self.api_key = raw_key.strip()
 
         self.model_id = (model_id or DEFAULT_OPENROUTER_MODEL).strip()
         self.base_url = (base_url or OPENROUTER_BASE_URL).strip().rstrip("/")
         self.mock_mode = mock_mode
         self._mock_response_generator: Optional[Union[str, Callable[[str], str]]] = None
+        self.last_failure_reason: Optional[str] = None
 
         # Strict No-Google Policy Enforcement
         self._enforce_non_google_policy(self.model_id)
@@ -68,23 +76,54 @@ class OpenRouterClient:
         """Set a mock response or callable for unit and integration testing."""
         self.mock_mode = True
         self._mock_response_generator = response_or_callable
+        self.mock_failure_reason = None
+
+    def set_mock_failure(self, reason: str) -> None:
+        """Set a simulated failure reason for unit testing (e.g. llm_rate_limited, llm_timeout)."""
+        self.mock_mode = True
+        self._mock_response_generator = None
+        self.mock_failure_reason = reason
 
     def generate_text(
         self,
         prompt: str,
         system_instruction: Optional[str] = None,
-        timeout: float = 15.0,
+        timeout: Optional[float] = None,
     ) -> Optional[str]:
         """Generate text from OpenRouter. Returns raw string or None on failure to trigger fallback."""
+        self.last_failure_reason = None
         if self.mock_mode:
+            if getattr(self, "mock_failure_reason", None):
+                self.last_failure_reason = self.mock_failure_reason
+                return None
             if callable(self._mock_response_generator):
-                return self._mock_response_generator(prompt)
+                try:
+                    res = self._mock_response_generator(prompt)
+                    if res is None and self.last_failure_reason is None:
+                        self.last_failure_reason = "llm_unavailable"
+                    return res
+                except Exception as e:
+                    err_msg = str(e).lower()
+                    if "429" in err_msg or "rate limit" in err_msg:
+                        self.last_failure_reason = "llm_rate_limited"
+                    elif "timeout" in err_msg or "timed out" in err_msg or isinstance(e, TimeoutError):
+                        self.last_failure_reason = "llm_timeout"
+                    elif any(c in err_msg for c in ("500", "502", "503", "504", "http")):
+                        self.last_failure_reason = "llm_http_error"
+                    else:
+                        self.last_failure_reason = "llm_unavailable"
+                    return None
             elif isinstance(self._mock_response_generator, str):
                 return self._mock_response_generator
+            if self.last_failure_reason is None:
+                self.last_failure_reason = "llm_unavailable"
             return None
+
         if not self.is_available():
             logger.info("OpenRouter API key not configured or client unavailable. Using TOPSIS fallback.")
+            self.last_failure_reason = "llm_unavailable"
             return None
+
         messages: List[Dict[str, str]] = []
         if system_instruction:
             messages.append({"role": "system", "content": system_instruction})
@@ -93,9 +132,17 @@ class OpenRouterClient:
         payload: Dict[str, Any] = {
             "model": self.model_id,
             "messages": messages,
-            "temperature": 0.3,
-            "response_format": {"type": "json_object"},
+            "temperature": 0.2,
+            "max_tokens": OPENROUTER_MAX_TOKENS,
         }
+
+        # Control hidden reasoning tokens for reasoning models (e.g. Nemotron Lightning)
+        if OPENROUTER_REASONING_MAX_TOKENS is not None:
+            payload["reasoning"] = {"max_tokens": OPENROUTER_REASONING_MAX_TOKENS}
+
+        # Include response_format only when model natively supports it (avoid unlisted parameter on free endpoint)
+        if "nemotron" not in self.model_id.lower():
+            payload["response_format"] = {"type": "json_object"}
 
         headers = {
             "Authorization": f"Bearer {self.api_key}",
@@ -106,29 +153,79 @@ class OpenRouterClient:
 
         endpoint = f"{self.base_url}/chat/completions"
 
-        max_retries = 2
+        start_time = time.monotonic()
+        overall_deadline = start_time + OPENROUTER_TOTAL_DEADLINE_SECONDS
+        max_retries = OPENROUTER_MAX_RETRIES
+
         for attempt in range(max_retries + 1):
+            now = time.monotonic()
+            remaining_time = overall_deadline - now
+            if remaining_time <= 1.0:
+                logger.warning("Overall request deadline exceeded (%0.2fs remaining). Triggering fallback.", remaining_time)
+                self.last_failure_reason = "llm_timeout"
+                return None
+
+            # Enforce single call timeout limit
+            call_timeout = min(
+                timeout if timeout is not None else OPENROUTER_CALL_TIMEOUT_SECONDS,
+                OPENROUTER_CALL_TIMEOUT_SECONDS,
+                remaining_time
+            )
+
             try:
-                content = self._send_http_request(endpoint, headers, payload, timeout)
+                content = self._send_http_request(endpoint, headers, payload, call_timeout)
                 if content:
+                    self.last_failure_reason = None
                     return content
+                else:
+                    self.last_failure_reason = "llm_unavailable"
+                    return None
             except Exception as e:
                 err_msg = str(e)
-                if "429" in err_msg:
-                    if attempt < max_retries:
-                        sleep_s = 1.0 * (attempt + 1)
-                        logger.warning(f"OpenRouter rate limit (429) hit. Retrying in {sleep_s}s...")
-                        time.sleep(sleep_s)
+                err_lower = err_msg.lower()
+                is_timeout = (
+                    "timeout" in err_lower
+                    or "timed out" in err_lower
+                    or isinstance(e, (TimeoutError,))
+                )
+
+                if is_timeout:
+                    self.last_failure_reason = "llm_timeout"
+                    logger.warning("OpenRouter timeout (attempt %d/%d): %s", attempt + 1, max_retries + 1, err_msg[:100])
+                    # Only retry if sufficient time left
+                    now = time.monotonic()
+                    if attempt < max_retries and (overall_deadline - now) > (OPENROUTER_CALL_TIMEOUT_SECONDS + 1.0):
+                        time.sleep(OPENROUTER_RETRY_BACKOFF_SECONDS)
                         continue
+                    return None
+                elif "429" in err_msg:
+                    self.last_failure_reason = "llm_rate_limited"
+                    if attempt < max_retries:
+                        sleep_s = OPENROUTER_RETRY_BACKOFF_SECONDS * (attempt + 1)
+                        now = time.monotonic()
+                        if (overall_deadline - now) > (sleep_s + 2.0):
+                            logger.warning("OpenRouter 429 rate limit hit. Retrying in %0.1fs...", sleep_s)
+                            time.sleep(sleep_s)
+                            continue
+                        else:
+                            logger.warning("Insufficient deadline remaining to wait for 429 backoff.")
+                            return None
                     else:
-                        logger.warning("OpenRouter rate limit (429) exceeded maximum retries. Triggering fallback.")
+                        logger.warning("OpenRouter rate limit (429) exceeded retries. Triggering fallback.")
                         return None
                 elif "401" in err_msg or "403" in err_msg:
-                    logger.warning("OpenRouter authentication failed (401/403). Check OPENROUTER_API_KEY.")
+                    self.last_failure_reason = "llm_unavailable"
+                    logger.warning("OpenRouter auth failed (401/403).")
+                    return None
+                elif any(code in err_msg for code in ("500", "502", "503", "504", "HTTPStatusError")):
+                    self.last_failure_reason = "llm_http_error"
+                    logger.warning("OpenRouter HTTP server error: %s", err_msg[:120])
                     return None
                 else:
-                    logger.warning(f"OpenRouter request failed: {err_msg[:120]}. Triggering fallback.")
+                    self.last_failure_reason = "llm_http_error" if "http" in err_lower else "llm_unavailable"
+                    logger.warning("OpenRouter request failed: %s", err_msg[:120])
                     return None
+
         return None
     def _send_http_request(
         self,

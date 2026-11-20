@@ -10,10 +10,14 @@ Orchestrates the entire AI pipeline:
 7. Support for direct Backend candidates mode (matching C# Guid PlaceId 100%).
 8. Itinerary feasibility: dynamic transit time buffers, GPS verification, opening hours honesty.
 """
+import logging
+import time
 import uuid
 from typing import Any, Dict, List, Optional, Set, Tuple
 import pandas as pd
 import numpy as np
+
+logger = logging.getLogger("lovespot.ai.service")
 
 from config import DEFAULT_TOP_K, MAX_CANDIDATES_FOR_LLM
 from schemas import (
@@ -48,6 +52,9 @@ from llm.response_parser import (
     parse_and_validate_plan,
     generate_fallback_suggestion_reasons,
     generate_fallback_plan,
+    is_reason_compliant,
+    build_factual_reason_for_venue,
+    extract_json_from_text,
 )
 
 
@@ -76,6 +83,91 @@ def calculate_saigon_transit_buffer(
     return max(15, min(45, est_mins))
 
 
+class TimingProfile:
+    """Safe, lightweight timing profiler for AI_service request lifecycle.
+
+    Captures millisecond breakdown across:
+    - TOPSIS candidate selection & filtering
+    - Prompt assembly & context formatting
+    - OpenRouter LLM API network round-trip
+    - JSON extraction & response validation
+    - Response formatting & serialization
+
+    Security & Privacy:
+    - Zero PII, zero review text, zero authorization headers, zero API keys logged.
+    - Minimal CPU overhead (< 0.1ms).
+    """
+
+    def __init__(self, operation: str):
+        self.operation = operation
+        self.t_start = time.perf_counter()
+        self.t_topsis: float = 0.0
+        self.t_prompt: float = 0.0
+        self.t_llm: float = 0.0
+        self.t_val: float = 0.0
+        self.t_resp: float = 0.0
+
+    def mark_topsis(self):
+        self.t_topsis = time.perf_counter()
+
+    def mark_prompt(self):
+        self.t_prompt = time.perf_counter()
+
+    def mark_llm(self):
+        self.t_llm = time.perf_counter()
+
+    def mark_validation(self):
+        self.t_val = time.perf_counter()
+
+    def finish(
+        self,
+        llm_success: bool,
+        fallback_reason: Optional[str],
+        candidate_count: int
+    ) -> Dict[str, Any]:
+        self.t_resp = time.perf_counter()
+        t_top = self.t_topsis or self.t_start
+        t_prm = self.t_prompt or t_top
+        t_l = self.t_llm or t_prm
+        t_v = self.t_val or t_l
+
+        topsis_ms = max(0.0, (t_top - self.t_start) * 1000)
+        prompt_ms = max(0.0, (t_prm - t_top) * 1000)
+        llm_ms = max(0.0, (t_l - t_prm) * 1000)
+        val_ms = max(0.0, (t_v - t_l) * 1000)
+        resp_ms = max(0.0, (self.t_resp - t_v) * 1000)
+        total_ms = max(0.0, (self.t_resp - self.t_start) * 1000)
+
+        profile = {
+            "operation": self.operation,
+            "total_ms": round(total_ms, 2),
+            "topsis_ms": round(topsis_ms, 2),
+            "prompt_ms": round(prompt_ms, 2),
+            "llm_ms": round(llm_ms, 2),
+            "validation_ms": round(val_ms, 2),
+            "response_ms": round(resp_ms, 2),
+            "llm_success": llm_success,
+            "fallback": not llm_success,
+            "fallback_reason": fallback_reason,
+            "candidate_count": candidate_count,
+        }
+        logger.info(
+            "%s timing: total=%.2fms (topsis=%.2fms, prompt=%.2fms, llm=%.2fms, val=%.2fms, resp=%.2fms) | llm_used=%s fallback=%s reason=%s candidates=%d",
+            self.operation,
+            profile["total_ms"],
+            profile["topsis_ms"],
+            profile["prompt_ms"],
+            profile["llm_ms"],
+            profile["validation_ms"],
+            profile["response_ms"],
+            profile["llm_success"],
+            profile["fallback"],
+            profile["fallback_reason"],
+            profile["candidate_count"],
+        )
+        return profile
+
+
 class LoveSpotAiService:
     def __init__(
         self,
@@ -87,6 +179,7 @@ class LoveSpotAiService:
         self.llm_client = llm_client or gemini_client or OpenRouterClient()
         # Backward compatibility alias for tests or external callers
         self.gemini_client = self.llm_client
+        self._last_timing: Optional[Dict[str, Any]] = None
 
     def _resolve_target_location(
         self,
@@ -253,6 +346,7 @@ class LoveSpotAiService:
             )
 
         # --- STANDALONE / MASTER DATA MODE ---
+        profile = TimingProfile("place_suggestions")
         df_venues = self.retriever.df_venues
         if df_venues is None or df_venues.empty:
             return PlaceSuggestionsResponse(
@@ -299,7 +393,9 @@ class LoveSpotAiService:
             ranked_df = ranked_df[ranked_df["district"] == target_dist].reset_index(drop=True)
 
         candidate_pool = ranked_df.head(MAX_CANDIDATES_FOR_LLM).copy()
+        profile.mark_topsis()
         valid_ids: Set[str] = set(candidate_pool["venue_id"].astype(str))
+        candidate_lookup = {str(r["venue_id"]).strip(): r.to_dict() for _, r in candidate_pool.iterrows()}
 
         # Step 4: RAG Context Assembly
         candidate_dicts, formatted_context = build_candidate_context(
@@ -312,6 +408,7 @@ class LoveSpotAiService:
         # Step 5: OpenRouter / NVIDIA Nemotron LLM Re-Ranking or TOPSIS Fallback
         selected_items: List[dict] = []
         llm_success = False
+        fallback_reason: Optional[str] = None
 
         if self.llm_client.is_available() or self.llm_client.mock_mode:
             prompt = build_place_suggestion_prompt(
@@ -321,19 +418,35 @@ class LoveSpotAiService:
                 budget_per_person=budget_person,
                 limit=limit
             )
+            profile.mark_prompt()
             raw_text = self.llm_client.generate_text(
                 prompt=prompt,
                 system_instruction=SYSTEM_SUGGESTION_PROMPT
             )
+            profile.mark_llm()
             if raw_text:
                 parsed_items, is_valid = parse_and_validate_suggestions(
                     raw_response=raw_text,
                     valid_candidate_ids=valid_ids,
-                    target_count=limit
+                    target_count=limit,
+                    candidate_lookup=candidate_lookup
                 )
                 if is_valid:
                     selected_items = parsed_items
                     llm_success = True
+                    logger.info("Place suggestions successfully generated via LLM (%s)", self.llm_client.model_id)
+                else:
+                    if extract_json_from_text(raw_text) is None:
+                        fallback_reason = "llm_invalid_json"
+                    else:
+                        fallback_reason = "llm_invalid_plan"
+                    logger.warning("Place suggestions LLM validation failed. Fallback reason: %s", fallback_reason)
+            else:
+                fallback_reason = getattr(self.llm_client, "last_failure_reason", None) or "llm_unavailable"
+                logger.warning("Place suggestions LLM call returned empty/None. Fallback reason: %s", fallback_reason)
+        else:
+            fallback_reason = "llm_unavailable"
+            logger.info("OpenRouter not available or configured. Using TOPSIS fallback.")
 
         if not llm_success:
             # Deterministic fallback directly from TOPSIS rankings
@@ -341,6 +454,7 @@ class LoveSpotAiService:
                 ranked_candidates_df=candidate_pool,
                 limit=limit
             )
+        profile.mark_validation()
 
         # Step 6: Assemble Response Items with Metadata
         venue_lookup = {str(r["venue_id"]).strip(): r for _, r in candidate_pool.iterrows()}
@@ -354,9 +468,20 @@ class LoveSpotAiService:
 
             p_min = int(v_data["price_min"]) if pd.notna(v_data.get("price_min")) else None
             p_max = int(v_data["price_max"]) if pd.notna(v_data.get("price_max")) else None
-            r_val = float(v_data["rating_bayes"]) if pd.notna(v_data.get("rating_bayes")) else (
-                float(v_data["rating_raw"]) if pd.notna(v_data.get("rating_raw")) else None
-            )
+
+            # BR-PLC-19: External rating and review_count are strictly suppressed
+            # Only genuine native LoveSpot user reviews may populate these fields
+            src_origin = str(v_data.get("source_origin", "foody")).lower()
+            is_lovespot_native = src_origin in ("lovespot", "lovespot_user")
+            out_rating = float(v_data["rating"]) if is_lovespot_native and pd.notna(v_data.get("rating")) else None
+            out_review_count = int(v_data["review_count"]) if is_lovespot_native and pd.notna(v_data.get("review_count")) else 0
+
+            # BR-PLC-21: Enforce factual reasons without review-derived claims
+            reason_str = item["reason"]
+            v_name = str(v_data.get("name", ""))
+            if not is_reason_compliant(reason_str, v_name):
+                v_dict = v_data.to_dict() if hasattr(v_data, "to_dict") else dict(v_data)
+                reason_str = build_factual_reason_for_venue(v_dict)
 
             v_uuid = str(v_data.get("uuid", "")).strip()
             result_places.append(
@@ -372,10 +497,10 @@ class LoveSpotAiService:
                     longitude=float(v_data["longitude"]) if pd.notna(v_data.get("longitude")) else None,
                     price_min=p_min,
                     price_max=p_max,
-                    rating=r_val,
-                    review_count=int(v_data.get("review_count", 0)),
+                    rating=out_rating,
+                    review_count=out_review_count,
                     rank=int(item["rank"]),
-                    reason=item["reason"],
+                    reason=reason_str,
                     is_neighbor_district=bool(v_data.get("is_neighbor_district", False)),
                     source_origin=str(v_data.get("source_origin", "foody")),
                     is_price_available=bool(v_data.get("has_price", True)),
@@ -384,13 +509,17 @@ class LoveSpotAiService:
                 )
             )
 
+        self._last_timing = profile.finish(llm_success, fallback_reason, len(candidate_pool))
+        self._last_timing = profile.finish(llm_success, fallback_reason, len(candidate_pool))
         return PlaceSuggestionsResponse(
             request_id=req_id,
             total_found=len(result_places),
             requested_district=target_dist,
             is_expanded_to_neighbors=is_expanded,
             ai_provider=self.llm_client.model_id if llm_success else "topsis_fallback",
-            places=result_places
+            places=result_places,
+            fallback=not llm_success,
+            fallback_reason=None if llm_success else fallback_reason
         )
 
     def _suggest_places_from_candidates(
@@ -405,6 +534,7 @@ class LoveSpotAiService:
         combined_interests: Optional[List[str]]
     ) -> PlaceSuggestionsResponse:
         """Handle suggestion request using explicit Backend candidate objects (C# Guid compatibility)."""
+        profile = TimingProfile("candidate_place_suggestions")
         df_candidates = self._enrich_backend_candidates(request.candidates or [], target_dist)
         if df_candidates.empty:
             return PlaceSuggestionsResponse(
@@ -412,7 +542,9 @@ class LoveSpotAiService:
                 total_found=0,
                 requested_district=target_dist,
                 is_expanded_to_neighbors=False,
-                places=[]
+                places=[],
+                fallback=True,
+                fallback_reason="llm_unavailable"
             )
 
         # Deduplicate candidates physically
@@ -430,7 +562,9 @@ class LoveSpotAiService:
         )
 
         candidate_pool = ranked_df.head(MAX_CANDIDATES_FOR_LLM).copy()
+        profile.mark_topsis()
         valid_ids: Set[str] = set(candidate_pool["venue_id"].astype(str))
+        candidate_lookup = {str(r["venue_id"]).strip(): r.to_dict() for _, r in candidate_pool.iterrows()}
 
         candidate_dicts, formatted_context = build_candidate_context(
             candidates_df=candidate_pool,
@@ -441,6 +575,7 @@ class LoveSpotAiService:
 
         selected_items: List[dict] = []
         llm_success = False
+        fallback_reason: Optional[str] = None
 
         if self.llm_client.is_available() or self.llm_client.mock_mode:
             prompt = build_place_suggestion_prompt(
@@ -450,25 +585,42 @@ class LoveSpotAiService:
                 budget_per_person=budget_person,
                 limit=limit
             )
+            profile.mark_prompt()
             raw_text = self.llm_client.generate_text(
                 prompt=prompt,
                 system_instruction=SYSTEM_SUGGESTION_PROMPT
             )
+            profile.mark_llm()
             if raw_text:
                 parsed_items, is_valid = parse_and_validate_suggestions(
                     raw_response=raw_text,
                     valid_candidate_ids=valid_ids,
-                    target_count=limit
+                    target_count=limit,
+                    candidate_lookup=candidate_lookup
                 )
                 if is_valid:
                     selected_items = parsed_items
                     llm_success = True
+                    logger.info("Candidate place suggestions generated via LLM (%s)", self.llm_client.model_id)
+                else:
+                    if extract_json_from_text(raw_text) is None:
+                        fallback_reason = "llm_invalid_json"
+                    else:
+                        fallback_reason = "llm_invalid_plan"
+                    logger.warning("Candidate place suggestions LLM validation failed. Fallback reason: %s", fallback_reason)
+            else:
+                fallback_reason = getattr(self.llm_client, "last_failure_reason", None) or "llm_unavailable"
+                logger.warning("Candidate place suggestions LLM call returned empty/None. Fallback reason: %s", fallback_reason)
+        else:
+            fallback_reason = "llm_unavailable"
+            logger.info("OpenRouter not available. Using TOPSIS candidate fallback.")
 
         if not llm_success:
             selected_items = generate_fallback_suggestion_reasons(
                 ranked_candidates_df=candidate_pool,
                 limit=limit
             )
+        profile.mark_validation()
 
         venue_lookup = {str(r["venue_id"]).strip(): r for _, r in candidate_pool.iterrows()}
         result_places: List[SuggestedPlaceItem] = []
@@ -483,7 +635,19 @@ class LoveSpotAiService:
             c_guid = str(v_data.get("candidate_id", vid))
             p_min = int(v_data["price_min"]) if pd.notna(v_data.get("price_min")) else None
             p_max = int(v_data["price_max"]) if pd.notna(v_data.get("price_max")) else None
-            r_val = float(v_data["rating_bayes"]) if pd.notna(v_data.get("rating_bayes")) else None
+
+            # BR-PLC-19: External rating and review_count are strictly suppressed
+            src_origin = str(v_data.get("source_origin", "backend_db")).lower()
+            is_lovespot_native = src_origin in ("lovespot", "lovespot_user")
+            out_rating = float(v_data["rating"]) if is_lovespot_native and pd.notna(v_data.get("rating")) else None
+            out_review_count = int(v_data["review_count"]) if is_lovespot_native and pd.notna(v_data.get("review_count")) else 0
+
+            # BR-PLC-21: Enforce factual reasons without review-derived claims
+            reason_str = item["reason"]
+            v_name = str(v_data.get("name", ""))
+            if not is_reason_compliant(reason_str, v_name):
+                v_dict = v_data.to_dict() if hasattr(v_data, "to_dict") else dict(v_data)
+                reason_str = build_factual_reason_for_venue(v_dict)
 
             result_places.append(
                 SuggestedPlaceItem(
@@ -497,10 +661,10 @@ class LoveSpotAiService:
                     longitude=float(v_data["longitude"]) if pd.notna(v_data.get("longitude")) else None,
                     price_min=p_min,
                     price_max=p_max,
-                    rating=r_val,
-                    review_count=int(v_data.get("review_count", 0)),
+                    rating=out_rating,
+                    review_count=out_review_count,
                     rank=int(item["rank"]),
-                    reason=item["reason"],
+                    reason=reason_str,
                     is_neighbor_district=False,
                     source_origin=str(v_data.get("source_origin", "backend_db")),
                     is_price_available=bool(p_min is not None),
@@ -509,13 +673,16 @@ class LoveSpotAiService:
                 )
             )
 
+        self._last_timing = profile.finish(llm_success, fallback_reason, len(candidate_pool))
         return PlaceSuggestionsResponse(
             request_id=req_id,
             total_found=len(result_places),
             requested_district=target_dist,
             is_expanded_to_neighbors=False,
             ai_provider=self.llm_client.model_id if llm_success else "topsis_fallback",
-            places=result_places
+            places=result_places,
+            fallback=not llm_success,
+            fallback_reason=None if llm_success else fallback_reason
         )
 
     def generate_plan(self, request: PlanGenerationRequest) -> PlanGenerationResponse:
@@ -536,6 +703,7 @@ class LoveSpotAiService:
             )
 
         # 1. Resolve anchor venue (strictly requiring GPS)
+        profile = TimingProfile("date_plan")
         df_venues = self.retriever.df_venues
         gps_venues = (
             df_venues[df_venues["latitude"].notna() & df_venues["longitude"].notna()].copy()
@@ -587,16 +755,24 @@ class LoveSpotAiService:
         # Deduplicate satellites physically
         ranked_satellites = deduplicate_physical_venues(ranked_satellites)
         valid_satellite_ids: Set[str] = set(ranked_satellites["venue_id"].astype(str))
+        profile.mark_topsis()
 
         # 3. Context & LLM or Fallback
+        sat_pool = ranked_satellites.head(10)
+        sat_lookup = {str(r["venue_id"]).strip(): r.to_dict() for _, r in sat_pool.iterrows()}
+        sat_lookup[anchor_id] = anchor_dict
+
         candidate_dicts, formatted_context = build_candidate_context(
-            candidates_df=ranked_satellites.head(10),
+            candidates_df=sat_pool,
             retriever=self.retriever,
             user_note=request.note,
             max_candidates=10
         )
 
         plan_result = None
+        llm_success = False
+        fallback_reason: Optional[str] = None
+
         if self.llm_client.is_available() or self.llm_client.mock_mode:
             prompt = build_plan_generation_prompt(
                 anchor_venue=anchor_dict,
@@ -606,19 +782,36 @@ class LoveSpotAiService:
                 user_note=request.note,
                 user_interests=request.interests
             )
+            profile.mark_prompt()
             raw_text = self.llm_client.generate_text(
                 prompt=prompt,
                 system_instruction=SYSTEM_PLAN_PROMPT
             )
+            profile.mark_llm()
             if raw_text:
                 parsed_plan, is_valid = parse_and_validate_plan(
                     raw_response=raw_text,
                     anchor_id=anchor_id,
                     valid_satellite_ids=valid_satellite_ids,
-                    stops_count=stops_count
+                    stops_count=stops_count,
+                    candidate_lookup=sat_lookup
                 )
                 if is_valid:
                     plan_result = parsed_plan
+                    llm_success = True
+                    logger.info("Date plan successfully generated via LLM (%s)", self.llm_client.model_id)
+                else:
+                    if extract_json_from_text(raw_text) is None:
+                        fallback_reason = "llm_invalid_json"
+                    else:
+                        fallback_reason = "llm_invalid_plan"
+                    logger.warning("Date plan LLM validation failed. Fallback reason: %s", fallback_reason)
+            else:
+                fallback_reason = getattr(self.llm_client, "last_failure_reason", None) or "llm_unavailable"
+                logger.warning("Date plan LLM call returned empty/None. Fallback reason: %s", fallback_reason)
+        else:
+            fallback_reason = "llm_unavailable"
+            logger.info("OpenRouter not available. Using TOPSIS fallback plan.")
 
         if not plan_result:
             plan_result = generate_fallback_plan(
@@ -627,6 +820,7 @@ class LoveSpotAiService:
                 start_time=start_time,
                 stops=stops_count
             )
+        profile.mark_validation()
 
         # 4. Map stops to PlanStopItem with chronological continuity and transit buffers
         stop_items: List[PlanStopItem] = []
@@ -651,6 +845,16 @@ class LoveSpotAiService:
             s_start = current_time
             s_end = add_minutes_to_time(s_start, duration)
 
+            v_name = str(v_info.get("name", "Điểm hẹn")).strip()
+            v_cat = str(v_info.get("category", "ẩm thực")).strip()
+            v_dist = str(v_info.get("district", anchor_dist)).strip()
+            reason_str = s["reason"]
+            if not is_reason_compliant(reason_str, v_name):
+                if idx == 0:
+                    reason_str = f"Khởi đầu lịch trình tại {v_name} ({v_cat}) tại {v_dist}."
+                else:
+                    reason_str = f"Chặng tiếp nối tại {v_name} ({v_cat}) tại {v_dist} theo lịch trình di chuyển thuận tiện."
+
             stop_items.append(
                 PlanStopItem(
                     stop_order=idx + 1,
@@ -662,7 +866,7 @@ class LoveSpotAiService:
                     category=str(v_info.get("category", "restaurant")),
                     scheduled_start_time=s_start,
                     scheduled_end_time=s_end,
-                    reason=s["reason"],
+                    reason=reason_str,
                     is_fixed=(idx == 0),
                     latitude=lat,
                     longitude=lon,
@@ -684,12 +888,15 @@ class LoveSpotAiService:
                 stop_items[-1].transit_minutes_to_next = transit_mins
                 current_time = add_minutes_to_time(s_end, transit_mins)
 
+        self._last_timing = profile.finish(llm_success, fallback_reason, len(valid_satellite_ids) + 1)
         return PlanGenerationResponse(
             request_id=req_id,
             title=plan_result.get("title", "Lịch Trình Hẹn Hò"),
             plan_date=plan_date,
             total_stops=len(stop_items),
-            stops=stop_items
+            stops=stop_items,
+            fallback=not llm_success,
+            fallback_reason=None if llm_success else fallback_reason
         )
 
     def _generate_plan_from_candidates(
@@ -702,6 +909,7 @@ class LoveSpotAiService:
     ) -> PlanGenerationResponse:
         """Handle itinerary generation using Backend candidate places (matching C# Guid)."""
         target_dist, _, _ = self._resolve_target_location(request.district, None, None, request.area)
+        profile = TimingProfile("candidate_date_plan")
         df_candidates = self._enrich_backend_candidates(request.candidates or [], target_dist)
 
         # Require GPS for candidate stops
@@ -712,10 +920,13 @@ class LoveSpotAiService:
                 title="Lịch Trình Hẹn Hò",
                 plan_date=plan_date,
                 total_stops=0,
-                stops=[]
+                stops=[],
+                fallback=True,
+                fallback_reason="llm_unavailable"
             )
 
         df_candidates = deduplicate_physical_venues(df_candidates)
+        candidate_lookup = {str(r["candidate_id"]).strip(): r for _, r in df_candidates.iterrows()}
 
         # Pick anchor from candidates
         anchor_row = None
@@ -744,7 +955,10 @@ class LoveSpotAiService:
         )
 
         valid_satellite_ids: Set[str] = set(ranked_satellites["candidate_id"].astype(str))
+        profile.mark_topsis()
         plan_result = None
+        llm_success = False
+        fallback_reason: Optional[str] = None
 
         if self.llm_client.is_available() or self.llm_client.mock_mode:
             _, formatted_context = build_candidate_context(
@@ -761,19 +975,36 @@ class LoveSpotAiService:
                 user_note=request.note,
                 user_interests=request.interests
             )
+            profile.mark_prompt()
             raw_text = self.llm_client.generate_text(
                 prompt=prompt,
                 system_instruction=SYSTEM_PLAN_PROMPT
             )
+            profile.mark_llm()
             if raw_text:
                 parsed_plan, is_valid = parse_and_validate_plan(
                     raw_response=raw_text,
                     anchor_id=anchor_id,
                     valid_satellite_ids=valid_satellite_ids,
-                    stops_count=stops_count
+                    stops_count=stops_count,
+                    candidate_lookup=candidate_lookup
                 )
                 if is_valid:
                     plan_result = parsed_plan
+                    llm_success = True
+                    logger.info("Candidate date plan generated via LLM (%s)", self.llm_client.model_id)
+                else:
+                    if extract_json_from_text(raw_text) is None:
+                        fallback_reason = "llm_invalid_json"
+                    else:
+                        fallback_reason = "llm_invalid_plan"
+                    logger.warning("Candidate date plan LLM validation failed. Fallback reason: %s", fallback_reason)
+            else:
+                fallback_reason = getattr(self.llm_client, "last_failure_reason", None) or "llm_unavailable"
+                logger.warning("Candidate date plan LLM call returned empty/None. Fallback reason: %s", fallback_reason)
+        else:
+            fallback_reason = "llm_unavailable"
+            logger.info("OpenRouter not available. Using TOPSIS candidate fallback plan.")
 
         if not plan_result:
             plan_result = generate_fallback_plan(
@@ -782,6 +1013,7 @@ class LoveSpotAiService:
                 start_time=start_time,
                 stops=stops_count
             )
+        profile.mark_validation()
 
         stop_items: List[PlanStopItem] = []
         durations = [90, 75, 60]
@@ -800,6 +1032,16 @@ class LoveSpotAiService:
             lat = float(c_info["latitude"]) if pd.notna(c_info.get("latitude")) else None
             lon = float(c_info["longitude"]) if pd.notna(c_info.get("longitude")) else None
 
+            c_name = str(c_info.get("name", "Điểm hẹn")).strip()
+            c_cat = str(c_info.get("category", "ẩm thực")).strip()
+            c_dist = str(c_info.get("district", target_dist)).strip()
+            reason_str = s["reason"]
+            if not is_reason_compliant(reason_str, c_name):
+                if idx == 0:
+                    reason_str = f"Khởi đầu lịch trình tại {c_name} ({c_cat}) tại {c_dist}."
+                else:
+                    reason_str = f"Chặng tiếp nối tại {c_name} ({c_cat}) tại {c_dist} theo lịch trình di chuyển thuận tiện."
+
             stop_items.append(
                 PlanStopItem(
                     stop_order=idx + 1,
@@ -811,7 +1053,7 @@ class LoveSpotAiService:
                     category=str(c_info.get("category", "restaurant")),
                     scheduled_start_time=s_start,
                     scheduled_end_time=s_end,
-                    reason=s["reason"],
+                    reason=reason_str,
                     is_fixed=(idx == 0),
                     latitude=lat,
                     longitude=lon,
@@ -832,10 +1074,13 @@ class LoveSpotAiService:
                 stop_items[-1].transit_minutes_to_next = transit_mins
                 current_time = add_minutes_to_time(s_end, transit_mins)
 
+        self._last_timing = profile.finish(llm_success, fallback_reason, len(df_candidates))
         return PlanGenerationResponse(
             request_id=req_id,
             title=plan_result.get("title", "Lịch Trình Hẹn Hò"),
             plan_date=plan_date,
             total_stops=len(stop_items),
-            stops=stop_items
+            stops=stop_items,
+            fallback=not llm_success,
+            fallback_reason=None if llm_success else fallback_reason
         )

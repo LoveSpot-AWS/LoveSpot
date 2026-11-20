@@ -18,7 +18,7 @@ from ranking.district_filter import haversine_km, DISTRICT_CENTROIDS
 
 def compute_data_confidence(row: pd.Series) -> float:
     """Compute data confidence/completeness score (0.0 to 1.0).
-    
+
     Strictly separates factual data completeness from TOPSIS preference match.
     - Base existence (name, category, district): 0.20
     - Verified GPS: +0.25
@@ -270,4 +270,3 @@ def rank_venues_topsis(
     # Sort descending by TOPSIS closeness
     df = df.sort_values(by="topsis_score", ascending=False).reset_index(drop=True)
     return df
-

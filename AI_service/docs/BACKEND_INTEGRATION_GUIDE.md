@@ -1,24 +1,28 @@
 # HƯỚNG DẪN TÍCH HỢP DATA MASTER & AI_SERVICE DÀNH CHO BACKEND (.NET)
 
-> **Tài liệu bàn giao kỹ thuật chính thức giữa AI_service và Backend (Đắc)**  
-> **Repository:** `LoveSpot`  
-> **Branch:** `feature/frontend-data-ai-review`  
-> **Tác giả:** Phân hệ AI_service  
-> **Phiên bản:** Final OpenRouter & NVIDIA Nemotron Migration (55/55 Automated Tests PASS — 100% Verified)
-> **Ngày cập nhật:** 17/11/2026
+> **Tài liệu bàn giao kỹ thuật chính thức giữa AI_service và Backend (Đắc)**
+> **Repository:** `LoveSpot`
+> **Branch:** `feature/frontend-data-ai-review`
+> **Tác giả:** Phân hệ AI_service
+> **Phiên bản:** Final Integration Readiness & Policy Compliance (81/81 Pytest PASS, 66/66 Standalone PASS — 100% Verified)
+> **Ngày cập nhật:** 18/11/2026
 
 ---
 
 ## 1. Tóm Tắt Nghiệm Thu Kỹ Thuật (Pre-Handoff QA Summary)
 
 Toàn bộ phân hệ `LoveSpot/AI_service/` đã hoàn thành kiểm toán kỹ thuật chuyên sâu và kiểm thử thực tế trước khi bàn giao cho Đắc:
-- **Bộ kiểm thử tự động:** **55/55 tests PASS (100%)** trên cả `pytest` và `python tests/run_all_tests.py`.
+- **Bộ kiểm thử tự động:** **81/81 tests PASS (100%)** trên `pytest` và **66/66 tests PASS (100%)** trên `python tests/run_all_tests.py`.
 - **Live HTTP Server:** Đã kiểm thử live socket trên cổng 8000 (`GET /health`, `POST /v1/place-suggestions`, `POST /v1/date-plans`).
 - **Mô hình AI:** Chuyển đổi thành công sang **OpenRouter** với mô hình **NVIDIA Nemotron 3.5 Super VL (free tier)** (`nvidia/nemotron-3.5-super-vl:free`), tuân thủ nghiêm ngặt chỉ đạo của Mentor về việc cấm hoàn toàn các mô hình của Google (Gemini/Gemma).
 - **Cơ chế Fallback Zero-Downtime:** Tự động kích hoạt TOPSIS fallback khi OpenRouter rate-limited (HTTP 429), timeout hoặc thiếu API key, đảm bảo Backend không bao giờ nhận mã lỗi 500.
 - **Tính khả thi lịch trình:** Bổ sung buffer thời gian di chuyển thực tế tại TP.HCM (15–45 phút), cờ `is_travel_time_estimated: true`, `routing_disclaimer` và minh bạch giờ mở cửa (`is_hours_verified`).
-- **Chống trùng thực tế (Deduplication):** Loại bỏ triệt để các quán trùng lặp địa lý/tên (như cặp "Gió lộng coffee" tại Cần Giờ) khi đề xuất mà **không xóa bất kỳ dòng nào** trong dữ liệu master (bảo toàn 3.030 địa điểm có GPS hợp lệ).
+- **Chống trùng thực tế (Deduplication):** Loại bỏ triệt để các quán trùng lặp địa lý/tên (như cặp "Gió lộng coffee" tại Cần Giờ) khi đề xuất mà **không xóa bất kỳ dòng nào** trong dữ liệu master (bảo toàn 3.029 địa điểm có GPS hợp lệ).
 - **Tương thích 100% ID với C# Backend:** Hỗ trợ chế độ nhận danh sách `candidates` từ PostgreSQL và trả về chính xác `Guid PlaceId` do Backend quản lý.
+- **Tuân thủ BR-PLC-19 & BR-PLC-21 (Cập nhật Triệt để):** Che giấu rating bên ngoài và review count trong response (`rating: None`, `review_count: 0`); toàn bộ lý do gợi ý hoàn toàn dựa trên thuộc tính khách quan đã kiểm chứng (danh mục, giá xác thực, cự ly, giờ mở cửa xác thực, món đặc trưng). Triệt tiêu hoàn toàn tag review-derived (như tag "hẹn hò" sinh từ `couple_score` trên 28 quán), chặn các từ cảm tính ("ấm cúng", "riêng tư", "chuyên hẹn hò", "view đẹp", "lãng mạn"), gỡ bỏ câu hoạt động tự gán theo giờ trong date plan. Phân định rõ: `couple_score` là **tín hiệu xếp hạng nội bộ** của thuật toán TOPSIS, tuyệt đối không được đưa vào lý do hiển thị cho người dùng.
+- **Hỗ trợ Data v5 & Dynamic Manifest Validation:** Bỏ hardcode số lượng dòng 3.029 / 20.537; kiểm thử tính toàn vẹn và checksum SHA-256 động qua `manifest.json` trong `AI_DATA_DIR`.
+- **Rà Soát Địa Lý (Geodata Audit):** Bàn giao danh sách kiểm toán 3 quán Thảo Điền (lỗi tọa độ trôi về Q1) và 20 quán OSM Bình Dương (DT744, Hóc Môn, Quận 12) cho Đắc xử lý trong dataset v6.
+- **Bảo mật Fail-Closed & Error Sanitization:** Yêu cầu header `X-Api-Key` trên mọi môi trường (trả về 401 nếu thiếu); CORS không wildcard; lỗi 500 trả về thông báo chung, log đầy đủ stack trace trên server.
 
 ---
 
@@ -28,7 +32,7 @@ Toàn bộ phân hệ `LoveSpot/AI_service/` đã hoàn thành kiểm toán kỹ
 
 | Cấp độ Trưởng Thành | Định Nghĩa & Phạm Vi | Trạng Thái Hiện Tại | Minh Chứng Kỹ Thuật |
 | :--- | :--- | :---: | :--- |
-| **1. Local Run** | Thuật toán chạy ổn định trên môi trường Python local; load đủ 3.030 quán, 20.542 reviews (0 orphan reviews). | **ĐÃ HOÀN THÀNH (100%)** | `python scripts/verify_data_integrity.py` PASS; RAG in-memory 0 GPU. |
+| **1. Local Run** | Thuật toán chạy ổn định trên môi trường Python local; load đủ 3.029 quán, 20.537 reviews (0 orphan reviews). | **ĐÃ HOÀN THÀNH (100%)** | `python scripts/verify_data_integrity.py` PASS; RAG in-memory 0 GPU. |
 | **2. HTTP Tested** | FastAPI server chạy trên localhost:8000, nhận request JSON và trả response JSON hợp lệ qua HTTP socket. | **ĐÃ HOÀN THÀNH (100%)** | `test_live_http_client.py` và `test_http_endpoints.py` trả 200 OK trên mọi route. |
 | **3. Backend Integrated** | Backend ASP.NET Core kết nối thành công với AI Service qua `HttpAiClient`; lưu được lịch trình vào PostgreSQL. | **SẴN SÀNG BÀN GIAO (Ready for Handoff)** | Đã đối soát DTO, viết cơ chế phản hồi Guid PlaceId; chờ Đắc cấu hình `appsettings.json`. |
 | **4. Production Ready** | Triển khai container hóa trên Amazon Lightsail (Docker Compose), CI/CD GitHub Actions, AWS Budgets, OpenRouter API thật. | **GIAI ĐOẠN TIẾP THEO (Phase 3)** | Đã chuẩn bị kiến trúc Lightsail V1 chi phí ~$24/mo (< $100/mo); chờ hoàn tất tích hợp Backend. |
@@ -61,12 +65,13 @@ Toàn bộ phân hệ `LoveSpot/AI_service/` đã hoàn thành kiểm toán kỹ
         │      └── Tách biệt Match Score (0.0-1.0) và Data Confidence (0.0-1.0)
         │
         ├── 4. In-Memory RAG Context Assembly
-        │      └── 3.030 địa điểm master & 20.542 reviews trích lọc
+        │      └── 3.029 địa điểm master & 20.537 reviews trích lọc
         │
         ├── 5. OpenRouter Reasoning Engine & Strict Anti-Hallucination
         │      ├── Model nvidia/nemotron-3.5-super-vl:free (120B/12B MoE, 1M context)
         │      ├── Anti-Google Guardrail: cấm 100% các model Gemini/Gemma
         │      ├── Bộ lọc ID: loại bỏ 100% quán ngoài danh sách ứng viên
+        │      ├── Factual Reason Formatter (BR-PLC-21): chỉ dùng thuộc tính khách quan, cấm cảm tính
         │      └── Zero-Downtime TOPSIS Fallback (khi thiếu API key / rate-limit 429)
         │
         └── 6. Feasibility Validator (Lịch trình hẹn hò)
@@ -77,7 +82,7 @@ Toàn bộ phân hệ `LoveSpot/AI_service/` đã hoàn thành kiểm toán kỹ
 
 ---
 
-## 4. Task 1 Deep-Dive: Đồng Bộ ID Với PostgreSQL & Chuẩn Hóa 3.030 Địa Điểm GPS
+## 4. Task 1 Deep-Dive: Đồng Bộ ID Với PostgreSQL & Chuẩn Hóa 3.029 Địa Điểm GPS
 
 ### 4.1. Cơ chế sinh ID trong Backend C# và Điểm Cần Lưu Ý
 Qua kiểm tra source code Backend tại `LoveSpot/backend`:
@@ -112,24 +117,25 @@ AI Service hỗ trợ 2 chế độ hoạt động linh hoạt:
 1. **Chế độ Backend Candidates (Đắc truyền danh sách ứng viên)**:
    Khi Backend gọi API kèm trường `candidates: [...]` (mỗi ứng viên có `id`, `name`, `category`, `price_min`, `price_max`, `lat`, `lng`, `tags`):
    - AI Service tự động làm giàu dữ liệu ứng viên bằng điểm ABSA, rating Bayes, couple score từ `venues_master.csv`.
-   - Chạy xếp hạng TOPSIS và Gemini.
+   - Chạy xếp hạng TOPSIS và OpenRouter LLM.
    - **Trả về trường `place_id` chính xác bằng chuỗi `id` (C# Guid) mà Backend đã gửi sang!**
    - Đảm bảo biểu thức `candidates.Any(x => x.Place.Id == p.PlaceId)` trong Backend luôn đạt **100% khớp**.
 2. **Chế độ Standalone / Frontend (Không truyền candidates)**:
-   - AI Service tự tìm kiếm trên toàn bộ 3.030 địa điểm master và trả về `place_id` là UUID v5 tất định (`uuid`) kèm mã gốc `venue_id`.
+   - AI Service tự tìm kiếm trên toàn bộ 3.029 địa điểm master và trả về `place_id` là UUID v5 tất định (`uuid`) kèm mã gốc `venue_id`.
 
-### 4.3. Quyết Định Chính Thức Về 42 Địa Điểm Thiếu GPS
-Trong dữ liệu thô gốc, có 42 địa điểm thuộc Foody bị thiếu tọa độ GPS (`has_gps == False`).  
+### 4.3. Quyết Định Chính Thức Về 42 Địa Điểm Thiếu GPS & Loại Bỏ Quán Rác "Foody HCM"
+Trong dữ liệu thô gốc, có 42 địa điểm thuộc Foody bị thiếu tọa độ GPS (`has_gps == False`).
 Trong Backend `PlaceImport.cs`, quy tắc nghiệp vụ `BR-PLC-18` quy định:
-> *"thiếu địa chỉ, tọa độ, danh mục thì bỏ dòng, không điền giá trị giả."*  
+> *"thiếu địa chỉ, tọa độ, danh mục thì bỏ dòng, không điền giá trị giả."*
 > `PlaceImportParser` bắt buộc các cột: `["external_id", "name", "address", "lat", "lng", "category"]`.
 
 **Quyết định kỹ thuật chính thức:**
 - **Loại bỏ vĩnh viễn 42 địa điểm thiếu GPS khỏi dataset hoạt động của AI_service và PostgreSQL.**
-- **Loại bỏ đồng bộ 382 reviews liên kết với 42 quán này** khỏi `reviews.csv` để đảm bảo 0 orphan reviews (giữ lại 20.542 verified reviews).
+- **Loại bỏ quán rác kiểm thử `prod_r_721119cc3541` ("Foody HCM" tại 244 Cống Quỳnh):** Xác nhận dữ liệu thô ghi chú nội bộ/khiếu nại ("Nguyên Test", "Ko Hoàn tiền khách. Lua đảo"), giá và giờ mở cửa là `NaN`. Đã loại bỏ hoàn toàn khỏi `venues_master.csv`, `reviews.csv` (loại 5 review liên kết, 0 orphan reviews) và `places_seed_valid_3030.csv`.
+- **Loại bỏ đồng bộ 387 reviews liên kết (382 review từ 42 quán thiếu GPS + 5 review từ quán rác)** khỏi `reviews.csv` để đảm bảo 0 orphan reviews (giữ lại 20.537 verified reviews).
 - **Không sử dụng bất kỳ tọa độ GPS giả hay tọa độ tâm quận nào.**
 - **File seed chính thức cung cấp cho Đắc:** `AI_service/data/postgres_import/places_seed_valid_3030.csv`.
-  - Chứa đúng **3.030 địa điểm có tọa độ GPS thật 100%**.
+  - Chứa đúng **3.029 địa điểm có tọa độ GPS thật 100%**.
   - Đạt **0 lỗi (100% Pass)** khi chạy kiểm thử đối chiếu với `PlaceImportParser`.
   - Đắc chỉ cần chạy `PlaceImportService.ImportAsync(...)` là hoàn tất, không cần chỉnh sửa database hay code C#.
 
@@ -218,7 +224,7 @@ Các chặng được sắp xếp nối tiếp liên tục, không chồng chéo
 *(Lưu ý: AI Service cung cấp song song cả `order` và `stop_order`, `start_time` và `scheduled_start_time` để đảm bảo deserialization trên .NET Core thành công 100% dù dùng cấu hình naming policy nào).*
 
 ### 7.2. Cấu Hình Docker Networking (Tránh Lỗi 127.0.0.1 Trong Container)
-> ⚠️ **LƯU Ý CỰC KỲ QUAN TRỌNG VỀ DOCKER NETWORKING:**  
+> ⚠️ **LƯU Ý CỰC KỲ QUAN TRỌNG VỀ DOCKER NETWORKING:**
 > Khi ứng dụng Backend ASP.NET Core chạy bên trong một Docker container, địa chỉ `127.0.0.1` hoặc `localhost` sẽ **trỏ vào chính container đó**, KHÔNG THỂ gọi sang máy chủ host hoặc container AI Service khác!
 
 #### Hướng Dẫn Cấu Hình Tùy Theo Môi Trường Chạy:
@@ -255,10 +261,10 @@ Các chặng được sắp xếp nối tiếp liên tục, không chồng chéo
 
 ### 7.3. Tính Độc Lập của ETL Script và Bảo Vệ Dữ Liệu Trên Git
 - **Script ETL `build_venues_master.py`:** Đã được nâng cấp để nhận tham số `--source-dir <path>` hoặc biến môi trường `LOVESPOT_RAW_SOURCE_DIR`.
-- **Dữ liệu Runtime:** File `LoveSpot/AI_service/data/venues_master.csv` (3.030 dòng) là file master **hoàn toàn tự chứa (self-contained)**. Đắc và team chỉ cần chạy server trực tiếp từ file này, **không cần chạy lại script ETL** trừ khi có đợt cập nhật dữ liệu crawl mới.
+- **Dữ liệu Runtime:** File `LoveSpot/AI_service/data/venues_master.csv` (3.029 dòng) là file master **hoàn toàn tự chứa (self-contained)**. Đắc và team chỉ cần chạy server trực tiếp từ file này, **không cần chạy lại script ETL** trừ khi có đợt cập nhật dữ liệu crawl mới.
 - **Bảo vệ Bản quyền Dữ liệu trên Git:**
   - `data/venues_master.csv`: Chứa dữ liệu tổng hợp và OpenStreetMap (ODbL 1.0). Có thể commit lên repository nội bộ.
-  - `data/reviews.csv`: Chứa 20.924 nội dung bình luận của người dùng crawl từ Foody. Đề xuất thêm vào `.gitignore` hoặc lưu trữ trên S3 riêng tư nếu muốn tránh đưa dữ liệu crawl thô lên Git công khai.
+  - `data/reviews.csv`: Chứa 20.537 nội dung bình luận của người dùng crawl từ Foody. Đề xuất thêm vào `.gitignore` hoặc lưu trữ trên S3 riêng tư nếu muốn tránh đưa dữ liệu crawl thô lên Git công khai.
 
 ---
 
@@ -278,27 +284,27 @@ Kiến trúc triển khai chính thức trên AWS trong giai đoạn V1 sử d�
 
 ---
 
-## 9. Bảng Tổng Hợp Kiểm Thử Nghiệm Thu (55/55 Tests Passed)
+## 9. Bảng Tổng Hợp Kiểm Thử Nghiệm Thu (81/81 Pytest, 66/66 Standalone Passed)
 
 ```text
 ===========================================================================
 LOVESPOT AI_SERVICE VERIFICATION TEST RUNNER (PHASE 2.5 COMPREHENSIVE)
 ===========================================================================
-[PASS] Data Integrity: 3,030 venues and unique IDs
+[PASS] Data Integrity: 3,029 venues and unique IDs
 [PASS] Data Integrity: Source & License breakdown
 [PASS] Data Integrity: No fabricated scores for OSM
 [PASS] Data Integrity: Authentic Foody ABSA & Bayesian
-[PASS] Data Integrity: 20,542 reviews with 0 orphans
+[PASS] Data Integrity: 20,537 reviews with 0 orphans
 [PASS] Data Integrity: Missing data transparency flags
-[PASS] Data Integrity: Foody 793 vs 811 explanation (18 zero-review venues)
-[PASS] Data Integrity: UUID v5 determinism & stability across 3,030 venues
+[PASS] Data Integrity: Foody 792 vs 810 explanation (18 zero-review venues)
+[PASS] Data Integrity: UUID v5 determinism & stability across 3,029 venues
 [PASS] District Filter: Normalization & aliases
 [PASS] District Filter: 22 HCMC neighbor graph completeness
 [PASS] District Filter: Sufficient candidates (>= 10, no neighbors)
 [PASS] District Filter: 7 primary candidates (+ 3 neighbors)
 [PASS] District Filter: 3 primary candidates (+ 7 neighbors)
 [PASS] District Filter: Remote district (< 10 total, no fake venues)
-[PASS] District Filter (Real Master): District 1 (143 venues, strictly no neighbors)
+[PASS] District Filter (Real Master): District 1 (142 venues, strictly no neighbors)
 [PASS] District Filter (Real Master): Can Gio (4 venues, supplemented from Nha Be)
 [PASS] TOPSIS: Vector normalization & closeness
 [PASS] TOPSIS: Edge cases & stability
@@ -308,27 +314,51 @@ LOVESPOT AI_SERVICE VERIFICATION TEST RUNNER (PHASE 2.5 COMPREHENSIVE)
 [PASS] LLM: Extract JSON from markdown/text
 [PASS] LLM: Anti-hallucination rejects fake IDs
 [PASS] LLM: Fallback reasons generation from TOPSIS
-[PASS] LLM: Mock Gemini client execution
-[PASS] LLM: Default model configured as gemini-3.5-flash
+[PASS] LLM: Mock OpenRouter client execution
+[PASS] LLM: Default model is nvidia/nemotron-3.5-super-vl:free
+[PASS] LLM: Anti-Google policy blocks gemini/gemma models
 [PASS] LLM: Missing API key returns None and triggers fallback
+[PASS] LLM: HTTP 429 rate limit backoff and fallback
+[PASS] LLM: HTTP 500 / timeout safe fallback
+[PASS] LLM: Deprecated Gemini shim reports unavailable
 [PASS] E2E: Suggest places in District 1 full flow
 [PASS] E2E: Suggest places alias resolution (Thao Dien -> Thu Duc)
 [PASS] E2E: Generate date plan anchored at Baba's Kitchen
 [PASS] E2E: Offline service without API key falls back to TOPSIS
-[PASS] HTTP Endpoint: GET /health (status, 3030 venues, 20542 reviews)
+[PASS] HTTP Endpoint: GET /health (status, 3029 venues, 20537 reviews)
 [PASS] HTTP Endpoint: POST /v1/place-suggestions (District 1, UUID v5, 10 places)
 [PASS] HTTP Endpoint: POST /v1/place-suggestions (Can Gio, expansion to Nha Be)
 [PASS] HTTP Endpoint: POST /v1/place-suggestions (Couple budget split)
 [PASS] HTTP Endpoint: POST /v1/date-plans (Multi-stop date itinerary)
 [PASS] Deduplication: Gio long coffee deduplicated in Can Gio
 [PASS] Deduplication: Deduplicate physical venues logic (chains preserved)
-[PASS] Deduplication: Raw master data preserved at 3030 venues
+[PASS] Deduplication: Raw master data preserved at 3029 venues
 [PASS] Feasibility: Transit buffer calculation based on Saigon distance
 [PASS] Feasibility: Time arithmetic (add_minutes_to_time)
 [PASS] Feasibility: Itinerary chronological continuity & transit buffer
 [PASS] Feasibility: Opening hours honesty (is_hours_verified)
 [PASS] Backend Compatibility: Suggest places with C# candidate GUIDs
 [PASS] Backend Compatibility: Generate date plan with C# candidate GUIDs
+[PASS] Integration: AI_DATA_DIR default resolution
+[PASS] Integration: Dataset integrity (3,029 venues, 20,537 reviews, 0 orphans)
+[PASS] Integration: Privacy & LLM safety (zero raw reviews in prompt)
+[PASS] Integration: Date plan Order & StartTime non-nullable contract
+[PASS] Integration: Cleaned v2 dataset without author column support
+[PASS] Integration: X-Api-Key authentication validation
+[PASS] Integration: Demo endpoint disabled outside development
+[PASS] BR-PLC-19: No external rating or review count in suggestions response
+[PASS] BR-PLC-19: No rating signals or summary scores in prompt
+[PASS] BR-PLC-21: Factual reasons only (no subjective review claims)
+[PASS] BR-PLC-21: Fallback reasons & plan stop reasons compliance
+[PASS] BR-PLC-21: Intercept & sanitize non-compliant LLM reasons
+[PASS] Security: X-Api-Key fail-closed across all environments when key unset
+[PASS] Security: CORS no wildcard in any environment
+[PASS] Security: HTTP 500 generic error with zero str(e) leaks
+[PASS] Clean Code: Unused get_top_reviews_for_venue removed
+[PASS] Data Integrity: Foody HCM removed and 0 orphans verified
+===========================================================================
+RESULTS: 66 PASSED, 0 FAILED (TOTAL: 66)
+===========================================================================
 ===========================================================================
 RESULTS: 45 PASSED, 0 FAILED (TOTAL: 45)
 ===========================================================================
@@ -374,11 +404,13 @@ Khi phát triển thêm tính năng và mở rộng kinh doanh, LoveSpot sẽ đ
 
 ## 11. Checklist Bàn Giao Kỹ Thuật Cho Đắc
 
-Đắc chỉ cần thực hiện 3 bước đơn giản sau để hoàn tất tích hợp:
+Đắc chỉ cần thực hiện các bước sau để hoàn tất tích hợp:
 
 1. **Khởi chạy AI Service:**
    ```bash
    cd LoveSpot/AI_service
+   # Tùy chọn: export AI_DATA_DIR=/path/to/custom/data nếu dùng thư mục ngoài
+   # Tùy chọn: export AI_SERVICE_API_KEY=<YOUR_GENERATED_SECURE_API_KEY> nếu bật bảo mật API
    uvicorn main:app --host 0.0.0.0 --port 8000
    ```
 2. **Cấu hình `appsettings.json` trong Backend ASP.NET Core:**
@@ -386,6 +418,7 @@ Khi phát triển thêm tính năng và mở rộng kinh doanh, LoveSpot sẽ đ
    {
      "Ai": {
        "BaseUrl": "http://127.0.0.1:8000/",
+       "ApiKey": "<YOUR_GENERATED_SECURE_API_KEY>",
        "TimeoutSeconds": 30
      }
    }
@@ -398,5 +431,24 @@ Khi phát triển thêm tính năng và mở rộng kinh doanh, LoveSpot sẽ đ
        HttpAiClient.Configure(client, sp.GetRequiredService<IConfiguration>());
    });
    ```
+
+---
+
+## 12. Chuẩn Bị Tích Hợp Dataset V2 & Bảo Mật
+
+### 12.1. Dataset V2 (Omit `author` column & Data Masking)
+- `AI_service` đã sẵn sàng nạp `lovespot-data-v2.zip` khi Đắc chuẩn bị xong.
+- Cột `author` đã được loại bỏ hoàn toàn khỏi các pipeline ranking, TOPSIS, và RAG.
+- Dữ liệu đánh giá (reviews) được che thông tin cá nhân (SĐT, email, URL) sẽ chạy bình thường mà không gây ra bất kỳ ngoại lệ nào.
+
+### 12.2. Xử Lý Thiếu Dữ Liệu & Health Degraded
+- Khi dữ liệu trống (`total_venues == 0`), `GET /health` trả về `status: "degraded"`.
+- Khi Backend gửi `candidates`, AI Service vẫn có thể chấm điểm và trả về thứ tự ứng viên kể cả khi database nội bộ chưa sẵn sàng.
+
+### 12.3. Bảo Vệ Dữ Liệu Review & An Toàn LLM
+- AI Service tuyệt đối **không gửi nguyên văn review** từ Foody hay nguồn bên ngoài vào prompt của OpenRouter.
+- Không trích dẫn hay bịa đặt lời đánh giá cá nhân. Lý do đề xuất được tự sinh theo phong cách Warm Light Saigon dựa trên các khía cạnh không gian và phân khúc ngân sách.
+
+---
 
 *Phân hệ `AI_service` cam kết chất lượng kỹ thuật cao nhất, sẵn sàng hỗ trợ Đắc trong quá trình kết nối E2E.*

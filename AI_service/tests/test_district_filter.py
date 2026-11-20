@@ -194,4 +194,3 @@ def test_real_master_can_gio_supplemented_by_nha_be():
 
     # Zero duplicate venues
     assert filtered_df["venue_id"].nunique() == len(filtered_df)
-

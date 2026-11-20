@@ -134,7 +134,7 @@ def test_fair_imputation_no_zero_penalties():
 
 def test_data_confidence_and_match_score_separation():
     """Verify data_confidence is calculated separately from topsis_score.
-    
+
     Rich data Foody venue has confidence ~1.0.
     Sparse venue has confidence < 0.60.
     Both have independent, valid topsis match scores.
@@ -183,4 +183,3 @@ def test_budget_fit_unpriced_does_not_borrow_high_mean():
 
     # Strict ordering
     assert fit_perfect > fit_unpriced > fit_expensive
-

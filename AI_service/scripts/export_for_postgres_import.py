@@ -16,9 +16,17 @@ Usage:
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Dict, List, Optional
 import pandas as pd
+
+# Ensure AI_service root is in sys.path to import config
+_AI_SERVICE_DIR = Path(__file__).resolve().parent.parent
+if str(_AI_SERVICE_DIR) not in sys.path:
+    sys.path.insert(0, str(_AI_SERVICE_DIR))
+
+from config import DATA_DIR, VENUES_MASTER_PATH
 
 COLUMNS_C_SHARP = [
     "external_id", "name", "address", "lat", "lng",
@@ -139,7 +147,7 @@ def export_postgres_seeds(
     print(f"Reading master dataset from {input_csv}...")
     df = pd.read_csv(input_csv)
     total_venues = len(df)
-    assert total_venues == 3030, f"Expected 3030 venues, found {total_venues}"
+    assert total_venues == 3029, f"Expected 3029 venues, found {total_venues}"
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -220,12 +228,11 @@ def export_postgres_seeds(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Export LoveSpot venues for PostgreSQL import.")
     parser.add_argument("--dry-run", action="store_true", help="Validate without writing files")
+    parser.add_argument("--input-csv", type=str, default=None, help="Custom input master venues CSV")
     parser.add_argument("--output-dir", type=str, default=None, help="Custom output directory")
     args = parser.parse_args()
 
-    base_dir = Path(__file__).resolve().parent.parent
-    master_path = base_dir / "data" / "venues_master.csv"
-    out_dir = Path(args.output_dir) if args.output_dir else (base_dir / "data" / "postgres_import")
+    master_path = Path(args.input_csv).resolve() if args.input_csv else VENUES_MASTER_PATH
+    out_dir = Path(args.output_dir).resolve() if args.output_dir else (DATA_DIR / "postgres_import")
 
     export_postgres_seeds(input_csv=master_path, output_dir=out_dir, dry_run=args.dry_run)
-

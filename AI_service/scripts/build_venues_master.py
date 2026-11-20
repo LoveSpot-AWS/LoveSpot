@@ -22,18 +22,23 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 
+# Ensure AI_service root is in sys.path to import config
+_AI_SERVICE_DIR = Path(__file__).resolve().parent.parent
+if str(_AI_SERVICE_DIR) not in sys.path:
+    sys.path.insert(0, str(_AI_SERVICE_DIR))
+
+from config import DATA_DIR
+
 # Fixed deterministic namespace for LoveSpot venues (RFC 4122 UUID v5)
 LOVESPOT_VENUE_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_DNS, "lovespot.app")
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = _AI_SERVICE_DIR
 env_source = os.environ.get("LOVESPOT_RAW_SOURCE_DIR")
 DEFAULT_SOURCE_DIR = (
     Path(env_source) if env_source
     else Path(__file__).resolve().parent.parent.parent.parent / "ai-service" / "data"
 )
-OUTPUT_DATA_DIR = BASE_DIR / "data"
-
-OUTPUT_DATA_DIR.mkdir(parents=True, exist_ok=True)
+OUTPUT_DATA_DIR = DATA_DIR
 
 
 def build_venues_master(source_dir: Optional[Path] = None, output_dir: Optional[Path] = None):
@@ -41,7 +46,7 @@ def build_venues_master(source_dir: Optional[Path] = None, output_dir: Optional[
     out_dir = Path(output_dir) if output_dir else OUTPUT_DATA_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
     print(f"Reading source datasets from {src_dir}...")
-    
+
     # 1. Load sandbox V1 (3,072 venues base)
     sb_path = src_dir / "sandbox" / "restaurants_v1_sandbox.csv"
     if not sb_path.exists():
@@ -55,17 +60,17 @@ def build_venues_master(source_dir: Optional[Path] = None, output_dir: Optional[
     assert len(df_sb) == 3072, f"Expected 3072 venues, found {len(df_sb)}"
 
     # 2. Load clean restaurants (853 Foody rich data)
-    clean_path = SOURCE_DATA_DIR / "clean" / "restaurants_clean.csv"
+    clean_path = src_dir / "clean" / "restaurants_clean.csv"
     df_clean = pd.read_csv(clean_path, encoding="utf-8") if clean_path.exists() else pd.DataFrame()
     print(f"Loaded restaurants_clean: {len(df_clean)} rows")
 
     # 3. Load ABSA scores (853 Foody scores)
-    scores_path = SOURCE_DATA_DIR / "clean" / "restaurant_scores.csv"
+    scores_path = src_dir / "clean" / "restaurant_scores.csv"
     df_scores = pd.read_csv(scores_path, encoding="utf-8") if scores_path.exists() else pd.DataFrame()
     print(f"Loaded restaurant_scores: {len(df_scores)} rows")
 
     # 4. Load traits (853 Foody traits)
-    traits_path = SOURCE_DATA_DIR / "clean" / "restaurant_traits.csv"
+    traits_path = src_dir / "clean" / "restaurant_traits.csv"
     df_traits = pd.read_csv(traits_path, encoding="utf-8") if traits_path.exists() else pd.DataFrame()
     print(f"Loaded restaurant_traits: {len(df_traits)} rows")
 
@@ -105,7 +110,7 @@ def build_venues_master(source_dir: Optional[Path] = None, output_dir: Optional[
         sid = str(r["sandbox_id"]).strip()
         orig_id = str(r["original_id"]).strip() if pd.notna(r.get("original_id")) else sid
         src = str(r.get("source_origin", "unknown")).strip()
-        
+
         # Deterministic UUID v5
         venue_uuid = str(uuid.uuid5(LOVESPOT_VENUE_NAMESPACE, sid))
 
@@ -134,7 +139,7 @@ def build_venues_master(source_dir: Optional[Path] = None, output_dir: Optional[
         # Reviews & rating
         rev_count = int(r["review_count"]) if pd.notna(r.get("review_count")) and int(r["review_count"]) >= 0 else 0
         raw_rating = float(r["rating"]) if pd.notna(r.get("rating")) else None
-        
+
         # Bayesian rating (Foody has bayes_rating calculated)
         bayes_rating = None
         opening_hours = None
@@ -197,22 +202,13 @@ def build_venues_master(source_dir: Optional[Path] = None, output_dir: Optional[
             aesthetic = int(t_data["aesthetic"]) if pd.notna(t_data.get("aesthetic")) else None
             reliable = int(t_data["reliable"]) if pd.notna(t_data.get("reliable")) else None
 
-        # Tags construction (derived from cuisine, category, aspects)
+        # Tags construction (strictly factual: category and cuisine/dish tags only per BR-PLC-21)
+        # Review-derived aspects (romantic, view, quiet, privacy) and couple_score are NOT converted to tags
         tags = []
         if pd.notna(r.get("category")):
             tags.append(str(r["category"]).strip().lower())
         if cuisines:
             tags.extend([c.strip().lower() for c in cuisines.split(",") if c.strip()])
-        if romantic_pct is not None and romantic_pct >= 0.70:
-            tags.append("lãng mạn")
-        if view_pct is not None and view_pct >= 0.70:
-            tags.append("view đẹp")
-        if quiet_pct is not None and quiet_pct >= 0.70:
-            tags.append("yên tĩnh")
-        if privacy_pct is not None and privacy_pct >= 0.70:
-            tags.append("riêng tư")
-        if couple_score is not None and couple_score >= 0.75:
-            tags.append("hẹn hò")
 
         rec = {
             "venue_id": sid,
@@ -330,4 +326,3 @@ if __name__ == "__main__":
     v = build_venues_master(source_dir=args.source_dir, output_dir=args.output_dir)
     r = build_reviews(source_dir=args.source_dir, output_dir=args.output_dir)
     print("Done building master datasets!")
-

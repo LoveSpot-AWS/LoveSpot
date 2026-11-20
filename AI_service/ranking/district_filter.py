@@ -199,7 +199,7 @@ def filter_venues_by_district(
     # Case B: Primary district has fewer than target_count -> Supplement from neighbors
     needed = target_count - n_primary
     neighbors = get_neighboring_districts(norm_primary)
-    
+
     neighbor_candidates_list = []
     for neighbor in neighbors:
         n_df = eligible[eligible["district"] == neighbor].copy()
@@ -325,4 +325,3 @@ def deduplicate_physical_venues(
         keep_indices.append(i)
 
     return df.iloc[keep_indices].reset_index(drop=True)
-
