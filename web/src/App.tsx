@@ -15,7 +15,6 @@ import { OnboardingPage } from './components/auth/OnboardingPage';
 import { useAuth } from './contexts/AuthContext';
 import { getFeaturedPlaces, getPlaceDetail, listPlaces } from './services/placeApi';
 import { Restaurant, Itinerary } from './types';
-import { MOCK_RESTAURANTS } from './data/mockRestaurants';
 import { go, parseRoute, type Route, type View } from './routing';
 import { PlacesPage } from './components/places/PlacesPage';
 import { PlaceDetailPage } from './components/places/PlaceDetailPage';
@@ -191,6 +190,8 @@ export function App() {
 
             {/* Featured Grid */}
             <FeaturedGrid
+              restaurants={featuredPlaces}
+              onSelectRestaurant={(res) => setSelectedRestaurant(res)}
               onViewAll={() => {
                 handleNavigate('places');
               }}

@@ -78,8 +78,13 @@ test('Member: gợi ý dự phòng hiện câu báo; gọi quá 5 lần trong 1 
   expect((await search(page)).status()).toBe(200);
   await expect(page.getByTestId('ai-fallback-notice')).toHaveText('Gợi ý cơ bản do AI đang quá tải.');
 
+  // Dự phòng vì chưa có mô hình (llm_unavailable): vẫn có kết quả nhưng không báo quá tải (quyết định 20/11/2026).
+  await note.fill('thử [ai-no-llm]');
+  expect((await search(page)).status()).toBe(200);
+  await expect(page.getByTestId('ai-fallback-notice')).toHaveCount(0);
+
   await note.fill('');
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 3; i++) {
     expect((await search(page)).status()).toBe(200);
   }
   await expect(page.getByTestId('ai-fallback-notice')).toHaveCount(0);

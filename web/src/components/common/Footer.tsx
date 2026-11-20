@@ -6,7 +6,7 @@ export const Footer: React.FC = () => {
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-8">
         <div>
           <div className="flex items-center justify-center md:justify-start gap-2 text-[#4D1F22] font-semibold tracking-wider uppercase font-sans">
-            <span className="font-bold">Couple Assistant</span>
+            <span className="font-bold">Lovespot</span>
             <span className="text-[#B83E4D]">•</span>
             <span className="text-[#7A5E61] font-normal">TP. Hồ Chí Minh</span>
           </div>
@@ -19,7 +19,7 @@ export const Footer: React.FC = () => {
             <a href="#privacy" className="hover:text-[#B83E4D] transition-colors py-1">Quyền Riêng Tư</a>
           </div>
           <p className="text-[#7A5E61]/80 text-[11px] tracking-wide mt-2 font-sans">
-            © 2026 Couple Assistant
+            © 2026 Lovespot
           </p>
         </div>
       </div>

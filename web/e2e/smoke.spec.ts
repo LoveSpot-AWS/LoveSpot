@@ -13,6 +13,23 @@ test.describe('Khởi động và đăng nhập', () => {
     expect(tokenCalls).toEqual([]);
   });
 
+  test('trang chủ: quán nổi bật lấy từ API (BR-PLC-20), bấm mở chi tiết; tên Lovespot ở tiêu đề và chân trang', async ({ page, request }) => {
+    const featured = (await (await request.get('/api/places/featured?limit=8')).json()) as { name: string }[];
+    expect(featured.length).toBeGreaterThan(0);
+    await page.goto('/');
+    await expect(page).toHaveTitle(/^Lovespot/);
+    await expect(page.locator('footer')).toContainText('© 2026 Lovespot');
+    await expect(page.locator('footer')).not.toContainText('Couple Assistant');
+    const cards = page.getByRole('button', { name: /^Xem quán / });
+    await expect(cards).toHaveCount(Math.min(4, featured.length));
+    for (const [i, place] of featured.slice(0, 4).entries()) {
+      await expect(cards.nth(i)).toHaveAccessibleName(`Xem quán ${place.name}`);
+    }
+    await cards.first().scrollIntoViewIfNeeded();
+    await cards.first().click();
+    await expect(page.getByRole('heading', { name: featured[0].name }).first()).toBeVisible();
+  });
+
   test('đăng nhập bằng form rồi vào trang hồ sơ', async ({ page, request }) => {
     const member = await createMember(request, 'login');
     const mode = await authMode(request);

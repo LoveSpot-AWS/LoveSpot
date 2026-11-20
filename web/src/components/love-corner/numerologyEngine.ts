@@ -381,7 +381,7 @@ export const SYNERGY_DATA: Record<number, {
   8: {
     title: 'Sức Mạnh Đồng Hành & Thành Tựu Vang Dội',
     description: 'Cặp đôi quyền lực cùng chung chí hướng, hỗ trợ đắc lực cho sự nghiệp và cuộc sống của nhau để cùng gặt hái thành công.',
-    strengths: 'Nội lực to lớn, sự quyết đoán, khả năng xây dựng cuộc sống thịnh vượng và bảo bọc gia đình vững vàng.',
+    strengths: 'Nội lực to lớn, sự quyết đoán, luôn là chỗ dựa vững vàng và biết che chở, bảo bọc người mình thương.',
     frictionPoints: 'Áp lực công việc hoặc sự cạnh tranh ngầm có thể làm phai nhạt cảm xúc lãng mạn mềm mại.',
     communicationTip: 'Đặt ra quy tắc không bàn công việc sau 9 giờ tối; giữ cho phòng ngủ là nơi chỉ có sự dịu dàng và yêu thương.',
     dateSuggestion: 'Thưởng thức bữa tối fine dining sang trọng tại tầng cao ngắm nhìn toàn cảnh thành phố lung linh ánh đèn.'

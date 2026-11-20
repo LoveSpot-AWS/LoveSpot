@@ -13,33 +13,15 @@ interface FeaturedLocation {
   objectPosition: string;
 }
 
-// 4 Địa điểm tương ứng với 4 bức ảnh thực tế được lưu tại picture/
-const FEATURED_LOCATIONS: FeaturedLocation[] = [
-  {
-    id: 'res-the-deck',
-    name: 'The Deck Saigon',
-    image: '/picture/p1.jpg',
-    objectPosition: 'center 40%'
-  },
-  {
-    id: 'res-okkio-caffe',
-    name: 'OKKIO Caffe',
-    image: '/picture/p2.jpg',
-    objectPosition: 'center 45%'
-  },
-  {
-    id: 'res-clay-saigon',
-    name: 'Clay Saigon',
-    image: '/picture/p3.jpg',
-    objectPosition: 'center'
-  },
-  {
-    id: 'res-towa-skyline',
-    name: 'TOWA — Skyline Lounge',
-    image: '/picture/p4.jpg',
-    objectPosition: 'center 45%'
-  }
-];
+const PLACEHOLDER_IMAGE = '/picture/placeholder.png';
+
+/** 4 quán nổi bật lấy từ API (BR-PLC-20: hoạt động 30 ngày, thiếu thì quán mới cập nhật); chưa có ảnh thì dùng ảnh chờ. */
+function toFeaturedLocations(restaurants: Restaurant[]): FeaturedLocation[] {
+  return restaurants.slice(0, 4).map((r) => {
+    const hasImage = Boolean(r.image_url) && !r.image_url.includes('placeholder');
+    return { id: r.id, name: r.name, image: hasImage ? r.image_url : PLACEHOLDER_IMAGE, objectPosition: 'center' };
+  });
+}
 
 interface FeaturedGridProps {
   restaurants?: Restaurant[];
@@ -48,8 +30,17 @@ interface FeaturedGridProps {
 }
 
 export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
+  restaurants = [],
+  onSelectRestaurant,
   onViewAll
 }) => {
+  const FEATURED_LOCATIONS = toFeaturedLocations(restaurants);
+  const handleCardClick = (id: string) => {
+    const matched = restaurants.find((r) => r.id === id);
+    if (matched && onSelectRestaurant) onSelectRestaurant(matched);
+    else onViewAll();
+  };
+
   const sectionRef = useRef<HTMLDivElement>(null);
   const tagRef = useRef<HTMLDivElement>(null);
   const headlineRef = useRef<HTMLHeadingElement>(null);
@@ -165,7 +156,7 @@ export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
     return () => {
       ctx.revert(); // Ensure clean unmount and no memory leaks
     };
-  }, []);
+  }, [restaurants.length]);
 
   return (
     <section
@@ -213,7 +204,17 @@ export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
               ref={(el) => {
                 cardsRef.current[idx] = el;
               }}
-              className="bg-white rounded-[14px] overflow-hidden border border-black/[0.07] shadow-[0_2px_12px_rgba(0,0,0,0.03)] flex flex-col will-change-transform h-[390px] sm:h-[430px] lg:h-[460px]"
+              role="button"
+              tabIndex={0}
+              aria-label={`Xem quán ${loc.name}`}
+              onClick={() => handleCardClick(loc.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleCardClick(loc.id);
+                }
+              }}
+              className="cursor-pointer bg-white rounded-[14px] overflow-hidden border border-black/[0.07] shadow-[0_2px_12px_rgba(0,0,0,0.03)] flex flex-col will-change-transform h-[390px] sm:h-[430px] lg:h-[460px]"
             >
               {/* Card Image Container (Chiếm 78% diện tích, sáng rõ, không méo hình) */}
               <div className="relative flex-[0.78] overflow-hidden bg-[#ECE8E1] rounded-t-[14px]">
