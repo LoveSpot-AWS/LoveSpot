@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LoveSpot AI — Internal Web Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-cream: #FFFDF9;
+      --card-bg: #FFFFFF;
+      --text-main: #1E293B;
+      --text-muted: #64748B;
+      --primary: #E11D48; /* Warm Rose */
+      --primary-hover: #BE123C;
+      --accent: #F59E0B; /* Warm Amber */
+      --accent-light: #FEF3C7;
+      --border-color: #F1E5D8;
+      --border-hover: #E2D1BF;
+      --shadow: 0 4px 20px -2px rgba(180, 83, 9, 0.08);
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { background-color: var(--bg-cream); color: var(--text-main); line-height: 1.5; padding: 24px; min-height: 100vh; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border-color); }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon { font-size: 28px; background: linear-gradient(135deg, #FFEDD5, #FEE2E2); width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+    .brand-text h1 { font-size: 22px; font-weight: 700; color: #991B1B; }
+    .brand-text p { font-size: 13px; color: var(--text-muted); }
+    .badge-status { background: #DCFCE7; color: #166534; padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .badge-status::before { content: ""; width: 8px; height: 8px; background: #22C55E; border-radius: 50%; }
+
+    .grid-layout { display: grid; grid-template-columns: 380px 1fr; gap: 24px; }
+    @media (max-width: 900px) { .grid-layout { grid-template-columns: 1fr; } }
+
+    .panel { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); margin-bottom: 24px; }
+    .panel-title { font-size: 16px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; color: #881337; }
+
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-size: 13px; font-weight: 600; color: var(--text-main); margin-bottom: 6px; }
+    select, input, textarea { width: 100%; padding: 10px 14px; border: 1px solid var(--border-color); border-radius: 10px; font-size: 14px; color: var(--text-main); background: #FAF7F2; outline: none; transition: all 0.2s; }
+    select:focus, input:focus, textarea:focus { border-color: var(--primary); background: #FFF; box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.1); }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 20px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer; border: none; transition: all 0.2s; }
+    .btn-primary { background: linear-gradient(135deg, #E11D48, #BE123C); color: #FFF; box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25); }
+    .btn-primary:hover { background: linear-gradient(135deg, #BE123C, #9F1239); transform: translateY(-1px); }
+    .btn-secondary { background: #F1F5F9; color: var(--text-main); border: 1px solid #CBD5E1; margin-top: 8px; }
+    .btn-secondary:hover { background: #E2E8F0; }
+
+    .tag-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chip { padding: 4px 10px; border-radius: 16px; font-size: 12px; background: #F3E8DF; color: #78350F; cursor: pointer; border: 1px solid transparent; }
+    .chip.active { background: #FFE4E6; color: #9F1239; border-color: #FDA4AF; font-weight: 600; }
+
+    /* Results */
+    .results-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color); }
+    .results-title { font-size: 18px; font-weight: 700; color: #881337; }
+    .neighbor-alert { background: #FEF3C7; border: 1px solid #FCD34D; color: #92400E; padding: 10px 16px; border-radius: 10px; font-size: 13px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+
+    .place-card { background: #FFFFFF; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px; margin-bottom: 14px; transition: all 0.2s; position: relative; }
+    .place-card:hover { border-color: #F43F5E; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.06); }
+    .place-card.neighbor { background: #FFFDF5; border-left: 4px solid #F59E0B; }
+
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+    .place-rank { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; background: #FFE4E6; color: #BE123C; font-weight: 700; font-size: 13px; border-radius: 8px; margin-right: 8px; }
+    .place-name { font-size: 16px; font-weight: 700; color: var(--text-main); }
+    .card-badges { display: flex; gap: 6px; }
+    .badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; }
+    .badge-neighbor { background: #FEF3C7; color: #B45309; }
+    .badge-foody { background: #FEE2E2; color: #991B1B; }
+    .badge-osm { background: #E0E7FF; color: #3730A3; }
+    .badge-confidence { background: #F1F5F9; color: #475569; }
+
+    .place-meta { font-size: 13px; color: var(--text-muted); margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 12px; }
+    .place-reason { font-size: 13.5px; color: #4B5563; background: #FAF6F0; padding: 10px 12px; border-radius: 8px; border-left: 3px solid #E11D48; margin-bottom: 12px; }
+
+    .btn-anchor { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 12px; font-weight: 600; border-radius: 8px; background: #FFF1F2; color: #E11D48; border: 1px solid #FECDD3; cursor: pointer; }
+    .btn-anchor:hover { background: #FFE4E6; }
+    .btn-anchor.selected { background: #E11D48; color: #FFF; border-color: #E11D48; }
+
+    /* Timeline */
+    .timeline { position: relative; padding-left: 24px; margin-top: 16px; }
+    .timeline::before { content: ""; position: absolute; left: 8px; top: 12px; bottom: 12px; width: 2px; background: #CBD5E1; }
+    .timeline-item { position: relative; margin-bottom: 24px; }
+    .timeline-item::before { content: ""; position: absolute; left: -20px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: #E11D48; border: 2px solid #FFF; box-shadow: 0 0 0 2px #E11D48; }
+    .timeline-time { font-size: 13px; font-weight: 700; color: #BE123C; margin-bottom: 4px; }
+    .timeline-content { background: #FFF; border: 1px solid var(--border-color); border-radius: 12px; padding: 14px; }
+    .transit-indicator { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #D97706; background: #FEF3C7; padding: 6px 12px; border-radius: 8px; margin: 12px 0; font-weight: 600; width: fit-content; }
+
+    .disclaimer-box { background: #F8FAFC; border: 1px solid #E2E8F0; padding: 12px; border-radius: 8px; font-size: 12px; color: #64748B; margin-top: 16px; }
+    .loading-spinner { display: none; text-align: center; padding: 40px; color: var(--primary); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-icon">✨</div>
+        <div class="brand-text">
+          <h1>LoveSpot AI Internal Demo</h1>
+          <p>Local AI Service Engine & Warm Light Verification Interface</p>
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; gap:12px;">
+        <input type="password" id="apiKeyInput" placeholder="X-Api-Key (nếu bật bảo mật)" style="padding:6px 12px; font-size:12px; width:180px; border-radius:8px; border:1px solid var(--border-color); background:#FFF;">
+        <div id="healthBadge" class="badge-status">
+          Đang nạp 3.030 địa điểm GPS...
+        </div>
+      </div>
+    </header>
+
+    <div class="grid-layout">
+      <!-- Left Column: Controls -->
+      <div>
+        <!-- Form Suggestions -->
+        <div class="panel">
+          <div class="panel-title">📍 Bước 1: Gợi Ý Quán Phù Hợp</div>
+          <div class="form-group">
+            <label for="districtSelect">Khu vực hẹn hò (Quận/Huyện TP.HCM)</label>
+            <select id="districtSelect">
+              <option value="Quận 1">Quận 1</option>
+              <option value="Quận 3">Quận 3</option>
+              <option value="Quận 4">Quận 4</option>
+              <option value="Quận 5">Quận 5</option>
+              <option value="Quận 6">Quận 6</option>
+              <option value="Quận 7">Quận 7</option>
+              <option value="Quận 8">Quận 8</option>
+              <option value="Quận 10">Quận 10</option>
+              <option value="Quận 11">Quận 11</option>
+              <option value="Quận 12">Quận 12</option>
+              <option value="Quận Bình Tân">Quận Bình Tân</option>
+              <option value="Quận Bình Thạnh">Quận Bình Thạnh</option>
+              <option value="Quận Gò Vấp">Quận Gò Vấp</option>
+              <option value="Quận Phú Nhuận">Quận Phú Nhuận</option>
+              <option value="Quận Tân Bình">Quận Tân Bình</option>
+              <option value="Quận Tân Phú">Quận Tân Phú</option>
+              <option value="TP. Thủ Đức">TP. Thủ Đức</option>
+              <option value="Huyện Bình Chánh">Huyện Bình Chánh</option>
+              <option value="Huyện Cần Giờ">Huyện Cần Giờ (Test quận thưa)</option>
+              <option value="Huyện Củ Chi">Huyện Củ Chi</option>
+              <option value="Huyện Hóc Môn">Huyện Hóc Môn</option>
+              <option value="Huyện Nhà Bè">Huyện Nhà Bè</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="coupleBudget">Ngân sách cho 2 người (VNĐ)</label>
+            <input type="number" id="coupleBudget" value="600000" step="50000" placeholder="VD: 500000">
+          </div>
+
+          <div class="form-group">
+            <label>Sở thích & Không gian</label>
+            <div class="tag-chips" id="tagChips">
+              <span class="chip active" data-val="lãng mạn">Lãng mạn</span>
+              <span class="chip active" data-val="view đẹp">View đẹp</span>
+              <span class="chip" data-val="yên tĩnh">Yên tĩnh</span>
+              <span class="chip" data-val="riêng tư">Riêng tư</span>
+              <span class="chip" data-val="ấm cúng">Ấm cúng</span>
+              <span class="chip" data-val="cafe">Cà phê</span>
+              <span class="chip" data-val="rooftop">Rooftop</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="noteInput">Mô tả mong muốn thêm</label>
+            <textarea id="noteInput" rows="2" placeholder="VD: Muốn không gian ngắm hoàng hôn, đồ uống nhẹ nhàng..."></textarea>
+          </div>
+
+          <button id="btnSearch" class="btn btn-primary" onclick="searchPlaces()">
+            🔍 Tìm Quán Phù Hợp (API Thật)
+          </button>
+        </div>
+
+        <!-- Form Itinerary -->
+        <div class="panel">
+          <div class="panel-title">🗓️ Bước 2: Tạo Lịch Trình Hẹn Hò</div>
+          <div class="form-group">
+            <label>Quán neo (Anchor Venue)</label>
+            <input type="text" id="anchorVenueName" readonly placeholder="Chưa chọn quán neo từ danh sách..." style="background:#F1F5F9; font-weight:600;">
+            <input type="hidden" id="anchorVenueId">
+          </div>
+
+          <div class="row-2">
+            <div class="form-group">
+              <label for="planDate">Ngày hẹn</label>
+              <input type="date" id="planDate" value="2026-11-20">
+            </div>
+            <div class="form-group">
+              <label for="startTime">Giờ bắt đầu</label>
+              <input type="time" id="startTime" value="18:30">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="stopsCount">Số chặng dừng</label>
+            <select id="stopsCount">
+              <option value="2">2 chặng (Ăn tối + Cà phê)</option>
+              <option value="3" selected>3 chặng (Ăn tối + Cafe/Bar + Dạo mát)</option>
+              <option value="4">4 chặng (Hẹn hò trọn vẹn cả buổi)</option>
+            </select>
+          </div>
+
+          <button id="btnPlan" class="btn btn-primary" style="background: linear-gradient(135deg, #F59E0B, #D97706);" onclick="generatePlan()">
+            ✨ Tạo Lịch Trình Tự Động
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Column: Results & Timeline -->
+      <div>
+        <div id="loadingIndicator" class="loading-spinner">
+          ⏳ Đang gửi request tới AI Service...
+        </div>
+
+        <!-- Suggestions Result -->
+        <div id="placesContainer" class="panel" style="display:none;">
+          <div class="results-header">
+            <div>
+              <div class="results-title" id="resultsTitle">Gợi ý địa điểm</div>
+              <div style="font-size: 12px; color: var(--text-muted); margin-top:2px;" id="resultsMeta"></div>
+            </div>
+          </div>
+          <div id="neighborAlertBox" class="neighbor-alert" style="display:none;">
+            <span>ℹ️</span>
+            <span id="neighborAlertText"></span>
+          </div>
+          <div id="placesList"></div>
+        </div>
+
+        <!-- Plan Result -->
+        <div id="planContainer" class="panel" style="display:none;">
+          <div class="results-header">
+            <div>
+              <div class="results-title" id="planTitle">Lịch Trình Hẹn Hò</div>
+              <div style="font-size: 12px; color: var(--text-muted); margin-top:2px;" id="planMeta"></div>
+            </div>
+          </div>
+          <div class="timeline" id="planTimeline"></div>
+          <div class="disclaimer-box" id="planDisclaimer"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Tag chips toggling
+    document.querySelectorAll('.chip').forEach(c => {
+      c.addEventListener('click', () => c.classList.toggle('active'));
+    });
+
+    // Check health on load
+    async function checkHealth() {
+      try {
+        const res = await fetch('/health');
+        const d = await res.json();
+        const badge = document.getElementById('healthBadge');
+        badge.innerHTML = `🟢 Sẵn sàng (${d.total_venues.toLocaleString()} quán GPS • ${d.total_reviews.toLocaleString()} reviews • ${d.active_provider})`;
+      } catch (e) {
+        document.getElementById('healthBadge').innerHTML = '🔴 Không thể kết nối AI Service';
+      }
+    }
+    checkHealth();
+
+    function getSelectedInterests() {
+      const activeChips = document.querySelectorAll('.chip.active');
+      return Array.from(activeChips).map(c => c.getAttribute('data-val'));
+    }
+
+    async function searchPlaces() {
+      const district = document.getElementById('districtSelect').value;
+      const coupleBudget = parseInt(document.getElementById('coupleBudget').value) || null;
+      const note = document.getElementById('noteInput').value;
+      const interests = getSelectedInterests();
+
+      document.getElementById('loadingIndicator').style.display = 'block';
+      document.getElementById('placesContainer').style.display = 'none';
+
+      try {
+        const payload = {
+          district: district,
+          couple_budget: coupleBudget,
+          budget_max: coupleBudget ? Math.round(coupleBudget / 2) : null,
+          for_couple: true,
+          note: note,
+          interests: interests,
+          limit: 10
+        };
+
+        const apiKey = document.getElementById('apiKeyInput')?.value?.trim();
+        const headers = {'Content-Type': 'application/json'};
+        if (apiKey) headers['X-Api-Key'] = apiKey;
+
+        const res = await fetch('/v1/place-suggestions', {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.detail || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+
+        renderPlaces(data);
+      } catch (e) {
+        alert('Lỗi gọi API: ' + e);
+      } finally {
+        document.getElementById('loadingIndicator').style.display = 'none';
+      }
+    }
+
+    function renderPlaces(data) {
+      const container = document.getElementById('placesContainer');
+      const list = document.getElementById('placesList');
+      const title = document.getElementById('resultsTitle');
+      const meta = document.getElementById('resultsMeta');
+      const neighborAlert = document.getElementById('neighborAlertBox');
+      const neighborText = document.getElementById('neighborAlertText');
+
+      container.style.display = 'block';
+      list.innerHTML = '';
+
+      title.textContent = `Top 10 Quán Hẹn Hò Tại ${data.requested_district}`;
+      meta.textContent = `Provider: ${data.ai_provider} • Tìm thấy: ${data.total_found} địa điểm`;
+
+      if (data.is_expanded_to_neighbors) {
+        neighborAlert.style.display = 'flex';
+        neighborText.textContent = `Khu vực ${data.requested_district} có ít địa điểm, hệ thống đã thông minh bổ sung thêm các quán nổi bật tại quận lân cận liền kề để buổi hẹn không bị giới hạn lựa chọn.`;
+      } else {
+        neighborAlert.style.display = 'none';
+      }
+
+      data.places.forEach(p => {
+        const card = document.createElement('div');
+        card.className = `place-card ${p.is_neighbor_district ? 'neighbor' : ''}`;
+
+        const priceText = (p.price_min && p.price_max)
+          ? `${p.price_min.toLocaleString()}đ - ${p.price_max.toLocaleString()}đ`
+          : 'Chưa cập nhật giá';
+
+        const originBadgeClass = p.source_origin === 'production_foody' ? 'badge-foody' : 'badge-osm';
+        const originText = p.source_origin === 'production_foody' ? 'Foody Verified' : 'OpenStreetMap';
+
+        card.innerHTML = `
+          <div class="card-top">
+            <div style="display:flex; align-items:center;">
+              <span class="place-rank">${p.rank}</span>
+              <div>
+                <span class="place-name">${p.name}</span>
+                <span style="font-size:12px; color:#64748B; margin-left:8px;">📍 ${p.district}</span>
+              </div>
+            </div>
+            <div class="card-badges">
+              ${p.is_neighbor_district ? '<span class="badge badge-neighbor">Quận Lân Cận</span>' : ''}
+              <span class="badge ${originBadgeClass}">${originText}</span>
+              <span class="badge badge-confidence">Tin cậy: ${(p.data_confidence * 100).toFixed(0)}%</span>
+            </div>
+          </div>
+          <div class="place-meta">
+            <span>🏠 ${p.address || 'Đang cập nhật địa chỉ'}</span>
+            <span>💰 ${priceText}</span>
+          </div>
+          <div class="place-reason">
+            💡 <strong>Lý do gợi ý:</strong> ${p.reason}
+          </div>
+          <button class="btn-anchor" onclick="selectAnchorVenue('${p.venue_id}', '${p.name.replace(/'/g, "\\'")}')">
+            📌 Chọn làm quán neo cho lịch trình
+          </button>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function selectAnchorVenue(vid, name) {
+      document.getElementById('anchorVenueId').value = vid;
+      document.getElementById('anchorVenueName').value = name;
+      alert(`Đã chọn quán neo: "${name}". Giờ bạn có thể bấm "Tạo Lịch Trình Tự Động" ở Bước 2!`);
+    }
+
+    async function generatePlan() {
+      const anchorId = document.getElementById('anchorVenueId').value;
+      if (!anchorId) {
+        alert('Vui lòng tìm quán và bấm "Chọn làm quán neo cho lịch trình" trước khi lập lịch trình!');
+        return;
+      }
+
+      const planDate = document.getElementById('planDate').value;
+      const startTime = document.getElementById('startTime').value;
+      const stops = parseInt(document.getElementById('stopsCount').value) || 3;
+      const coupleBudget = parseInt(document.getElementById('coupleBudget').value) || null;
+      const note = document.getElementById('noteInput').value;
+      const interests = getSelectedInterests();
+
+      document.getElementById('loadingIndicator').style.display = 'block';
+      document.getElementById('planContainer').style.display = 'none';
+
+      try {
+        const payload = {
+          anchor_venue_id: anchorId,
+          plan_date: planDate,
+          start_time: startTime,
+          stops: stops,
+          couple_budget: coupleBudget,
+          budget_max: coupleBudget ? Math.round(coupleBudget / 2) : null,
+          note: note,
+          user_interests: interests
+        };
+
+        const apiKey = document.getElementById('apiKeyInput')?.value?.trim();
+        const headers = {'Content-Type': 'application/json'};
+        if (apiKey) headers['X-Api-Key'] = apiKey;
+
+        const res = await fetch('/v1/date-plans', {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.detail || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        renderPlan(data);
+      } catch (e) {
+        alert('Lỗi tạo lịch trình: ' + e);
+      } finally {
+        document.getElementById('loadingIndicator').style.display = 'none';
+      }
+    }
+
+    function renderPlan(data) {
+      const container = document.getElementById('planContainer');
+      const timeline = document.getElementById('planTimeline');
+      const title = document.getElementById('planTitle');
+      const meta = document.getElementById('planMeta');
+      const disclaimer = document.getElementById('planDisclaimer');
+
+      container.style.display = 'block';
+      timeline.innerHTML = '';
+
+      title.textContent = data.title;
+      meta.textContent = `Ngày hẹn: ${data.plan_date} • Tổng số chặng: ${data.total_stops}`;
+      disclaimer.textContent = `⚠️ Lưu ý: ${data.routing_disclaimer}`;
+
+      data.stops.forEach((s, idx) => {
+        const item = document.createElement('div');
+        item.className = 'timeline-item';
+
+        item.innerHTML = `
+          <div class="timeline-time">${s.scheduled_start_time || s.start_time} - ${s.scheduled_end_time || s.end_time} (Chặng ${s.stop_order})</div>
+          <div class="timeline-content">
+            <div style="font-weight:700; font-size:15px; margin-bottom:4px; color:#881337;">
+              ${s.name} ${s.is_fixed ? '<span class="badge badge-foody">Quán Neo Đã Chọn</span>' : ''}
+            </div>
+            <div style="font-size:12.5px; color:#64748B; margin-bottom:8px;">
+              📍 ${s.district} • Danh mục: ${s.category}
+            </div>
+            <div style="font-size:13px; color:#374151;">
+              ${s.reason}
+            </div>
+          </div>
+          ${s.transit_minutes_to_next ? `
+            <div class="transit-indicator">
+              🛵 Di chuyển sang chặng tiếp theo: ~${s.transit_minutes_to_next} phút (Buffer thực tế TP.HCM)
+            </div>
+          ` : ''}
+        `;
+        timeline.appendChild(item);
+      });
+
+      container.scrollIntoView({ behavior: 'smooth' });
+    }
+  </script>
+</body>
+</html>
