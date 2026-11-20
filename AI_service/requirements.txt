@@ -1,0 +1,19 @@
+# LoveSpot AI Service Dependencies
+# Python >= 3.10 required (compatible with Python 3.10 - 3.14)
+
+# Core Data & Ranking
+pandas>=2.0.0
+numpy>=1.24.0
+pydantic>=2.0.0
+
+# HTTP Server & Networking
+fastapi>=0.100.0
+uvicorn>=0.20.0
+httpx>=0.24.0
+
+# LLM Reasoning via OpenRouter API (OpenAI-compatible HTTP client)
+# Uses httpx for asynchronous & synchronous HTTP calls to OpenRouter
+# Target Model: nvidia/nemotron-3.5-super-vl:free
+
+# Testing
+pytest>=7.4.0

@@ -1,0 +1,32 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Environments and Virtualenvs
+.venv/
+venv/
+ENV/
+env/
+
+# Testing caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local Environment Variables & Secrets (CRITICAL: NEVER COMMIT)
+.env
+.env.local
+*.secret
+*.pem
+*.key
+
+# Logs
+*.log
+logs/
+
+# Dữ liệu cào không vào git (quyết định 17/11/2026): tải gói bằng scripts/fetch-data.*, xem data/README.md ở gốc repo.
+data/*.csv
+data/*.zip
+data/postgres_import/
