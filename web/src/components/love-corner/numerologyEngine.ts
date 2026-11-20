@@ -275,7 +275,7 @@ export const LIFE_PATH_DATA: Record<number, {
   8: {
     title: 'Bản Lĩnh Kiến Tạo & Ý Chí',
     keywords: 'Quyết đoán · Thành công · Nội lực mạnh mẽ',
-    personality: 'Bạn có ý chí kiên định, khả năng quản trị xuất sắc và luôn nỗ lực để đạt được mục tiêu thịnh vượng cả về vật chất lẫn tinh thần.',
+    personality: 'Bạn có ý chí kiên định, biết sắp xếp mọi việc chu đáo và luôn bền bỉ theo đuổi điều mình đặt ra, cả trong công việc lẫn tình cảm.',
     loveStyle: 'Bạn hào phóng, chu đáo và muốn bảo đảm cuộc sống đầy đủ, tiện nghi nhất cho người mình yêu. Bạn trung thành và thẳng thắn.',
     caution: 'Dễ mang áp lực công việc vào tình cảm hoặc vô thức xem mối quan hệ như một dự án cần điều hành. Cần sự cân bằng công việc - tình cảm.',
     growthAdvice: 'Rời bỏ vai trò lãnh đạo khi về với người thương; để mình được dịu lại, lắng nghe và nhận sự chăm sóc ngọt ngào từ đối phương.'
@@ -328,7 +328,7 @@ export const SYNERGY_DATA: Record<number, {
     strengths: 'Động lực phát triển lớn, tôn trọng sự nghiệp và mục tiêu riêng của nhau, cùng nhau chinh phục những đỉnh cao mới.',
     frictionPoints: 'Hai cái tôi lớn có thể va chạm khi cùng muốn giành quyền quyết định hoặc thiếu sự nhường nhịn.',
     communicationTip: 'Thay phiên nhau dẫn dắt trong các lĩnh vực khác nhau; khi có bất đồng, chọn thỏa hiệp thay vì thắng thua.',
-    dateSuggestion: 'Cùng tham gia một thử thách thể thao, leo núi nhân tạo hoặc cùng lên kế hoạch cho một dự án kinh doanh nhỏ.'
+    dateSuggestion: 'Cùng tham gia một thử thách thể thao, leo núi nhân tạo hoặc cùng lên kế hoạch cho một chuyến đi ngắn cuối tuần.'
   },
   2: {
     title: 'Hòa Hợp Êm Dịu & Thấu Cảm',
@@ -342,14 +342,14 @@ export const SYNERGY_DATA: Record<number, {
     title: 'Niềm Vui Rực Rỡ & Tiếng Cười',
     description: 'Một tình yêu ngập tràn tiếng cười, năng lượng tích cực và sự hài hước. Ở bên nhau, hai bạn luôn tìm thấy niềm vui trong từng khoảnh khắc.',
     strengths: 'Giao tiếp cởi mở, không khí vui tươi, dễ dàng làm lành sau những tranh cãi nhờ sự dí dỏm.',
-    frictionPoints: 'Dễ lơ là những vấn đề tài chính hoặc kế hoạch dài hạn vì quá mải mê tận hưởng niềm vui trước mắt.',
+    frictionPoints: 'Dễ lơ là những cuộc trò chuyện nghiêm túc về cảm xúc và mong muốn của nhau vì quá mải mê tận hưởng niềm vui trước mắt.',
     communicationTip: 'Lên lịch cụ thể cho những việc nghiêm túc, giữ sự kiên nhẫn khi bàn về những cam kết thực tế.',
     dateSuggestion: 'Đi xem kịch hài, hòa nhạc ngoài trời, ghé thăm triển lãm nghệ thuật hoặc khám phá quán cà phê phong cách mới.'
   },
   4: {
     title: 'Vững Chắc Như Bàn Thạch & Bình Yên',
     description: 'Mối quan hệ được xây dựng trên sự tin cậy tuyệt đối, tính kỷ luật và cam kết lâu dài. Hai bạn là điểm tựa an toàn nhất của nhau.',
-    strengths: 'Lòng trung thành, kế hoạch tương lai rõ ràng, quản lý tài chính chung xuất sắc và sự an tâm tuyệt đối.',
+    strengths: 'Lòng trung thành, sự chung thủy, biết giữ lời hứa với nhau và mang lại cho đối phương cảm giác an tâm.',
     frictionPoints: 'Nhịp sống có thể trở nên đơn điệu hoặc quá nguyên tắc, thiếu đi những gia vị lãng mạn bất ngờ.',
     communicationTip: 'Đừng ngại thử những điều chưa từng làm; hãy cho phép sự lãng mạn ngẫu hứng len lỏi vào lịch trình thường nhật.',
     dateSuggestion: 'Cùng tham gia một workshop làm gốm, trồng cây sân thượng hoặc thưởng thức bữa tối tại một nhà hàng có phong cách cổ điển.'

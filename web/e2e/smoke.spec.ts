@@ -7,7 +7,8 @@ test.describe('Khởi động và đăng nhập', () => {
       if (/\/api\/(demo|dev)\/token/.test(r.url())) tokenCalls.push(r.url());
     });
     await page.goto('/');
-    await expect(page.getByText('Couple Assistant').first()).toBeVisible();
+    // Giao diện đã chốt (1ecefd4): logo là trái tim, không có chữ thương hiệu.
+    await expect(page.getByRole('button', { name: 'Về trang chủ' })).toBeVisible();
     await page.waitForLoadState('networkidle');
     expect(tokenCalls).toEqual([]);
   });

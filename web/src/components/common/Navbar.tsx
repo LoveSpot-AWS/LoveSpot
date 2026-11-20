@@ -33,6 +33,9 @@ const allMobileNavItems = [...mainNavigationItems, profileNavigationItem];
 
 export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenDemo }) => {
   const { user, isAuthenticated, logout } = useAuth();
+  // BR-LOV-01: Shop không thấy Góc Tình Yêu (Tarot / Thần Số Học).
+  const isShop = user?.role === 'shop';
+  const mobileNavItems = isShop ? allMobileNavItems.filter((item) => item.id !== 'love-corner') : allMobileNavItems;
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -174,16 +177,18 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
           >
             Lên Lịch Trình
           </button>
-          <button
-            onClick={() => onNavigate('love-corner')}
-            className={`text-[11px] lg:text-xs uppercase tracking-wider transition-colors py-1 cursor-pointer font-medium ${
-              currentView === 'love-corner'
-                ? 'text-[#7D2529] dark:text-[#FAF2F0] font-bold border-b-2 border-[#7D2529] dark:border-[#FAF2F0]'
-                : 'text-[#7A5E61] dark:text-[#B59A9C] hover:text-[#4D1F22] dark:hover:text-[#FAF2F0]'
-            }`}
-          >
-            Tarot / Thần Số Học
-          </button>
+          {!isShop && (
+            <button
+              onClick={() => onNavigate('love-corner')}
+              className={`text-[11px] lg:text-xs uppercase tracking-wider transition-colors py-1 cursor-pointer font-medium ${
+                currentView === 'love-corner'
+                  ? 'text-[#7D2529] dark:text-[#FAF2F0] font-bold border-b-2 border-[#7D2529] dark:border-[#FAF2F0]'
+                  : 'text-[#7A5E61] dark:text-[#B59A9C] hover:text-[#4D1F22] dark:hover:text-[#FAF2F0]'
+              }`}
+            >
+              Tarot / Thần Số Học
+            </button>
+          )}
           <button
             onClick={() => onNavigate('profile')}
             className={`text-[11px] lg:text-xs uppercase tracking-wider transition-colors py-1 cursor-pointer font-medium ${
@@ -359,7 +364,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
 
           {/* Navigation Items: Đúng 3 mục theo chiều dọc, Profile luôn đứng cuối */}
           <nav className="flex flex-col space-y-2 pt-2">
-            {allMobileNavItems.map((item) => {
+            {mobileNavItems.map((item) => {
               const Icon = item.icon;
               const isActive = currentView === item.id;
               return (

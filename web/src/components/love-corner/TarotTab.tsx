@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { EntertainmentNotice } from './EntertainmentNotice';
 import {
   TarotCard,
   TarotSpreadMode,
@@ -168,6 +169,7 @@ export const TarotTab: React.FC<TarotTabProps> = () => {
         ) : (
           /* Drawn Cards State */
           <div className="w-full space-y-8">
+            <EntertainmentNotice />
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
               <div>
                 <span className="text-xs font-semibold uppercase tracking-widest text-[#B84E53] dark:text-[#E8A598]">
@@ -373,6 +375,10 @@ export const TarotTab: React.FC<TarotTabProps> = () => {
       <div className="text-center max-w-xl mx-auto pt-2 pb-6 text-xs text-[#7A5E61] dark:text-[#A89294] leading-relaxed">
         <p>
           Tarot là một công cụ hỗ trợ chiêm nghiệm tâm lý và gợi mở góc nhìn. Hạnh phúc thật sự luôn nằm ở sự chân thành, lắng nghe và nỗ lực cùng nhau vun đắp mỗi ngày của hai bạn.
+        </p>
+        {/* Nguồn ảnh lá bài; nguồn bản scan chờ nhóm AI xác nhận (TODO.md). */}
+        <p data-testid="tarot-credit" className="mt-2 text-[11px] opacity-80">
+          Tranh Rider-Waite-Smith (1909) của Pamela Colman Smith
         </p>
       </div>
     </div>

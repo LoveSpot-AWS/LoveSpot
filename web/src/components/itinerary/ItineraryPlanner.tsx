@@ -32,9 +32,8 @@ import { RestaurantCard } from '../recommendation/RestaurantCard';
 import {
   getRecommendations,
   generateItinerary,
-  getAiQuota,
   aiErrorMessage,
-  AiQuota,
+  AI_FALLBACK_NOTICE,
   ItineraryRequest,
   ItineraryData
 } from '../../services/recommendationApi';
@@ -148,17 +147,21 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
   // =========================================================================
   const { isAuthenticated } = useAuth();
 
-  // AI cho Guest (BR-AI-01, BR-AI-19): chưa đăng nhập vẫn gợi ý được, tối đa vài lượt mỗi ngày theo IP, sở thích tự chọn,
-  // kết quả chỉ để xem. Member dùng sở thích trong hồ sơ.
+  // AI cho Guest (BR-AI-01, BR-AI-19): chưa đăng nhập vẫn gợi ý được (không giới hạn lượt, chỉ giới hạn tốc độ theo IP,
+  // BR-AI-02), sở thích tự chọn trong ô thu gọn, kết quả chỉ để xem. Member dùng sở thích trong hồ sơ.
   const [interestOptions, setInterestOptions] = useState<Interest[]>([]);
   const [guestInterests, setGuestInterests] = useState<string[]>([]);
-  const [aiQuota, setAiQuota] = useState<AiQuota | null>(null);
+  const [guestInterestsOpen, setGuestInterestsOpen] = useState<boolean>(false);
+  // Gợi ý theo sở thích của cả hai người trong Couple (BR-AI-06); cần đang ở Couple.
+  const [forCouple, setForCouple] = useState<boolean>(false);
+  // BR-AI-15: lần gợi ý gần nhất là gợi ý dự phòng (mô hình ngôn ngữ quá tải).
+  const [suggestionFallback, setSuggestionFallback] = useState<boolean>(false);
 
   useEffect(() => {
     if (!isAuthenticated) {
+      setForCouple(false);
       getInterests().then(setInterestOptions).catch(() => setInterestOptions([]));
     }
-    getAiQuota().then(setAiQuota).catch(() => setAiQuota(null));
   }, [isAuthenticated]);
 
   const toggleGuestInterest = (name: string) =>
@@ -300,12 +303,12 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
         longitude: areaLocation.longitude,
         radiusKm,
         coupleBudget,
-        forCouple: false,
+        forCouple: isAuthenticated && forCouple,
         note: searchQuery,
         limit: 10,
         interests: isAuthenticated ? undefined : guestInterests
       });
-      setAiQuota(response.quota);
+      setSuggestionFallback(response.fallback);
       setRecommendations(response.restaurants);
       setFairnessScore(null);
       setHasSearched(true);
@@ -317,7 +320,6 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
     } catch (err: unknown) {
       setIsLoading(false);
       setErrorMessage(aiErrorMessage(err, 'Không thể kết nối đến máy chủ. Vui lòng thử lại.'));
-      getAiQuota().then(setAiQuota).catch(() => {});
     }
   };
 
@@ -376,7 +378,7 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
       start_time: '18:00',
       total_budget_couple: coupleBudget,
       exclude_ids: currentExcludes,
-      for_couple: false,
+      for_couple: isAuthenticated && forCouple,
       query: searchQuery.trim() || undefined,
       interests: isAuthenticated ? undefined : guestInterests
     };
@@ -385,7 +387,6 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
       const res = await generateItinerary(payload);
       setItinerary(res);
       setIsItinerarySaved(false);
-      getAiQuota().then(setAiQuota).catch(() => {});
       setSelectedMapStopOrder(1);
       setIsGeneratingItinerary(false);
       setTimeout(() => {
@@ -493,6 +494,11 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
         {/* Itinerary result display */}
         {itinerary && !isGeneratingItinerary && (
           <div ref={itineraryRef} className="space-y-6">
+            {itinerary.ai_fallback && (
+              <p role="status" data-testid="ai-fallback-notice" className="text-xs text-[#7A5E61] bg-[#FAF4F2] border border-[#EBDAD7] rounded-lg px-3 py-2">
+                {AI_FALLBACK_NOTICE}
+              </p>
+            )}
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[#EBDAD7]">
               <div>
                 <span className="text-[10px] font-mono uppercase tracking-widest text-[#B83E4D] font-bold block mb-1">
@@ -943,6 +949,21 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
               label="Trung tâm khu vực"
               placeholder="Chọn quận / địa danh..."
             />
+
+            {isAuthenticated && (
+              <label className="mt-4 pt-3 border-t border-[#E5D0CB] flex items-start gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={forCouple}
+                  onChange={(e) => setForCouple(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-[#B83E4D] cursor-pointer"
+                />
+                <span>
+                  <span className="font-sans font-bold text-xs sm:text-sm text-[#4D1F22] block">Gợi ý cho cả hai</span>
+                  <span className="text-[11px] text-[#7A5E61] block">Dùng sở thích của cả hai bạn (cần đang là Couple)</span>
+                </span>
+              </label>
+            )}
           </div>
 
           {/* Ngân sách chung cho cả hai (Thiết kế mới nhỏ gọn, ô nhập trực tiếp kèm nút tăng/giảm 50.000đ) */}
@@ -1023,6 +1044,46 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
                 Hãy mô tả sở thích của bạn:
               </label>
             </div>
+            {!isAuthenticated && interestOptions.length > 0 && (
+              <div className="mb-3">
+                <button
+                  type="button"
+                  onClick={() => setGuestInterestsOpen((v) => !v)}
+                  aria-expanded={guestInterestsOpen}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#B83E4D] cursor-pointer"
+                >
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${guestInterestsOpen ? 'rotate-180' : ''}`} />
+                  Chọn sở thích có sẵn{guestInterests.length > 0 ? ` (đã chọn ${guestInterests.length})` : ''}
+                </button>
+                {guestInterestsOpen && (
+                  <div className="mt-2">
+                    <p className="text-[11px] text-[#7A5E61] mb-2">
+                      Đăng nhập thì AI dùng sở thích trong hồ sơ của bạn.
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {interestOptions.map((it) => {
+                        const on = guestInterests.includes(it.name);
+                        return (
+                          <button
+                            key={it.id}
+                            type="button"
+                            onClick={() => toggleGuestInterest(it.name)}
+                            aria-pressed={on}
+                            className={`text-[11px] px-2.5 py-1 rounded-full border transition-colors cursor-pointer ${
+                              on
+                                ? 'bg-[#B83E4D] border-[#B83E4D] text-white'
+                                : 'bg-white border-[#D9C2BD] text-[#4D1F22] hover:border-[#B83E4D]'
+                            }`}
+                          >
+                            {it.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <textarea
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -1070,6 +1131,11 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
         {/* BƯỚC 2: DANH SÁCH QUÁN GỢI Ý & GIỎ CHỌN QUÁN            */}
         {/* ======================================================= */}
         <div ref={resultsRef} className="scroll-mt-24">
+          {suggestionFallback && hasSearched && !isLoading && (
+            <p role="status" data-testid="ai-fallback-notice" className="text-xs text-[#7A5E61] bg-[#FAF4F2] border border-[#EBDAD7] rounded-lg px-3 py-2 mb-3">
+              {AI_FALLBACK_NOTICE}
+            </p>
+          )}
           {isLoading && (
             <div className="bg-white border border-[#EBDAD7] rounded-[20px] p-10 text-center my-8 shadow-xs">
               <Loader2 className="w-8 h-8 animate-spin text-[#B83E4D] mx-auto mb-3" />

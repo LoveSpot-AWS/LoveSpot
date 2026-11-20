@@ -68,7 +68,7 @@ test('bị khóa khi đang dùng: lần gọi API kế tiếp chuyển sang màn
   await expect(page.getByRole('heading', { name: 'Bản đồ điểm hẹn' })).toBeVisible();
 
   await sanction(request, member, 'suspend', 'Spam bình luận');
-  await page.getByRole('link', { name: /Hồ Sơ/ }).or(page.getByRole('button', { name: /Hồ Sơ Cá Nhân/ })).first().click();
+  await page.getByRole('button', { name: 'Hồ Sơ', exact: true }).first().click();
 
   await expect(page.getByRole('heading', { name: 'Tài khoản đang bị khóa có thời hạn' })).toBeVisible();
 });

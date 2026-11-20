@@ -66,7 +66,15 @@ export function App() {
   }, []);
 
   // Phiên đăng nhập: chưa có hồ sơ hoặc chưa đồng ý chính sách mới thì hiện bước tương ứng.
-  const { needsProfile, needsConsent, isRestricted, isDemo } = useAuth();
+  const { needsProfile, needsConsent, isRestricted, isDemo, user } = useAuth();
+
+  // BR-LOV-01: Shop không dùng Góc Tình Yêu; vào #love-corner trực tiếp thì về trang chủ.
+  const isShop = user?.role === 'shop';
+  useEffect(() => {
+    if (isShop && currentView === 'love-corner') {
+      go({ view: 'home' });
+    }
+  }, [isShop, currentView]);
 
   // Trang chủ: quán nổi bật (BR-PLC-20) và ba quán cho thẻ hero (GET /api/places).
   const [featuredPlaces, setFeaturedPlaces] = useState<Restaurant[]>([]);
@@ -234,7 +242,7 @@ export function App() {
           />
         )}
 
-        {currentView === 'love-corner' && (
+        {currentView === 'love-corner' && !isShop && (
           <LoveCornerPage
             onNavigateHome={() => handleNavigate('home')}
             onNavigateItinerary={() => handleNavigate('itinerary')}

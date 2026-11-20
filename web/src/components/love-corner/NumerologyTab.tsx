@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { EntertainmentNotice } from './EntertainmentNotice';
 import {
   calculateLifePath,
   calculateCoupleCompatibility,
@@ -325,6 +326,7 @@ export const NumerologyTab: React.FC<NumerologyTabProps> = () => {
       {/* Single Mode Result */}
       {mode === 'single' && singleResult && (
         <div className="bg-[#FFFFFF] dark:bg-[#251D1E] rounded-3xl p-6 sm:p-10 border border-[#EBDAD7] dark:border-[#3A2A2D] shadow-[0_8px_30px_rgba(77,31,34,0.06)] space-y-8 animate-fadeIn max-w-3xl mx-auto">
+          <EntertainmentNotice />
           {/* Header Badge */}
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 pb-6 border-b border-[#F0E5E2] dark:border-[#332426]">
             {/* Number Circle */}
@@ -516,6 +518,7 @@ export const NumerologyTab: React.FC<NumerologyTabProps> = () => {
       {/* Couple Mode Result */}
       {mode === 'couple' && coupleResult && (
         <div className="bg-[#FFFFFF] dark:bg-[#251D1E] rounded-3xl p-6 sm:p-10 border border-[#EBDAD7] dark:border-[#3A2A2D] shadow-[0_8px_30px_rgba(77,31,34,0.06)] space-y-8 animate-fadeIn max-w-3xl mx-auto">
+          <EntertainmentNotice />
           {/* Header Synergy */}
           <div className="text-center space-y-3 pb-6 border-b border-[#F0E5E2] dark:border-[#332426]">
             {/* The 3 numbers badges */}
