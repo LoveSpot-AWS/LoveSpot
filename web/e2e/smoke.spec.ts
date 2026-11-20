@@ -20,11 +20,20 @@ test.describe('Khởi động và đăng nhập', () => {
     await expect(page).toHaveTitle(/^Lovespot/);
     await expect(page.locator('footer')).toContainText('© 2026 Lovespot');
     await expect(page.locator('footer')).not.toContainText('Couple Assistant');
+    // Không còn tên cũ, không còn số quán cố định.
+    await expect(page.locator('body')).not.toContainText('Couple Assistant');
+    await expect(page.getByRole('button', { name: /Xem Toàn Bộ Quán/ })).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('853');
     const cards = page.getByRole('button', { name: /^Xem quán / });
     await expect(cards).toHaveCount(Math.min(4, featured.length));
     for (const [i, place] of featured.slice(0, 4).entries()) {
       await expect(cards.nth(i)).toHaveAccessibleName(`Xem quán ${place.name}`);
     }
+    await page.goto('/#auth');
+    await expect(page.locator('body')).toContainText('Lovespot');
+    await expect(page.locator('body')).not.toContainText('Couple Assistant');
+    await page.goto('/');
+    await expect(cards.first()).toBeVisible();
     await cards.first().scrollIntoViewIfNeeded();
     await cards.first().click();
     await expect(page.getByRole('heading', { name: featured[0].name }).first()).toBeVisible();

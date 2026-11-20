@@ -13,7 +13,7 @@ import { AuthPage } from './components/auth/AuthPage';
 import { ProfilePage } from './components/profile/ProfilePage';
 import { OnboardingPage } from './components/auth/OnboardingPage';
 import { useAuth } from './contexts/AuthContext';
-import { getFeaturedPlaces, getPlaceDetail, listPlaces } from './services/placeApi';
+import { getFeaturedPlaces, getPlaceDetail } from './services/placeApi';
 import { Restaurant, Itinerary } from './types';
 import { go, parseRoute, type Route, type View } from './routing';
 import { PlacesPage } from './components/places/PlacesPage';
@@ -75,12 +75,10 @@ export function App() {
     }
   }, [isShop, currentView]);
 
-  // Trang chủ: quán nổi bật (BR-PLC-20) và ba quán cho thẻ hero (GET /api/places).
+  // Trang chủ: quán nổi bật (BR-PLC-20).
   const [featuredPlaces, setFeaturedPlaces] = useState<Restaurant[]>([]);
-  const [heroPlaces, setHeroPlaces] = useState<Restaurant[]>([]);
   useEffect(() => {
     getFeaturedPlaces(8).then(setFeaturedPlaces).catch(() => setFeaturedPlaces([]));
-    listPlaces({ pageSize: 3 }).then((r) => setHeroPlaces(r.items)).catch(() => setHeroPlaces([]));
   }, []);
 
   // Modal States
@@ -89,9 +87,6 @@ export function App() {
   const setSelectedRestaurant = (restaurant: Restaurant | null) => {
     setSelectedRestaurantState(restaurant);
     if (restaurant) {
-      if (restaurant.id.startsWith('res-')) {
-        return;
-      }
       getPlaceDetail(restaurant.id)
         .then((detail) =>
           setSelectedRestaurantState((current) =>

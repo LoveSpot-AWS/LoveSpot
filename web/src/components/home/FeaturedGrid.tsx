@@ -187,7 +187,7 @@ export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
             onClick={onViewAll}
             className="group relative mt-5 md:mt-0 text-xs uppercase tracking-[0.15em] text-[#1A1A1A] hover:text-[#555555] flex items-center gap-2.5 cursor-pointer pb-1 self-start md:self-auto transition-colors"
           >
-            <span className="font-medium">Xem Toàn Bộ 853 Quán</span>
+            <span className="font-medium">Xem Toàn Bộ Quán</span>
             <div className="w-6 h-6 rounded-full bg-black/[0.05] group-hover:bg-[#1A1A1A] text-[#1A1A1A] group-hover:text-white flex items-center justify-center transition-all duration-300">
               <ArrowUpRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-300" />
             </div>

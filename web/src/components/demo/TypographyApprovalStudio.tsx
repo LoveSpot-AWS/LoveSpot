@@ -113,7 +113,7 @@ const LUXURY_WEBSITES: LuxuryWebsiteDossier[] = [
       letterSpacing: '+0.10em đến -0.02em',
       lineHeight: '1.12 – 1.22'
     },
-    rationale: 'Tạo cảm giác xa hoa, uy tín và chuẩn mực, khiến mỗi gợi ý nhà hàng trên Couple Assistant như một lựa chọn được chọn lọc khắt khe.',
+    rationale: 'Tạo cảm giác xa hoa, uy tín và chuẩn mực, khiến mỗi gợi ý nhà hàng trên Lovespot như một lựa chọn được chọn lọc khắt khe.',
     licenseAndVietnamese: 'OFL License 100%. Playfair Display hỗ trợ trọn vẹn bộ gõ tiếng Việt Unicode.',
     screenshotUrl: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80'
   },
@@ -920,7 +920,7 @@ export const TypographyApprovalStudio: React.FC = () => {
                   Nghiên Cứu Typography Từ 6 Website Cao Cấp Thế Giới
                 </h3>
                 <p className="text-xs sm:text-sm text-ash leading-relaxed">
-                  Đối chiếu font chữ, tỉ lệ và giấy phép bản quyền của các thương hiệu Fine Dining, Luxury Hotel và Lifestyle hàng đầu thế giới được đề xuất ứng dụng cho Couple Assistant.
+                  Đối chiếu font chữ, tỉ lệ và giấy phép bản quyền của các thương hiệu Fine Dining, Luxury Hotel và Lifestyle hàng đầu thế giới được đề xuất ứng dụng cho Lovespot.
                 </p>
               </div>
 
@@ -973,7 +973,7 @@ export const TypographyApprovalStudio: React.FC = () => {
 
                     <div className="space-y-3 pt-3 border-t border-white/10">
                       <div>
-                        <span className="text-[10px] font-mono text-ash uppercase block mb-0.5">Lý do phù hợp với Couple Assistant:</span>
+                        <span className="text-[10px] font-mono text-ash uppercase block mb-0.5">Lý do phù hợp với Lovespot:</span>
                         <p className="text-xs text-paper/85 leading-relaxed">{site.rationale}</p>
                       </div>
                       <div className="flex items-center gap-2 text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded">

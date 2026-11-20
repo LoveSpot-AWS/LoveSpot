@@ -827,7 +827,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   Chưa có lịch trình được lưu
                 </h3>
                 <p className="text-xs sm:text-sm text-[#7A5E61] dark:text-[#A89294] leading-relaxed max-w-md mx-auto mb-6">
-                  AI của Couple Assistant tự động kết nối 3 chặng hẹn hò tinh tế từ bữa tối ấm cúng đến cafe ngắm cảnh và quán cocktail bar lắng đọng.
+                  AI của Lovespot tự động kết nối 3 chặng hẹn hò tinh tế từ bữa tối ấm cúng đến cafe ngắm cảnh và quán cocktail bar lắng đọng.
                 </p>
                 <button
                   onClick={onNavigateItinerary}

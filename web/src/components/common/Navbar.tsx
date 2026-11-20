@@ -312,7 +312,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onOpenD
             <div className="flex items-center gap-2.5">
               <Heart className="w-5 h-5 text-[#7D2529] dark:text-[#FAF2F0] stroke-[1.75]" />
               <span className="text-xs sm:text-sm font-bold tracking-widest uppercase text-[#4D1F22] dark:text-[#FAF2F0] font-sans">
-                Couple Assistant
+                Lovespot
               </span>
             </div>
             <div className="flex items-center gap-1">

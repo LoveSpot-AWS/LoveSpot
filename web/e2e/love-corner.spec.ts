@@ -117,6 +117,7 @@ test('Shop không thấy menu Tarot / Thần Số Học; vào #love-corner trự
   const drawer = page.getByLabel('Menu điều hướng di động');
   await expect(drawer.getByRole('button', { name: 'Bản Đồ' })).toBeVisible();
   await expect(drawer.getByRole('button', { name: MENU })).toHaveCount(0);
+  await expect(drawer).toContainText('Lovespot');
 
   await page.goto('/#love-corner');
   await expect(page).not.toHaveURL(/#love-corner/);
