@@ -13,13 +13,13 @@ import { AuthPage } from './components/auth/AuthPage';
 import { ProfilePage } from './components/profile/ProfilePage';
 import { OnboardingPage } from './components/auth/OnboardingPage';
 import { useAuth } from './contexts/AuthContext';
-import { getFeaturedPlaces, getPlaceDetail, listPlaces } from './services/placeApi';
+import { getFeaturedPlaces, getPlaceDetail } from './services/placeApi';
 import { Restaurant, Itinerary } from './types';
-import { MOCK_RESTAURANTS } from './data/mockRestaurants';
 import { go, parseRoute, type Route, type View } from './routing';
 import { PlacesPage } from './components/places/PlacesPage';
 import { PlaceDetailPage } from './components/places/PlaceDetailPage';
 import { RestrictedPage } from './components/account/RestrictedPage';
+import { LoveCornerPage } from './components/love-corner/LoveCornerPage';
 import { PlanPage } from './components/plans/PlanPage';
 import { ArrowRight } from 'lucide-react';
 
@@ -65,14 +65,20 @@ export function App() {
   }, []);
 
   // Phiên đăng nhập: chưa có hồ sơ hoặc chưa đồng ý chính sách mới thì hiện bước tương ứng.
-  const { needsProfile, needsConsent, isRestricted, isDemo } = useAuth();
+  const { needsProfile, needsConsent, isRestricted, isDemo, user } = useAuth();
 
-  // Trang chủ: quán nổi bật (BR-PLC-20) và ba quán cho thẻ hero (GET /api/places).
+  // BR-LOV-01: Shop không dùng Góc Tình Yêu; vào #love-corner trực tiếp thì về trang chủ.
+  const isShop = user?.role === 'shop';
+  useEffect(() => {
+    if (isShop && currentView === 'love-corner') {
+      go({ view: 'home' });
+    }
+  }, [isShop, currentView]);
+
+  // Trang chủ: quán nổi bật (BR-PLC-20).
   const [featuredPlaces, setFeaturedPlaces] = useState<Restaurant[]>([]);
-  const [heroPlaces, setHeroPlaces] = useState<Restaurant[]>([]);
   useEffect(() => {
     getFeaturedPlaces(8).then(setFeaturedPlaces).catch(() => setFeaturedPlaces([]));
-    listPlaces({ pageSize: 3 }).then((r) => setHeroPlaces(r.items)).catch(() => setHeroPlaces([]));
   }, []);
 
   // Modal States
@@ -81,9 +87,6 @@ export function App() {
   const setSelectedRestaurant = (restaurant: Restaurant | null) => {
     setSelectedRestaurantState(restaurant);
     if (restaurant) {
-      if (restaurant.id.startsWith('res-')) {
-        return;
-      }
       getPlaceDetail(restaurant.id)
         .then((detail) =>
           setSelectedRestaurantState((current) =>
@@ -142,17 +145,6 @@ export function App() {
     );
   }
 
-  // Nếu đang ở trang Hồ Sơ Cá Nhân (User Profile - Preview Mode)
-  if (currentView === 'profile') {
-    return (
-      <ProfilePage
-        onNavigateHome={() => handleNavigate('home')}
-        onNavigateItinerary={() => handleNavigate('itinerary')}
-        onNavigateAuth={() => handleNavigate('auth')}
-      />
-    );
-  }
-
   return (
     <div className="min-h-screen bg-[#FFF9F7] text-[#30282A] flex flex-col font-sans">
       {isDemo && <DemoBanner />}
@@ -193,6 +185,8 @@ export function App() {
 
             {/* Featured Grid */}
             <FeaturedGrid
+              restaurants={featuredPlaces}
+              onSelectRestaurant={(res) => setSelectedRestaurant(res)}
               onViewAll={() => {
                 handleNavigate('places');
               }}
@@ -240,6 +234,21 @@ export function App() {
           <PlaceDetailPage
             placeId={route.id}
             onBack={() => (window.history.length > 1 ? window.history.back() : handleNavigate('places'))}
+            onNavigateAuth={() => handleNavigate('auth')}
+          />
+        )}
+
+        {currentView === 'love-corner' && !isShop && (
+          <LoveCornerPage
+            onNavigateHome={() => handleNavigate('home')}
+            onNavigateItinerary={() => handleNavigate('itinerary')}
+          />
+        )}
+
+        {currentView === 'profile' && (
+          <ProfilePage
+            onNavigateHome={() => handleNavigate('home')}
+            onNavigateItinerary={() => handleNavigate('itinerary')}
             onNavigateAuth={() => handleNavigate('auth')}
           />
         )}

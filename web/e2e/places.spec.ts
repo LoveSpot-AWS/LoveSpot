@@ -41,26 +41,16 @@ async function searchPrefix(page: import('@playwright/test').Page) {
 const names = (page: import('@playwright/test').Page) =>
   page.getByTestId('place-list').getByRole('heading').allTextContents();
 
-test('Guest xem danh sách, bản đồ và lọc theo danh mục, tag, giá', async ({ page }) => {
+// Bộ lọc danh mục, tag, giá trên Bản đồ đã bỏ theo giao diện đã chốt (SRS UC-PLC-01, 20/11/2026); còn tìm theo tên quán.
+test('Guest xem danh sách, bản đồ và tìm theo tên quán', async ({ page }) => {
   await searchPrefix(page);
   await expect(page.getByRole('region', { name: 'Bản đồ địa điểm' })).toBeVisible();
   // 3 marker trên bản đồ (circleMarker là path SVG).
   await expect(page.locator('.leaflet-interactive')).toHaveCount(3);
+  await expect.poll(async () => (await names(page)).sort()).toEqual([`${prefix} Alpha`, `${prefix} Beta`, `${prefix} Gamma`]);
+  await expect(page.getByRole('group', { name: 'Danh mục' })).toHaveCount(0);
 
-  await page.getByRole('group', { name: 'Danh mục' }).getByRole('button', { name: otherCategory.name, exact: true }).click();
-  await expect.poll(() => names(page)).toEqual([`${prefix} Gamma`]);
-  await page.getByRole('group', { name: 'Danh mục' }).getByRole('button', { name: 'Tất cả' }).click();
-
-  // BR-PLC-13: chọn hai tag thì chỉ còn quán có cả hai.
-  const tagGroup = page.getByRole('group', { name: 'Tag' });
-  await tagGroup.getByRole('button', { name: tag1.name, exact: true }).click();
-  await expect.poll(async () => (await names(page)).sort()).toEqual([`${prefix} Alpha`, `${prefix} Beta`]);
-  await tagGroup.getByRole('button', { name: tag2.name, exact: true }).click();
-  await expect.poll(() => names(page)).toEqual([`${prefix} Alpha`]);
-
-  await page.getByRole('button', { name: 'Bỏ lọc' }).click();
-  await page.getByLabel('Tìm theo tên quán').fill(prefix);
-  await page.getByLabel('Khoảng giá').selectOption('300-700');
+  await page.getByLabel('Tìm theo tên quán').fill(`${prefix} Beta`);
   await expect.poll(() => names(page)).toEqual([`${prefix} Beta`]);
 });
 

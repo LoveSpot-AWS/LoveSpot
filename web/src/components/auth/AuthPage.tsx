@@ -231,7 +231,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         >
           <span className="w-2.5 h-2.5 rounded-full bg-[#B83E4D] group-hover:scale-125 transition-transform" />
           <span className="font-playfair text-lg sm:text-xl font-bold tracking-tight text-[#4D1F22] group-hover:text-[#B83E4D] transition-colors">
-            Couple Assistant
+            Lovespot
           </span>
         </button>
 
@@ -682,7 +682,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             <div className="absolute inset-0">
               <img
                 src="/picture/auth-romance-art.jpg"
-                alt="Couple Assistant Romantic Visual"
+                alt="Lovespot Romantic Visual"
                 className="w-full h-full object-cover object-right"
               />
               <div className="absolute inset-0 bg-gradient-to-r from-[#FAF7F2] via-[#FAF7F2]/30 to-transparent" />
@@ -692,7 +692,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             <div className="absolute bottom-8 left-8 right-8 z-10">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/70 backdrop-blur-md border border-white/60 text-[11px] text-[#4D1F22] font-semibold uppercase tracking-wider mb-2">
                 <Heart className="w-3 h-3 text-[#B83E4D] fill-[#B83E4D]" />
-                <span>Couple Assistant • TP.HCM</span>
+                <span>Lovespot • TP.HCM</span>
               </div>
               <p className="font-playfair text-sm text-[#2B1E1E]/90 italic drop-shadow-xs max-w-sm">
                 "Khám phá những điểm hẹn lãng mạn, ẩm thực tinh hoa và lịch trình hoàn hảo cho hai người."
@@ -735,7 +735,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
       {/* Minimal Footer for Auth Page */}
       <footer className="w-full max-w-[1440px] mx-auto px-6 sm:px-10 py-4 text-center text-[11px] text-[#7A5E61] font-sans border-t border-[#EFEAE2]">
-        © 2026 Couple Assistant. Thiết kế theo phong cách Luxury Editorial.
+        © 2026 Lovespot. Thiết kế theo phong cách Luxury Editorial.
       </footer>
     </div>
   );

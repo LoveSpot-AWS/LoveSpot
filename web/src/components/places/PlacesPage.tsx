@@ -1,13 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MapPin, List, Map as MapIcon, Loader2, Star, AlertCircle, Crosshair } from 'lucide-react';
-import { FilterBar, PRICE_RANGES, type PriceKey } from '../recommendation/FilterBar';
+import { MapPin, List, Map as MapIcon, Loader2, Star, AlertCircle, Crosshair, Search, X } from 'lucide-react';
 import { PlaceMap } from './PlaceMap';
 import {
-  getCategories,
-  getPlaceTags,
   listPlaces,
   type MapBounds,
-  type NamedItem,
   type PlaceQuery
 } from '../../services/placeApi';
 import { errorText } from '../../services/errorText';
@@ -21,17 +17,12 @@ const PAGE_SIZE = 20;
 
 /**
  * UC-PLC-01 Xem bản đồ và địa điểm. Guest xem được. Chỉ địa điểm active (API lọc sẵn, BR-PLC-02).
- * Lọc theo từ khóa, danh mục, tag (có tất cả tag, BR-PLC-13), khoảng giá; danh sách và bản đồ đồng bộ; "Tìm trong khu vực này"
+ * Lọc theo từ khóa tìm kiếm; danh sách và bản đồ đồng bộ; "Tìm trong khu vực này"
  * lấy quán trong khung bản đồ đang xem.
  */
 export const PlacesPage: React.FC<PlacesPageProps> = ({ onOpenPlace }) => {
-  const [categories, setCategories] = useState<NamedItem[]>([]);
-  const [tags, setTags] = useState<NamedItem[]>([]);
   const [q, setQ] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
-  const [categoryId, setCategoryId] = useState<number | null>(null);
-  const [tagIds, setTagIds] = useState<number[]>([]);
-  const [price, setPrice] = useState<PriceKey>('all');
   const [bounds, setBounds] = useState<MapBounds | null>(null);
   const [pendingBounds, setPendingBounds] = useState<MapBounds | null>(null);
 
@@ -45,27 +36,17 @@ export const PlacesPage: React.FC<PlacesPageProps> = ({ onOpenPlace }) => {
   const requestRef = useRef(0);
 
   useEffect(() => {
-    getCategories().then(setCategories).catch(() => setCategories([]));
-    getPlaceTags().then(setTags).catch(() => setTags([]));
-  }, []);
-
-  useEffect(() => {
     const t = setTimeout(() => setDebouncedQ(q.trim()), 300);
     return () => clearTimeout(t);
   }, [q]);
 
   const query = useMemo<PlaceQuery>(() => {
-    const range = PRICE_RANGES.find((p) => p.key === price)!;
     return {
       q: debouncedQ || undefined,
-      categoryId: categoryId ?? undefined,
-      tagIds,
-      minPrice: 'minPrice' in range ? range.minPrice : undefined,
-      maxPrice: 'maxPrice' in range ? range.maxPrice : undefined,
       bounds: bounds ?? undefined,
       pageSize: PAGE_SIZE
     };
-  }, [debouncedQ, categoryId, tagIds, price, bounds]);
+  }, [debouncedQ, bounds]);
 
   const load = async (nextPage: number) => {
     const id = ++requestRef.current;
@@ -91,9 +72,6 @@ export const PlacesPage: React.FC<PlacesPageProps> = ({ onOpenPlace }) => {
 
   const reset = () => {
     setQ('');
-    setCategoryId(null);
-    setTagIds([]);
-    setPrice('all');
     setBounds(null);
     setPendingBounds(null);
   };
@@ -102,26 +80,35 @@ export const PlacesPage: React.FC<PlacesPageProps> = ({ onOpenPlace }) => {
 
   return (
     <div className="pt-24 sm:pt-28 pb-16 max-w-[1240px] mx-auto px-4 sm:px-6">
-      <header className="mb-6">
+      <header className="mb-4">
         <span className="text-[11px] uppercase tracking-[0.2em] text-[#B83E4D] font-semibold">Khám phá</span>
         <h1 className="font-playfair text-3xl sm:text-4xl font-bold text-[#2B1E1E] mt-1">Bản đồ điểm hẹn</h1>
-        <p className="text-sm text-[#7A5E61] mt-2">Tìm quán theo danh mục, tag và mức giá; bấm vào quán để xem chi tiết, review và chỉ đường.</p>
       </header>
 
-      <div className="bg-[#FFFDFC] border border-[#EBDAD7] rounded-2xl p-4 sm:p-5 mb-5">
-        <FilterBar
-          q={q}
-          onQChange={setQ}
-          categories={categories}
-          categoryId={categoryId}
-          onSelectCategory={setCategoryId}
-          tags={tags}
-          tagIds={tagIds}
-          onToggleTag={(id) => setTagIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))}
-          price={price}
-          onPriceChange={setPrice}
-          onReset={reset}
-        />
+      {/* Ô tìm kiếm địa điểm tinh gọn */}
+      <div className="bg-[#FFFDFC] border border-[#EBDAD7] rounded-2xl p-3 sm:p-4 mb-5 shadow-[0_2px_10px_rgba(77,31,34,0.03)] hover:border-[#D9C2BD] transition-all">
+        <div className="relative">
+          <Search className="w-4 h-4 text-[#9C8B8E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            aria-label="Tìm theo tên quán"
+            placeholder="Tìm theo tên quán..."
+            value={q}
+            maxLength={100}
+            onChange={(e) => setQ(e.target.value)}
+            className="w-full pl-10 pr-10 py-2.5 bg-white border border-[#E5DFD5] rounded-xl text-sm text-[#2B1E1E] placeholder-[#B5A8A6] focus:outline-none focus:border-[#B83E4D] focus:ring-2 focus:ring-[#B83E4D]/15 transition-all shadow-xs font-sans"
+          />
+          {q && (
+            <button
+              type="button"
+              aria-label="Xóa từ khóa"
+              onClick={() => setQ('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#9C8B8E] hover:text-[#4D1F22] rounded-full hover:bg-[#F5EFEB] transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Điện thoại: chọn xem danh sách hoặc bản đồ */}
@@ -168,7 +155,7 @@ export const PlacesPage: React.FC<PlacesPageProps> = ({ onOpenPlace }) => {
             <div className="text-center py-14 border border-dashed border-[#EBDAD7] rounded-2xl">
               <MapPin className="w-6 h-6 text-[#B83E4D] mx-auto mb-2" />
               <p className="text-sm text-[#4D1F22] font-semibold">Không có quán phù hợp</p>
-              <p className="text-xs text-[#7A5E61] mt-1">Thử bỏ bớt tag hoặc đổi mức giá.</p>
+              <p className="text-xs text-[#7A5E61] mt-1">Thử thay đổi từ khóa tìm kiếm hoặc di chuyển bản đồ.</p>
             </div>
           )}
 
