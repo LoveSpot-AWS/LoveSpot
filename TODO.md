@@ -53,7 +53,8 @@ do, hoặc sửa tọa độ ở nguồn). Máy đã nạp gói thì ẩn bằng
   `prod_r_5355560380a0` (Lubu Restaurant - Thảo Điền). Hai quán đầu đã hiện trong gợi ý khu vực Quận 1 khi chạy thử web (18/11/2026),
   plan tính đường đi 0,1 km từ quán Quận 1 sang quán Quận 2. **Đã ẩn bằng Staff trên DB dev (18/11/2026)**; README ghi lệnh ẩn cho máy
   khác. Vẫn còn trong gói v5: loại ở bản sau.
-- [ ] Mới phát hiện (18/11/2026, chưa ẩn, chờ duyệt): `prod_r_61c9171f634e` (Bánh Mì Ngon - Lẩu Đuôi Bò), địa chỉ 3 Thái Thuận,
+- [ ] Phát hiện 18/11/2026, **đã ẩn bằng Staff trên DB dev (20/11/2026)**, README có lệnh ẩn: `prod_r_61c9171f634e` (Bánh Mì Ngon - Lẩu
+  Đuôi Bò), địa chỉ 3 Thái Thuận,
   P. An Phú, Quận 2 nhưng tọa độ 10.7771, 106.7023 nằm ở Quận 1, cùng cụm tọa độ dự phòng. Đã hiện trong gợi ý Quận 1 trên web. Quét
   toàn bộ v5 (địa chỉ Quận 2, 9, Thủ Đức, Bình Thạnh, Quận 3, 7 mà tọa độ trong cụm này): chỉ có quán này cùng 3 quán Thảo Điền.
 - [ ] 15 quán OSM ở thị trấn Dầu Tiếng, Bình Dương (tên có "TT.Dầu Tiếng-Bình Dương", gán nhầm Huyện Củ Chi, vĩ độ 11,16–11,18):

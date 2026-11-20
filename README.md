@@ -278,8 +278,8 @@ curl -s -X POST http://localhost:5080/api/ai/plans -H 'Content-Type: application
   `places_seed_valid_3030.csv` (tên bản xuất của nhóm AI) dù từ v5 có 3.024 dòng; số dòng thật ghi ở `rows` trong `data/manifest.json`.
 - **Ẩn quán sau khi nạp (mọi máy):** các quán bị loại ở v4, v5 (danh sách và lý do: `data/exclude-venues.json`) vẫn nằm trong
   database của máy đã nạp gói cũ (v1–v4); nạp lại gói mới không xóa quán đã có. Ngoài ra 3 quán Thảo Điền (dòng "chưa loại" trong
-  bảng) có tọa độ sai nhưng **vẫn nằm trong gói v5** (gói v5 đã chốt, không đóng gói lại; loại ở bản sau, xem TODO.md mục dữ liệu),
-  nên máy mới nạp v5 cũng phải ẩn 3 quán này. Ẩn quán bằng chức năng Staff ẩn địa điểm (BR-PLC-16, có nhật ký), **không xóa bằng
+  bảng) và 1 quán An Phú có tọa độ sai nhưng **vẫn nằm trong gói v5** (gói v5 đã chốt, không đóng gói lại; loại ở bản sau, xem TODO.md
+  mục dữ liệu), nên máy mới nạp v5 cũng phải ẩn 4 quán này. Ẩn quán bằng chức năng Staff ẩn địa điểm (BR-PLC-16, có nhật ký), **không xóa bằng
   SQL**. Quán ẩn không hiện ở danh sách, bản đồ, chi tiết và không được gửi cho AI_service làm ứng viên. Quán cần ẩn (id quán = `uuid`):
 
   | Id quán | external_id | Tên | Lý do | Gói |
@@ -293,9 +293,10 @@ curl -s -X POST http://localhost:5080/api/ai/plans -H 'Content-Type: application
   | `2ed1511c-7557-54d4-9e73-e3ec20fd9f5e` | `prod_r_28c98843b807` | Village Romaine - Thảo Điền Village (Quận 2) | Tọa độ sai: địa chỉ Quận 2, tọa độ ở Quận 1 | chưa loại |
   | `38373dc9-74a1-5d24-865e-95cbc469aa2a` | `prod_r_5355560380a0` | Lubu Restaurant - Thảo Điền (Quận 2) | Như trên | chưa loại |
   | `9d91ceac-9ccf-5aa9-9fc8-78781a985e2e` | `prod_r_757ecb714966` | Ngon Restaurant - Thảo Điền Village (Quận 2) | Như trên | chưa loại |
+  | `332dfa19-cbb8-5693-927c-b639da9bd79c` | `prod_r_61c9171f634e` | Bánh Mì Ngon - Lẩu Đuôi Bò (An Phú, Quận 2) | Như trên | chưa loại |
 
-  Ở máy dev (API đang chạy, Development), mỗi dòng một quán: `id|lý do`. Máy mới nạp v5 chỉ giữ 3 dòng cuối (6 quán đầu không có
-  trong v5). Máy đã nạp v4 thì bỏ dòng đầu (Foody HCM đã ẩn); máy đã ẩn 6 quán của v5 thì chỉ chạy 3 dòng cuối.
+  Ở máy dev (API đang chạy, Development), mỗi dòng một quán: `id|lý do`. Máy mới nạp v5 chỉ giữ 4 dòng cuối (6 quán đầu không có
+  trong v5). Máy đã nạp v4 thì bỏ dòng đầu (Foody HCM đã ẩn); máy đã ẩn các quán trước đó thì chỉ chạy các dòng còn thiếu.
 
   ```powershell
   $t = (Invoke-RestMethod -Method Post http://localhost:5080/api/dev/token -ContentType 'application/json' -Body '{"sub":"dev-staff","email":"staff@lovespot.local"}').accessToken
@@ -309,6 +310,7 @@ curl -s -X POST http://localhost:5080/api/ai/plans -H 'Content-Type: application
     '2ed1511c-7557-54d4-9e73-e3ec20fd9f5e|Tọa độ sai: địa chỉ Thảo Điền, Quận 2 nhưng tọa độ nằm ở Quận 1, gần tọa độ dự phòng khi cào (chưa loại khỏi gói v5, chờ bản sau).'
     '38373dc9-74a1-5d24-865e-95cbc469aa2a|Tọa độ sai: địa chỉ Thảo Điền, Quận 2 nhưng tọa độ nằm ở Quận 1, gần tọa độ dự phòng khi cào (chưa loại khỏi gói v5, chờ bản sau).'
     '9d91ceac-9ccf-5aa9-9fc8-78781a985e2e|Tọa độ sai: địa chỉ Thảo Điền, Quận 2 nhưng tọa độ nằm ở Quận 1, gần tọa độ dự phòng khi cào (chưa loại khỏi gói v5, chờ bản sau).'
+    '332dfa19-cbb8-5693-927c-b639da9bd79c|Tọa độ sai: địa chỉ An Phú, Quận 2 nhưng tọa độ nằm ở Quận 1, gần tọa độ dự phòng khi cào (chưa loại khỏi gói v5, chờ bản sau).'
   )
   foreach ($line in $hide) {
     $id, $why = $line -split '\|', 2
@@ -333,6 +335,7 @@ curl -s -X POST http://localhost:5080/api/ai/plans -H 'Content-Type: application
   2ed1511c-7557-54d4-9e73-e3ec20fd9f5e|Tọa độ sai: địa chỉ Thảo Điền, Quận 2 nhưng tọa độ nằm ở Quận 1, gần tọa độ dự phòng khi cào (chưa loại khỏi gói v5, chờ bản sau).
   38373dc9-74a1-5d24-865e-95cbc469aa2a|Tọa độ sai: địa chỉ Thảo Điền, Quận 2 nhưng tọa độ nằm ở Quận 1, gần tọa độ dự phòng khi cào (chưa loại khỏi gói v5, chờ bản sau).
   9d91ceac-9ccf-5aa9-9fc8-78781a985e2e|Tọa độ sai: địa chỉ Thảo Điền, Quận 2 nhưng tọa độ nằm ở Quận 1, gần tọa độ dự phòng khi cào (chưa loại khỏi gói v5, chờ bản sau).
+  332dfa19-cbb8-5693-927c-b639da9bd79c|Tọa độ sai: địa chỉ An Phú, Quận 2 nhưng tọa độ nằm ở Quận 1, gần tọa độ dự phòng khi cào (chưa loại khỏi gói v5, chờ bản sau).
   EOF
   ```
 

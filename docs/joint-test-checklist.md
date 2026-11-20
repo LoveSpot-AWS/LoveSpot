@@ -15,7 +15,8 @@ Hai máy chạy cùng các bước, ghi kết quả vào bảng ở mục 5, r�
 
 **Số mong đợi:**
 - 3.024 quán, 20.517 review, 22 quận.
-- Quán theo nguồn trong gói: `prod_r` 805, `pilot_p` 70, `osm` 2.149. Trong DB sau khi ẩn 3 quán Thảo Điền (bước 4): `prod_r` active 802.
+- Quán theo nguồn trong gói: `prod_r` 805, `pilot_p` 70, `osm` 2.149. Trong DB sau khi ẩn 4 quán tọa độ sai còn trong v5 (bước 4):
+  `prod_r` active 801.
 - Gọi AI_service không có khóa hoặc sai khóa trả 401.
 
 ## 2. Chuẩn bị (mỗi máy, trước buổi test)
@@ -204,7 +205,7 @@ Các cửa sổ khác cũng cần `$key`/`key`: đọc lại từ `.env` bằng 
   `dev_seed.sql`, `import-places` với `DOTNET_ENVIRONMENT=Development`). Lần nạp đầu báo **tạo mới 3024**.
 - **Database đã nạp trước (v1–v5):** không xóa gì; chạy migration của bản gộp nếu chưa có `PlaceDataProvider`.
 - **Mọi máy:** sau khi API chạy (bước 5), ẩn quán bằng chức năng Staff theo bảng và lệnh ở README, mục ghi chú "Ẩn quán sau khi nạp":
-  máy mới nạp v5 ẩn 3 quán Thảo Điền; máy đã nạp gói cũ ẩn đủ các quán còn thiếu (tối đa 9).
+  máy mới nạp v5 ẩn 4 quán (3 Thảo Điền, 1 An Phú); máy đã nạp gói cũ ẩn đủ các quán còn thiếu (tối đa 10).
 
 Kiểm bằng psql (Máy A: PostgreSQL cài trên máy; compose: `docker compose exec -T postgres psql -U lovespot -d lovespot -c "..."`):
 
@@ -213,8 +214,8 @@ select status, coalesce(data_provider, '(người dùng/Shop)') as nguon, count(
 ```
 
 Mong đợi:
-- `active`: `osm` 2149, `pilot_p` 70, `prod_r` 802.
-- `hidden`, `prod_r`: 3 (database mới nạp v5) hoặc 9 (database đã nạp gói cũ).
+- `active`: `osm` 2149, `pilot_p` 70, `prod_r` 801.
+- `hidden`, `prod_r`: 4 (database mới nạp v5) hoặc 10 (database đã nạp gói cũ).
 - Dòng `(người dùng/Shop)` có thể khác nhau giữa hai máy (quán tạo tay khi dev). Nếu khác thì mục 4, K6c không so được, xem ở đó.
 
 ### Bước 5. Chạy API dùng AI_service (cửa sổ riêng)
@@ -343,7 +344,7 @@ done
 ```
 
 Mong đợi: mọi dòng **200**. Quán ẩn và quán không có đều trả 404, nên 200 nghĩa là quán có trong DB và đang hoạt động. Không id
-nào nằm trong 9 id ở README (mục "Ẩn quán sau khi nạp").
+nào nằm trong 10 id ở README (mục "Ẩn quán sau khi nạp").
 
 ### K5. Lý do không vi phạm BR-PLC-21
 
@@ -427,10 +428,49 @@ $env:AI_DATA_DIR = (Resolve-Path data).Path; Remove-Item Env:OPENROUTER_API_KEY 
 env -u OPENROUTER_API_KEY AI_DATA_DIR="$PWD/data" "$py" -X utf8 -m pytest -q -p no:cacheprovider AI_service/tests
 ```
 
-Ở `e31d5de`: 84 qua, 4 lỗi `'list' object has no attribute 'get'` (`test_master_venues_count_and_uniqueness`,
-`test_reviews_integrity_and_zero_orphans`, `test_foody_hcm_removed_integrity`, `test_dataset_integrity_manifest_or_active_master`).
-Nguyên nhân: `data_manifest.py` đọc `files` của `manifest.json` như object theo tên file, còn `data/manifest.json` là mảng. Đây là lỗi đã
-biết, chờ nhóm AI sửa; không tính vào kết quả API. Đổi `files` sang dạng object (chỉ để thử, không commit) thì 88/88 qua.
+Ở `e31d5de`: 84 qua, 4 lỗi `'list' object has no attribute 'get'` (`data_manifest.py` đọc `files` như object, còn
+`data/manifest.json` là mảng). Từ `6a8a529` lỗi này đã sửa (đọc được cả hai dạng): pytest 92/92, `tests/run_all_tests.py` 73/73
+(Máy A, 20/11/2026).
+
+### K8 (tùy chọn). Chế độ mô hình ngôn ngữ (OpenRouter)
+
+K1–K6 chạy TOPSIS để kết quả lặp lại được. K8 đo chế độ có mô hình ngôn ngữ, không so sha256 giữa hai máy (kết quả mỗi lần khác nhau).
+Khóa OpenRouter, khóa nội bộ do người giữ khóa tự đặt (`.env` cho AI_service, `dotnet user-secrets` cho `Ai:ApiKey`); không đọc, không
+in, không chép khóa vào bảng. AI_service tự nạp `.env` bằng `--env-file` (cần `python-dotenv` trong venv):
+
+```bash
+env -u OPENROUTER_API_KEY -u AI_SERVICE_API_KEY AI_DATA_DIR="$PWD/data" APP_ENV=development \
+  "$py" -X utf8 -m uvicorn main:app --app-dir AI_service --env-file .env --host 127.0.0.1 --port 8000
+```
+
+`--env-file` không ghi đè biến đã có trong môi trường, nên phải bỏ hai biến khóa khỏi cửa sổ trước (`env -u`). API chạy như bước 5
+nhưng **không** đặt `Ai__ApiKey` (dùng user-secrets). Kiểm khóa khớp bằng cách gọi thử: AI_service trả 401 cho backend thì backend
+trả 503 `AI_UNAVAILABLE` và không trừ lượt.
+
+Kiểm:
+- `/health`: `openrouter_api_available` true, `active_provider` là tên model.
+- Gọi 5 lần gợi ý và 5 lần plan qua backend (K3, mỗi Member 3 lượt Free nên dùng nhiều Member), ghi thời gian (`curl -w '%{time_total}'`).
+- K5 trên các lý do trả về (đọc bằng mắt): không từ cấm, không nội dung lấy từ review.
+- Mô phỏng OpenRouter 429: chạy một AI_service thứ hai với `OPENROUTER_BASE_URL` trỏ tới server giả trả 429 và
+  `OPENROUTER_API_KEY` là chuỗi giả dài từ 10 ký tự (không phải khóa thật).
+
+Chạy thử Máy A (20/11/2026, AI_service `6a8a529`, model `nvidia/nemotron-3.5-lightning:free`, backend chưa có BR-AI-15 mới):
+
+| Mục | Kết quả |
+| --- | --- |
+| Độ trễ gợi ý qua backend (5 lần) | 7,8 / 4,3 / 3,8 / 4,4 / 4,0 giây; trung bình 4,9 giây |
+| Độ trễ plan qua backend (5 lần) | 4,3 / 6,4 / 4,7 / 4,6 / 4,1 giây; trung bình 4,8 giây. Cùng request ở chế độ TOPSIS: 0,24 giây |
+| So với `Ai:TimeoutSeconds` = 30 | Đều dưới. Nhưng OpenRouter client của AI_service chờ tới 60 giây, thử lại tối đa 3 lần: có thể vượt 30 giây, backend trả 503 trong khi AI_service vẫn tiêu hạn mức |
+| Số lần gọi model mỗi request | 1 (gợi ý hay plan); OpenRouter trả 429 thì thử lại, tối đa 3 lần |
+| Hạn mức 50 request/ngày của gói free | khoảng 50 lượt AI/ngày nếu không có 429, tức khoảng 16 Member Free dùng hết 3 lượt |
+| K5 chế độ LLM, gợi ý | 25 câu do model viết, 0 từ cấm, không có ý lấy từ review (cụm trùng review chỉ là tên quán, địa chỉ, loại món) |
+| K5 chế độ LLM, plan | 5/5 lần câu theo mẫu TOPSIS: model có được gọi nhưng kết quả bị loại ở `parse_and_validate_plan` (AI_service không ghi lý do). Chờ nhóm AI kiểm |
+| AI_service trả 429 hoặc quá `Ai:TimeoutSeconds` | backend 503 `AI_UNAVAILABLE`, không trừ lượt (đúng BR-AI-15) |
+| OpenRouter trả 429 | AI_service thử 3 lần rồi trả TOPSIS với 200, chưa có trường `fallback`: backend trả 200 và **trừ lượt** (sai BR-AI-15 mới). Backend đã đọc `fallback` (contract mục 2a); chờ AI_service gửi trường này |
+
+Khi AI_service gửi `fallback: true`: mong đợi backend trả 200 kèm `fallback: true`, web hiện "Gợi ý cơ bản do AI đang quá tải, bạn
+không bị trừ lượt.", `GET /api/ai/quota` không đổi. Ở máy dev không có AI_service bản mới, thử bằng bản giả lập: `Ai:Client = Fake`,
+ghi chú có `[ai-fallback]`.
 
 ## 4b. Frontend (web người dùng)
 
@@ -538,6 +578,33 @@ hiện câu dễ hiểu, lượt AI **không** giảm (xem dòng lượt trên w
 Chạy thử Máy A: 503 `AI_UNAVAILABLE`; web hiện "Dịch vụ AI đang gặp sự cố, bạn không bị trừ lượt. Thử lại sau."; lượt đã dùng trước và
 sau đều là 2; không mã lỗi thô. Đạt.
 
+### F7. Góc Tình Yêu (UC-LOV-01)
+
+Có trên nhánh `feature/love-corner-web` (từ `c2fe319`); bản gộp phải gồm nhánh này. Quy tắc: BR-LOV-01 (Guest, Member dùng được; Shop
+không thấy menu, vào `#love-corner` trực tiếp thì về trang chủ; không gọi AI, không trừ lượt), BR-LOV-02 (dòng "Chỉ mang tính giải trí"
+trên mọi kết quả), BR-LOV-03 (tính trên trình duyệt, không gửi, không lưu ngày sinh), BR-LOV-04 (cặp đôi không tự điền thông tin
+người khác).
+
+Các bước, mỗi vai một cửa sổ ẩn danh, mở DevTools (F12) → Network trước khi bấm:
+1. **Guest:** menu "Góc Tình Yêu" → "Khám phá" → "Rút 1 Lá Bài", rồi chọn "3 Lá Bài" → "Rút 3 Lá Bài"; "Quay lại Góc Tình Yêu" →
+   "Tìm hiểu" → nhập ngày sinh `14/02/1999` → "Khám phá con số chủ đạo"; chọn "Cặp Đôi Hòa Hợp", nhập `14/02/1999` và `21/09/2000`.
+   Mỗi màn kết quả phải có khung "Chỉ mang tính giải trí". Network: không có request nào ngoài ảnh lá bài; không request nào chứa
+   ngày sinh. DevTools → Application: localStorage, sessionStorage không có ngày sinh (chỉ có `lovespot-theme` khi đã đổi giao diện, và token
+   đăng nhập với Member).
+2. **Member** (tạo như bước 6): làm lại bước 1. Ô ngày sinh cặp đôi để trống lúc mở (không tự điền Couple). `GET /api/ai/quota`
+   trước và sau bằng nhau.
+3. **Shop:** tạo tài khoản Shop thử: `POST /api/dev/token` với email mới, rồi `POST /api/shop/account`
+   `{"fullName":"Shop thử","policyVersion":"<từ /api/policy>"}`. Đăng nhập web bằng email đó: menu không có "Góc Tình Yêu"; mở
+   `http://localhost:5174/#love-corner` thì về trang chủ.
+4. **Mobile và giao diện tối:** DevTools → chế độ thiết bị (390 px); bấm nút mặt trăng trên thanh menu. Không có thanh cuộn ngang,
+   chữ đọc được, chân trang nền tối.
+
+Tự động: `cd web; npx playwright test e2e/love-corner.spec.ts` (3 bài, bài Guest chạy cả desktop và mobile).
+
+Chạy thử Máy A (20/11/2026, nhánh `feature/love-corner-web`): e2e 26/26 (16 bài cũ, 3 bài mới, các bài @mobile). Guest: đủ 4 màn kết
+quả có dòng giải trí, 0 request khi tính, storage không có ngày sinh. Member: dùng được, lượt AI không đổi. Shop: không thấy menu,
+`#love-corner` chuyển về trang chủ. Mobile 390 px không cuộn ngang; giao diện tối: nội dung và chân trang tối, thanh menu vẫn nền sáng.
+
 ## 5. Kết quả
 
 ### 5.1. Bảng tổng hợp
@@ -549,7 +616,7 @@ sau đều là 2; không mã lỗi thô. Đạt.
 | Bản gộp `test/joint` (bước 1): commit; build; unit; integration | 0 lỗi; 439 / 122 qua | | |
 | `AI_service/` của bản gộp | trùng `e31d5de` (`git diff --stat` trống) | | |
 | Bước 2: phiên bản gói, số dòng | v5; 3024 / 20517 / 3024 | | |
-| Bước 4: DB mới hay cũ; số quán `active` theo nguồn | osm 2149, pilot_p 70, prod_r 802; hidden 3 (DB mới) hoặc 9 (DB cũ) | | |
+| Bước 4: DB mới hay cũ; số quán `active` theo nguồn | osm 2149, pilot_p 70, prod_r 801; hidden 4 (DB mới) hoặc 10 (DB cũ) | | |
 | K1 `/health` | healthy, 3024, 20517, 22, topsis_fallback | | |
 | K2 không khóa / sai khóa | 401 / 401 | | |
 | K2b server không đặt khóa | 401 / 401 / 401 | | |
@@ -582,6 +649,11 @@ cột sau.
 | F4 sửa chặng, chia sẻ | lưu được, "Đang chia sẻ" | đạt | | |
 | F5 Guest hết lượt | 429, câu dễ hiểu | đạt | | |
 | F6 AI_service tắt | 503, câu dễ hiểu, lượt không đổi | đạt | | |
+| F7 Guest: Tarot 1 lá, 3 lá, Thần số học cá nhân, cặp đôi | 4 màn có "Chỉ mang tính giải trí" | đạt | | |
+| F7 request, storage khi tính | 0 request (trừ ảnh), không ngày sinh | đạt | | |
+| F7 Member dùng được, lượt AI không đổi | đạt | đạt | | |
+| F7 Shop: menu, `#love-corner` | không có menu, về trang chủ | đạt | | |
+| F7 mobile 390 px, giao diện tối | không cuộn ngang, đọc được | đạt; thanh menu nền sáng | | |
 | Ghi chú | | | | |
 
 ### 5.2. Lý do trả về (nguyên văn)
