@@ -1,0 +1,90 @@
+# CI cho pull request vào main: build, unit test, integration test (PostgreSQL 16 trong service container), build web và admin.
+# Không có bước AWS, OIDC hay secret; chỉ đọc mã nguồn.
+#
+# Không kích hoạt deploy: deploy-staging.yml nghe workflow_run của workflow tên "CI" với branches: [main] (lọc theo nhánh của
+# lần chạy CI), còn lần chạy cho PR có head_branch là nhánh của PR. Job resolve ở đó còn đòi event == 'push',
+# head_branch == 'main' và DEPLOY_AFTER_CI == 'true'. Workflow này chỉ có trigger pull_request nên không bao giờ thỏa.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: Build và unit test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Backend build, unit test
+        working-directory: backend
+        run: |
+          dotnet build Lovespot.slnx -c Release
+          dotnet test tests/Lovespot.UnitTests/Lovespot.UnitTests.csproj -c Release --no-build
+
+  # Như deploy-staging.yml: mật khẩu là mật khẩu tạm của container chỉ sống trong job này; khóa giả lấy từ appsettings.Development.json.
+  integration-test:
+    name: Integration test
+    needs: build-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lovespot
+          POSTGRES_PASSWORD: ci-temp-only
+          POSTGRES_DB: lovespot_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lovespot -d lovespot_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      LOVESPOT_TEST_DB: Host=localhost;Port=5432;Database=lovespot_test;Username=lovespot;Password=ci-temp-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Backend integration test
+        working-directory: backend
+        run: |
+          dotnet build tests/Lovespot.IntegrationTests/Lovespot.IntegrationTests.csproj -c Release
+          dotnet test tests/Lovespot.IntegrationTests/Lovespot.IntegrationTests.csproj -c Release --no-build \
+            --logger "console;verbosity=normal"
+
+  frontend:
+    name: Build web và admin
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            admin/package-lock.json
+      - name: Web build
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Admin build
+        working-directory: admin
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
