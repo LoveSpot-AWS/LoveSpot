@@ -246,6 +246,17 @@ Mọi xử phạt đều do con người xác nhận: Staff cảnh cáo và khó
 | BR-MOD-19 | Hai người đã chặn nhau vẫn báo cáo được tài khoản của nhau và tin nhắn trong lịch sử trò chuyện (BR-MAT-11); bài và bình luận đã bị ẩn với nhau thì không báo cáo được. | Chốt |
 | BR-MOD-20 | Người đang tự khóa tài khoản mà bị khóa có thời hạn: khi hết hạn hoặc được gỡ, tài khoản trở về tự khóa, không tự mở; đăng nhập lại thì mở theo BR-ACC-08. | Chốt |
 
+## Góc Tình Yêu
+
+Góc Tình Yêu gồm Tarot (rút 1 hoặc 3 lá) và Thần số học (cá nhân, cặp đôi), chỉ mang tính giải trí. Thêm vào phase 1 ngày 20/11/2026.
+
+| Mã | Quy tắc | Trạng thái |
+| --- | --- | --- |
+| BR-LOV-01 | Guest và Member dùng được Góc Tình Yêu; Shop không dùng. Không tính vào lượt AI và không gọi AI service. | Chốt |
+| BR-LOV-02 | Mọi kết quả Tarot và Thần số học ghi rõ "Chỉ mang tính giải trí"; không đưa lời khuyên về sức khỏe, tài chính, pháp lý hay quyết định chia tay, kết hôn. | Chốt |
+| BR-LOV-03 | Tính toán chạy trên trình duyệt. Tên, ngày sinh nhập vào (của mình hoặc của người kia) không gửi lên server, không lưu vào database; kết quả không được lưu. | Chốt |
+| BR-LOV-04 | Thần số học cặp đôi không tự lấy thông tin của Couple hay người dùng khác; người dùng tự nhập. | Chốt |
+
 ## Quản trị, lịch sử và khôi phục dữ liệu
 
 Mọi thay đổi dữ liệu quan trọng được ghi vào một nhật ký chung, độc lập với các bảng khác; chỉ Admin xem và khôi phục từ nhật ký này.
