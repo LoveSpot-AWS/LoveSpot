@@ -151,3 +151,7 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
 - [x] Đăng nhập thật bằng Cognito (Amplify v6); token sessionStorage chỉ còn cho dev/Demo.
 - [ ] Sinh lại kiểu `web/src/api/schema.d.ts` (`npm run gen:api`, cần API chạy ở 5080) mỗi khi đổi API.
 - [ ] Thương hiệu trên giao diện vẫn là "Couple Assistant" (của frontend gốc): đổi khi nhóm chốt.
+- [ ] Dark mode các trang còn lại (quyết định 20/11/2026: để sau): thanh menu, Bản đồ, Lịch trình, Hồ sơ và các trang khác của web.
+  Hiện chỉ Góc Tình Yêu và chân trang có kiểu tối.
+- [ ] Nguồn ảnh Tarot (`web/public/picture/tarot/`) và `web/public/picture/love-corner/Cover.jpg`: chờ nhóm AI xác nhận nguồn bản scan
+  và giấy phép. Web đã ghi "Tranh Rider-Waite-Smith (1909) của Pamela Colman Smith"; bổ sung nguồn bản scan trước khi deploy.
