@@ -18,17 +18,8 @@ export const Footer: React.FC = () => {
             <a href="#itinerary" className="hover:text-[#B83E4D] transition-colors py-1">Lịch Trình Hẹn Hò</a>
             <a href="#privacy" className="hover:text-[#B83E4D] transition-colors py-1">Quyền Riêng Tư</a>
           </div>
-          <p className="text-[#7A5E61]/80 text-[10px] tracking-wide mt-2 font-sans max-w-md">
-            © 2026 Couple Assistant. Dữ liệu địa điểm & bản đồ bao gồm nguồn từ ©{' '}
-            <a
-              href="https://www.openstreetmap.org/copyright"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline hover:text-[#B83E4D] transition-colors"
-            >
-              OpenStreetMap
-            </a>{' '}
-            contributors (ODbL) và cộng đồng ẩm thực TP.HCM.
+          <p className="text-[#7A5E61]/80 text-[11px] tracking-wide mt-2 font-sans">
+            © 2026 Couple Assistant
           </p>
         </div>
       </div>

@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { addOsmAttribution, ESRI_TILES_ATTRIBUTION, HOT_TILES_ATTRIBUTION } from '../map/attribution';
 import 'leaflet/dist/leaflet.css';
 import { MapPin, Navigation, ExternalLink, Info, Compass } from 'lucide-react';
 import { ItineraryStopItem } from '../../services/recommendationApi';
@@ -42,7 +41,9 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
       });
 
       // Bỏ tiền tố "Leaflet | " mặc định theo yêu cầu
-      addOsmAttribution(map);
+      if (map.attributionControl) {
+        map.attributionControl.setPrefix(false);
+      }
 
       let activeTileLayer: L.TileLayer | null = null;
       let hasFallenBack = false;
@@ -60,7 +61,8 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
             const fallbackLayer = initTileLayer(
               'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
               {
-                attribution: HOT_TILES_ATTRIBUTION,
+                attribution:
+                  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors, Tiles &copy; <a href="https://www.hotosm.org/" target="_blank" rel="noopener noreferrer">HOT</a>',
                 maxZoom: 19,
                 subdomains: ['a', 'b', 'c'],
               },
@@ -81,7 +83,8 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
       const primaryLayer = initTileLayer(
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
         {
-          attribution: ESRI_TILES_ATTRIBUTION,
+          attribution:
+            'Tiles &copy; <a href="https://www.esri.com" target="_blank" rel="noopener noreferrer">Esri</a> &mdash; &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>',
           maxZoom: 19,
         }
       );

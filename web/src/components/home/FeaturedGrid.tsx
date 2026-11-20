@@ -13,39 +13,41 @@ interface FeaturedLocation {
   objectPosition: string;
 }
 
-// Ảnh trang trí dùng khi quán chưa có ảnh (thư mục picture/ của giao diện).
-const FALLBACK_IMAGES: { image: string; objectPosition: string }[] = [
-  { image: '/picture/p1.jpg', objectPosition: 'center 40%' },
-  { image: '/picture/p2.jpg', objectPosition: 'center 45%' },
-  { image: '/picture/p3.jpg', objectPosition: 'center' },
-  { image: '/picture/p4.jpg', objectPosition: 'center 45%' }
+// 4 Địa điểm tương ứng với 4 bức ảnh thực tế được lưu tại picture/
+const FEATURED_LOCATIONS: FeaturedLocation[] = [
+  {
+    id: 'res-the-deck',
+    name: 'The Deck Saigon',
+    image: '/picture/p1.jpg',
+    objectPosition: 'center 40%'
+  },
+  {
+    id: 'res-okkio-caffe',
+    name: 'OKKIO Caffe',
+    image: '/picture/p2.jpg',
+    objectPosition: 'center 45%'
+  },
+  {
+    id: 'res-clay-saigon',
+    name: 'Clay Saigon',
+    image: '/picture/p3.jpg',
+    objectPosition: 'center'
+  },
+  {
+    id: 'res-towa-skyline',
+    name: 'TOWA — Skyline Lounge',
+    image: '/picture/p4.jpg',
+    objectPosition: 'center 45%'
+  }
 ];
 
-const PLACEHOLDER_IMAGE = '/picture/placeholder.png';
-
-/** 4 quán nổi bật lấy từ API (BR-PLC-20: hoạt động 30 ngày, thiếu thì quán mới cập nhật). */
-function toFeaturedLocations(restaurants: Restaurant[]): FeaturedLocation[] {
-  return restaurants.slice(0, 4).map((r, i) => {
-    const fallback = FALLBACK_IMAGES[i % FALLBACK_IMAGES.length];
-    const hasImage = r.image_url && !r.image_url.includes('placeholder');
-    return {
-      id: r.id,
-      name: r.name,
-      image: hasImage ? r.image_url : PLACEHOLDER_IMAGE,
-      objectPosition: hasImage ? 'center' : fallback.objectPosition
-    };
-  });
-}
-
 interface FeaturedGridProps {
-  restaurants: Restaurant[];
-  onSelectRestaurant: (restaurant: Restaurant) => void;
+  restaurants?: Restaurant[];
+  onSelectRestaurant?: (restaurant: Restaurant) => void;
   onViewAll: () => void;
 }
 
 export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
-  restaurants,
-  onSelectRestaurant,
   onViewAll
 }) => {
   const sectionRef = useRef<HTMLDivElement>(null);
@@ -54,17 +56,6 @@ export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
   const viewAllBtnRef = useRef<HTMLButtonElement>(null);
   const cardsRef = useRef<(HTMLDivElement | null)[]>([]);
   const imageRefs = useRef<(HTMLImageElement | null)[]>([]);
-
-  const FEATURED_LOCATIONS = toFeaturedLocations(restaurants);
-
-  const handleCardClick = (loc: FeaturedLocation) => {
-    const matched = restaurants.find((r) => r.id === loc.id);
-    if (matched && onSelectRestaurant) {
-      onSelectRestaurant(matched);
-    } else {
-      onViewAll();
-    }
-  };
 
   useEffect(() => {
     // Respect user's motion preferences
@@ -174,7 +165,7 @@ export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
     return () => {
       ctx.revert(); // Ensure clean unmount and no memory leaks
     };
-  }, [restaurants.length]);
+  }, []);
 
   return (
     <section
@@ -205,7 +196,7 @@ export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
             onClick={onViewAll}
             className="group relative mt-5 md:mt-0 text-xs uppercase tracking-[0.15em] text-[#1A1A1A] hover:text-[#555555] flex items-center gap-2.5 cursor-pointer pb-1 self-start md:self-auto transition-colors"
           >
-            <span className="font-medium">Xem Toàn Bộ Quán</span>
+            <span className="font-medium">Xem Toàn Bộ 853 Quán</span>
             <div className="w-6 h-6 rounded-full bg-black/[0.05] group-hover:bg-[#1A1A1A] text-[#1A1A1A] group-hover:text-white flex items-center justify-center transition-all duration-300">
               <ArrowUpRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-300" />
             </div>
@@ -222,8 +213,7 @@ export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
               ref={(el) => {
                 cardsRef.current[idx] = el;
               }}
-              onClick={() => handleCardClick(loc)}
-              className="group bg-white rounded-[14px] overflow-hidden border border-black/[0.07] hover:border-black/25 shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_45px_rgba(0,0,0,0.09)] hover:-translate-y-2 active:scale-[0.985] transition-all duration-500 ease-out cursor-pointer flex flex-col will-change-transform h-[390px] sm:h-[430px] lg:h-[460px]"
+              className="bg-white rounded-[14px] overflow-hidden border border-black/[0.07] shadow-[0_2px_12px_rgba(0,0,0,0.03)] flex flex-col will-change-transform h-[390px] sm:h-[430px] lg:h-[460px]"
             >
               {/* Card Image Container (Chiếm 78% diện tích, sáng rõ, không méo hình) */}
               <div className="relative flex-[0.78] overflow-hidden bg-[#ECE8E1] rounded-t-[14px]">
@@ -234,18 +224,18 @@ export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
                   src={loc.image}
                   alt={loc.name}
                   loading="lazy"
-                  className="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-700 ease-out will-change-transform"
+                  className="w-full h-full object-cover will-change-transform"
                   style={{ objectPosition: loc.objectPosition }}
                 />
               </div>
 
               {/* Card Bottom Bar (Chiếm 22% diện tích, chỉ chứa Tên địa điểm + Mũi tên vi tế) */}
               <div className="flex-[0.22] px-4 sm:px-5 py-3 sm:py-4 flex items-center justify-between bg-white border-t border-black/[0.05] rounded-b-[14px]">
-                <h3 className="font-display-clarkson font-medium text-base sm:text-[17px] text-[#1A1A1A] group-hover:text-[#C5A880] tracking-[-0.01em] transition-colors duration-300 line-clamp-1">
+                <h3 className="font-display-clarkson font-medium text-base sm:text-[17px] text-[#1A1A1A] tracking-[-0.01em] line-clamp-1">
                   {loc.name}
                 </h3>
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#F5F2EC] group-hover:bg-[#1A1A1A] text-[#1A1A1A] group-hover:text-white flex items-center justify-center shrink-0 transition-all duration-300 ml-2">
-                  <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-300" />
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#F5F2EC] text-[#1A1A1A] flex items-center justify-center shrink-0 ml-2">
+                  <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
               </div>
             </div>

@@ -15,11 +15,12 @@ import { OnboardingPage } from './components/auth/OnboardingPage';
 import { useAuth } from './contexts/AuthContext';
 import { getFeaturedPlaces, getPlaceDetail, listPlaces } from './services/placeApi';
 import { Restaurant, Itinerary } from './types';
+import { MOCK_RESTAURANTS } from './data/mockRestaurants';
 import { go, parseRoute, type Route, type View } from './routing';
 import { PlacesPage } from './components/places/PlacesPage';
 import { PlaceDetailPage } from './components/places/PlaceDetailPage';
 import { RestrictedPage } from './components/account/RestrictedPage';
-import { PlanPage } from './components/plans/PlanPage';
+import { LoveCornerPage } from './components/love-corner/LoveCornerPage';
 import { ArrowRight } from 'lucide-react';
 
 export function App() {
@@ -80,6 +81,9 @@ export function App() {
   const setSelectedRestaurant = (restaurant: Restaurant | null) => {
     setSelectedRestaurantState(restaurant);
     if (restaurant) {
+      if (restaurant.id.startsWith('res-')) {
+        return;
+      }
       getPlaceDetail(restaurant.id)
         .then((detail) =>
           setSelectedRestaurantState((current) =>
@@ -138,17 +142,6 @@ export function App() {
     );
   }
 
-  // Nếu đang ở trang Hồ Sơ Cá Nhân (User Profile - Preview Mode)
-  if (currentView === 'profile') {
-    return (
-      <ProfilePage
-        onNavigateHome={() => handleNavigate('home')}
-        onNavigateItinerary={() => handleNavigate('itinerary')}
-        onNavigateAuth={() => handleNavigate('auth')}
-      />
-    );
-  }
-
   return (
     <div className="min-h-screen bg-[#FFF9F7] text-[#30282A] flex flex-col font-sans">
       {isDemo && <DemoBanner />}
@@ -178,8 +171,6 @@ export function App() {
               onOpenStudio={() => {
                 handleNavigate('itinerary');
               }}
-              onSelectRestaurant={(res) => setSelectedRestaurant(res)}
-              venues={heroPlaces}
             />
 
             {/* Section 2: White Canvas & Curated Dining */}
@@ -187,13 +178,10 @@ export function App() {
               onExplore={() => {
                 handleNavigate('itinerary');
               }}
-              onSelectRestaurant={(res) => setSelectedRestaurant(res)}
             />
 
             {/* Featured Grid */}
             <FeaturedGrid
-              restaurants={featuredPlaces}
-              onSelectRestaurant={(res) => setSelectedRestaurant(res)}
               onViewAll={() => {
                 handleNavigate('places');
               }}
@@ -245,11 +233,18 @@ export function App() {
           />
         )}
 
-        {currentView === 'plan' && route.id && (
-          <PlanPage
-            planId={route.id}
-            onBack={() => handleNavigate('profile')}
-            onOpenPlace={(id) => handleNavigate('place', id)}
+        {currentView === 'love-corner' && (
+          <LoveCornerPage
+            onNavigateHome={() => handleNavigate('home')}
+            onNavigateItinerary={() => handleNavigate('itinerary')}
+          />
+        )}
+
+        {currentView === 'profile' && (
+          <ProfilePage
+            onNavigateHome={() => handleNavigate('home')}
+            onNavigateItinerary={() => handleNavigate('itinerary')}
+            onNavigateAuth={() => handleNavigate('auth')}
           />
         )}
       </main>

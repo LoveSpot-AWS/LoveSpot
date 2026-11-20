@@ -78,8 +78,6 @@ export interface PlaceFull {
   phone: string | null;
   shopName: string | null;
   bookable: boolean;
-  /** Nhà cung cấp dữ liệu của quán nhập vào (osm, prod_r…); null với quán người dùng, Shop tạo (BR-PLC-22). */
-  dataProvider: string | null;
 }
 
 export async function getPlaceFull(placeId: string): Promise<PlaceFull> {
@@ -91,8 +89,7 @@ export async function getPlaceFull(placeId: string): Promise<PlaceFull> {
     restaurant: detailToRestaurant(detail, reviews),
     phone: detail.phone,
     shopName: detail.shop?.businessName ?? null,
-    bookable: detail.bookable,
-    dataProvider: detail.dataProvider ?? null
+    bookable: detail.bookable
   };
 }
 

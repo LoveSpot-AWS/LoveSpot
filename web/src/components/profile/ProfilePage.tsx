@@ -3,37 +3,37 @@ import {
   User,
   Heart,
   Calendar,
-  ArrowLeft,
   Camera,
   Edit3,
   X,
   Check,
   AlertCircle,
-  Bookmark,
-  BookOpen,
   MapPin,
-  Clock,
   Compass,
-  Info,
   LogIn,
   LogOut,
   KeyRound,
   Trash2,
   Loader2,
   Shield,
-  DollarSign,
-  ExternalLink
+  ExternalLink,
+  Moon,
+  Sun,
+  Home,
+  BookOpen,
+  ArrowRight,
+  Utensils,
+  Coffee,
+  Gamepad2,
+  Star
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { go } from '../../routing';
 import {
-  getProfile,
   updateProfile,
   changePassword,
   uploadAvatar,
   AVATAR_UPLOAD_AVAILABLE,
-  PASSWORD_CHANGE_AVAILABLE,
-  UserProfile
+  PASSWORD_CHANGE_AVAILABLE
 } from '../../services/profileApi';
 import {
   getFavorites,
@@ -47,6 +47,7 @@ import {
   SavedItinerarySummary,
   SavedItineraryDetail
 } from '../../services/itineraryApi';
+import { go } from '../../routing';
 
 interface ProfilePageProps {
   onNavigateHome: () => void;
@@ -60,6 +61,38 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   onNavigateAuth
 }) => {
   const { user, isAuthenticated, logout, logoutAll, refreshProfile } = useAuth();
+
+  // Dark Mode Toggle with local storage persistence
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      localStorage.getItem('lovespot-theme') === 'dark' ||
+      document.documentElement.classList.contains('dark') ||
+      (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+    );
+  });
+
+  const toggleDarkMode = () => {
+    setIsDarkMode((prev) => {
+      const next = !prev;
+      if (next) {
+        document.documentElement.classList.add('dark');
+        localStorage.setItem('lovespot-theme', 'dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+        localStorage.setItem('lovespot-theme', 'light');
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (isDarkMode) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [isDarkMode]);
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<'favorites' | 'itineraries' | 'security'>('favorites');
@@ -259,9 +292,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     try {
       await removeFavorite(id);
       setFavorites((prev) => prev.filter((f) => f.id !== id));
-      showToast('Đã xóa quán ăn khỏi danh sách yêu thích.');
+      showToast('Đã xóa địa điểm khỏi danh sách yêu thích.');
     } catch (err: any) {
-      setErrorMessage(err.message || 'Không thể xóa quán ăn yêu thích.');
+      setErrorMessage(err.message || 'Không thể xóa địa điểm yêu thích.');
     }
   };
 
@@ -279,8 +312,18 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     }
   };
 
-  // Xem, sửa plan (UC-AI-03): trang #plan/<id>.
-  const handleViewItineraryDetail = (id: string) => go({ view: 'plan', id });
+  // View Saved Itinerary Detail
+  const handleViewItineraryDetail = async (id: string) => {
+    setLoadingDetailId(id);
+    try {
+      const detail = await getSavedItineraryDetail(id);
+      setSelectedItineraryDetail(detail);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Không thể xem chi tiết lịch trình.');
+    } finally {
+      setLoadingDetailId(null);
+    }
+  };
 
   // Logout Handlers
   const handleLogoutCurrent = async () => {
@@ -296,72 +339,22 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   };
 
   const displayName = user?.displayName || user?.fullName || 'Khách Quý';
-  const displayBio = user?.bio || 'Cùng người thương khám phá những góc hẹn hò và ẩm thực thi vị nhất Sài Gòn.';
+  const customBio = user?.bio?.trim();
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] text-[#2B1E1E] flex flex-col justify-between selection:bg-[#B83E4D]/20 selection:text-[#4D1F22]">
-      {/* Top Header Navigation */}
-      <header className="w-full max-w-[1240px] mx-auto px-4 sm:px-6 py-5 flex items-center justify-between border-b border-[#EBDAD7]/60">
-        <button
-          onClick={onNavigateHome}
-          className="flex items-center gap-2.5 group cursor-pointer focus:outline-none"
-          title="Quay lại Trang Chủ"
-        >
-          <div className="w-8 h-8 rounded-lg bg-[#4D1F22] text-[#FFF9F7] flex items-center justify-center font-bold text-xs tracking-tighter shrink-0 shadow-xs">
-            CA
-          </div>
-          <div className="text-left">
-            <span className="text-xs sm:text-sm font-bold tracking-widest uppercase text-[#4D1F22] block font-sans">
-              Couple Assistant
-            </span>
-            <span className="text-[9px] sm:text-[10px] text-[#7A5E61] tracking-wider uppercase block font-sans">
-              TP. Hồ Chí Minh
-            </span>
-          </div>
-        </button>
-
-        {/* Action Navigation */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            onClick={onNavigateItinerary}
-            className="hidden sm:inline-flex items-center gap-1.5 text-xs text-[#7A5E61] hover:text-[#B83E4D] font-medium transition-colors cursor-pointer px-3 py-1.5"
-          >
-            <Calendar className="w-3.5 h-3.5 text-[#B83E4D]" />
-            <span>Lên Lịch Trình</span>
-          </button>
-
-          {!isAuthenticated && (
-            <button
-              onClick={onNavigateAuth}
-              className="inline-flex items-center gap-1.5 text-xs text-[#4D1F22] hover:text-[#B83E4D] border border-[#EBDAD7] hover:border-[#B83E4D] bg-white px-3.5 py-1.5 rounded-full transition-all cursor-pointer shadow-2xs font-semibold"
-            >
-              <LogIn className="w-3.5 h-3.5 text-[#B83E4D]" />
-              <span>Đăng Nhập</span>
-            </button>
-          )}
-
-          <button
-            onClick={onNavigateHome}
-            className="inline-flex items-center gap-1.5 text-xs text-[#7A5E61] hover:text-[#4D1F22] border border-[#E5DFD5] hover:border-[#B83E4D] bg-white/80 hover:bg-white px-3.5 py-1.5 rounded-full transition-all cursor-pointer shadow-2xs"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span className="hidden xs:inline">Trang Chủ</span>
-          </button>
-        </div>
-      </header>
-
+    <div className="w-full min-h-[calc(100vh-80px)] bg-[#FAF7F2] dark:bg-[#161112] text-[#2D2321] dark:text-[#FAF2F0] pt-20 sm:pt-24 pb-16 selection:bg-[#B83E4D]/20 selection:text-[#4D1F22] transition-colors duration-200">
       {/* Main Container */}
-      <main className="flex-1 max-w-[1080px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-10">
+      <main className="max-w-[1240px] w-full mx-auto px-4 sm:px-6 space-y-6 sm:space-y-8">
         {/* Toast Notification */}
         {toastMessage && (
-          <div className="mb-6 p-4 bg-[#F2F8F5] border border-[#CDE5D8] text-[#1E5638] rounded-xl text-xs flex items-center justify-between shadow-xs animate-in fade-in duration-200">
+          <div className="p-4 bg-[#F2F8F5] dark:bg-[#1B2B22] border border-[#CDE5D8] dark:border-[#2C4A38] text-[#1E5638] dark:text-[#97DBB5] rounded-2xl text-xs flex items-center justify-between shadow-xs animate-in fade-in duration-200">
             <div className="flex items-center gap-2.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
               <span>{toastMessage}</span>
             </div>
             <button
               onClick={() => setToastMessage(null)}
-              className="text-[#1E5638] hover:text-black cursor-pointer p-1"
+              className="text-[#1E5638] dark:text-[#97DBB5] hover:opacity-75 cursor-pointer p-1"
             >
               <X className="w-4 h-4" />
             </button>
@@ -370,58 +363,44 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
         {/* Global Error Alert */}
         {errorMessage && (
-          <div className="mb-6 p-4 bg-[#FDEEED] border border-[#F4CBC6] text-[#B83E4D] rounded-xl text-xs flex items-center justify-between shadow-xs">
+          <div className="p-4 bg-[#FDEEED] dark:bg-[#341C1E] border border-[#F4CBC6] dark:border-[#52292C] text-[#B83E4D] dark:text-[#F39EA7] rounded-2xl text-xs flex items-center justify-between shadow-xs">
             <div className="flex items-center gap-2.5">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{errorMessage}</span>
             </div>
             <button
               onClick={() => setErrorMessage(null)}
-              className="text-[#B83E4D] hover:text-black cursor-pointer p-1"
+              className="text-[#B83E4D] dark:text-[#F39EA7] hover:opacity-75 cursor-pointer p-1"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         )}
 
-        {/* Guest Mode Banner (if not authenticated) */}
-        {!isAuthenticated && (
-          <div className="mb-8 p-4 sm:p-5 bg-[#FFF9F7] border border-[#F4CBC6] rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-2xs">
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-full bg-[#FDEEED] text-[#B83E4D] flex items-center justify-center shrink-0 mt-0.5">
-                <Info className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#4D1F22]">
-                    Chế độ Khách — Chưa Đăng Nhập
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-[#B83E4D]/10 text-[#B83E4D] text-[10px] font-semibold">
-                    Guest Mode
-                  </span>
-                </div>
-                <p className="text-xs text-[#7A5E61] mt-1 font-sans leading-relaxed">
-                  Đăng nhập tài khoản để đồng bộ danh sách quán ăn yêu thích, lưu trữ lịch trình hẹn hò và quản lý thông tin cá nhân trên mọi thiết bị.
-                </p>
-              </div>
-            </div>
+        {/* -------------------- SECTION V: HERO PROFILE BANNER -------------------- */}
+        <div className="w-full rounded-[28px] sm:rounded-[32px] overflow-hidden relative border border-[#F0E5DF] dark:border-[#38282B] shadow-[0_4px_30px_rgba(77,31,34,0.06)] bg-[#FAF7F2] dark:bg-[#1E1718] min-h-[250px] sm:min-h-[270px] lg:min-h-[280px] flex items-center transition-colors">
+          {/* Right Skyline Panorama (Bitexco & Sài Gòn River at sunset) */}
+          <img
+            src="/picture/profile-hero-skyline.png"
+            alt="Sài Gòn Sunset Skyline"
+            className="absolute right-0 top-0 bottom-0 h-full w-[60%] sm:w-[50%] md:w-[48%] object-cover object-right z-0 pointer-events-none opacity-40 sm:opacity-100"
+          />
 
-            <button
-              onClick={onNavigateAuth}
-              className="shrink-0 w-full sm:w-auto px-5 py-2.5 bg-[#B83E4D] hover:bg-[#9E3C3C] text-white rounded-full text-xs font-semibold tracking-wider uppercase cursor-pointer transition-colors flex items-center justify-center gap-1.5 shadow-2xs"
-            >
-              <LogIn className="w-3.5 h-3.5" />
-              <span>Đăng Nhập / Đăng Ký</span>
-            </button>
-          </div>
-        )}
+          {/* Left Warm Gradient Overlay (fading seamlessly into canvas) */}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#FAF7F2] via-[#FAF7F2]/95 via-44% sm:via-48% to-transparent dark:from-[#1E1718] dark:via-[#1E1718]/95 dark:via-44% dark:sm:via-48% dark:to-transparent z-10 pointer-events-none" />
 
-        {/* Profile Card Header */}
-        <div className="bg-white/95 border border-[#EBDAD7] rounded-3xl p-6 sm:p-8 shadow-xs mb-8">
-          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 sm:gap-8">
+          {/* Top-Left Pink Bougainvillea Branches (Hoa giấy Sài Gòn) */}
+          <img
+            src="/picture/profile-bougainvillea-clean.png"
+            alt="Hoa giấy"
+            className="absolute left-0 top-0 w-[140px] sm:w-[240px] md:w-[270px] object-contain pointer-events-none z-20 select-none opacity-50 sm:opacity-100"
+          />
+
+          {/* Hero Foreground Content */}
+          <div className="relative z-30 w-full px-5 sm:px-10 lg:px-12 py-6 sm:py-8 flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-8">
             {/* Avatar Circle */}
             <div className="relative group shrink-0">
-              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-[#EBDAD7] p-1 bg-[#FAF7F2] shadow-inner overflow-hidden flex items-center justify-center">
+              <div className="w-20 h-20 sm:w-28 sm:h-28 rounded-full border-4 border-white/90 dark:border-[#2C2123] p-1 bg-[#F5EDE8] dark:bg-[#251C1E] shadow-sm overflow-hidden flex items-center justify-center transition-transform duration-300 group-hover:scale-102">
                 {user?.avatarUrl ? (
                   <img
                     src={user.avatarUrl}
@@ -429,26 +408,26 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     className="w-full h-full object-cover rounded-full"
                   />
                 ) : (
-                  <div className="w-full h-full rounded-full bg-gradient-to-tr from-[#EADFD4] to-[#F6EFE8] flex items-center justify-center text-[#4D1F22]">
-                    <User className="w-12 h-12 text-[#9C8B8E]" />
+                  <div className="w-full h-full rounded-full bg-gradient-to-tr from-[#EADFD4] to-[#F6EFE8] dark:from-[#2A1E20] dark:to-[#38282B] flex items-center justify-center text-[#8C766C] dark:text-[#A89294]">
+                    <User className="w-12 h-12 sm:w-14 sm:h-14" strokeWidth={1.5} />
                   </div>
                 )}
               </div>
 
-              {/* Tải ảnh lên: ẩn cho tới khi gắn S3 (ảnh đại diện nhận URL trong form chỉnh sửa) */}
+              {/* Upload Avatar Icon (if enabled and authenticated) */}
               {isAuthenticated && AVATAR_UPLOAD_AVAILABLE && (
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isUploadingAvatar}
                   aria-label="Thay đổi ảnh đại diện"
-                  className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-[#4D1F22] hover:bg-[#B83E4D] text-white flex items-center justify-center shadow-md transition-colors cursor-pointer"
+                  className="absolute bottom-1 right-1 w-7 h-7 rounded-full bg-[#9E2A3B] hover:bg-[#852130] text-white flex items-center justify-center shadow-md transition-colors cursor-pointer"
                   title="Đổi ảnh đại diện"
                 >
                   {isUploadingAvatar ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
-                    <Camera className="w-4 h-4" />
+                    <Camera className="w-3.5 h-3.5" />
                   )}
                 </button>
               )}
@@ -462,151 +441,201 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               />
             </div>
 
-            {/* Profile Info */}
+            {/* Profile Text & Stats */}
             <div className="flex-1 text-center sm:text-left">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
+              {/* Name & Hand-drawn Sparkle Hearts */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h1 className="font-playfair text-2xl sm:text-3xl font-bold text-[#2B1E1E] tracking-tight">
-                    {displayName}
-                  </h1>
-                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-1">
-                    <span className="text-[11px] font-sans font-medium uppercase tracking-wider text-[#7A5E61] bg-[#FAF7F2] px-2.5 py-0.5 rounded-full border border-[#E5DFD5]">
-                      {isAuthenticated ? user?.email : 'Thành viên Khách • TP.HCM'}
-                    </span>
-                    {user?.phoneNumber && (
-                      <span className="text-[11px] font-sans text-[#7A5E61] bg-[#FAF7F2] px-2.5 py-0.5 rounded-full border border-[#E5DFD5]">
-                        {user.phoneNumber}
+                  <h1 className="font-playfair text-2xl sm:text-3xl lg:text-4xl font-bold text-[#2D2321] dark:text-[#FAF2F0] tracking-tight flex items-center justify-center sm:justify-start gap-1.5">
+                    <span>{displayName}</span>
+                    <span className="inline-flex items-center gap-1.5 ml-1 text-[#C98B93] dark:text-[#E06D7F] select-none align-middle" title="LoveSpot">
+                      <span className="flex flex-col -space-y-1.5 items-center">
+                        <span className="text-[10px] leading-none">✦</span>
+                        <span className="text-xs leading-none -ml-1">✦</span>
                       </span>
-                    )}
+                      <svg width="22" height="20" viewBox="0 0 24 22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="transform rotate-3">
+                        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                      </svg>
+                      <span className="text-[10px] leading-none self-start mt-0.5">✦</span>
+                    </span>
+                  </h1>
+
+                  {/* Badge: Guest or Member */}
+                  <div className="mt-1.5 flex items-center justify-center sm:justify-start">
+                    <span className="px-3 py-1 bg-[#F5EDE8] dark:bg-[#2D2123] text-[#8C766C] dark:text-[#C5A8A9] text-[10px] sm:text-[11px] font-semibold rounded-full uppercase tracking-wider inline-block">
+                      {isAuthenticated
+                        ? `THÀNH VIÊN · ${user?.email || 'TP.HCM'}`
+                        : 'THÀNH VIÊN KHÁCH · TP.HCM'}
+                    </span>
                   </div>
                 </div>
 
+                {/* Authenticated Quick Actions */}
                 {isAuthenticated && (
-                  <div className="flex items-center justify-center sm:justify-end gap-2 pt-2 sm:pt-0">
+                  <div className="flex items-center justify-center sm:justify-end gap-2 pt-1 sm:pt-0">
                     <button
                       onClick={handleOpenEdit}
-                      className="px-3.5 py-1.5 border border-[#E5DFD5] hover:border-[#B83E4D] bg-[#FAF7F2] hover:bg-white text-[#4D1F22] hover:text-[#B83E4D] rounded-full text-xs font-semibold tracking-wider transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
+                      className="px-3.5 py-1.5 border border-[#E5DFD5] dark:border-[#3E2D30] hover:border-[#9E2A3B] bg-white/80 dark:bg-[#251D1E] hover:bg-white text-[#2D2321] dark:text-[#FAF2F0] hover:text-[#9E2A3B] rounded-full text-xs font-semibold tracking-wider transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
                     >
-                      <Edit3 className="w-3.5 h-3.5 text-[#B83E4D]" />
+                      <Edit3 className="w-3.5 h-3.5 text-[#9E2A3B]" />
                       <span>Sửa Hồ Sơ</span>
                     </button>
                     <button
                       hidden={!PASSWORD_CHANGE_AVAILABLE}
                       onClick={() => setIsChangePasswordOpen(true)}
-                      className="px-3.5 py-1.5 border border-[#E5DFD5] hover:border-[#B83E4D] bg-[#FAF7F2] hover:bg-white text-[#4D1F22] hover:text-[#B83E4D] rounded-full text-xs font-semibold tracking-wider transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
+                      className="px-3.5 py-1.5 border border-[#E5DFD5] dark:border-[#3E2D30] hover:border-[#9E2A3B] bg-white/80 dark:bg-[#251D1E] hover:bg-white text-[#2D2321] dark:text-[#FAF2F0] hover:text-[#9E2A3B] rounded-full text-xs font-semibold tracking-wider transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
                     >
-                      <KeyRound className="w-3.5 h-3.5 text-[#B83E4D]" />
+                      <KeyRound className="w-3.5 h-3.5 text-[#9E2A3B]" />
                       <span>Đổi Mật Khẩu</span>
                     </button>
                   </div>
                 )}
               </div>
 
-              <p className="font-sans text-xs sm:text-sm text-[#7A5E61] leading-relaxed max-w-2xl mt-3">
-                {displayBio}
-              </p>
+              {/* Custom Bio (chỉ hiển thị khi người dùng đã cập nhật bio cá nhân) */}
+              {customBio && (
+                <p className="font-sans text-xs sm:text-[13px] text-[#5C4A42] dark:text-[#CBB5B2] leading-relaxed max-w-xl mt-1.5">
+                  {customBio}
+                </p>
+              )}
 
-              {/* Quick stats badges */}
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 sm:gap-6 mt-6 pt-4 border-t border-[#FAF7F2] text-xs text-[#7A5E61]">
-                <div className="flex items-center gap-1.5">
-                  <Heart className="w-3.5 h-3.5 text-[#B83E4D]" />
-                  <span className="font-semibold text-[#2B1E1E]">{favorites.length}</span>
-                  <span>Quán yêu thích</span>
+              {/* Stats Row (3 items side-by-side matching screenshot) */}
+              <div className={`flex flex-wrap items-center justify-center sm:justify-start gap-5 sm:gap-7 ${customBio ? 'mt-3.5 pt-2' : 'mt-3 sm:mt-3.5'} text-xs text-[#7A5E61] dark:text-[#B59A9C]`}>
+                {/* Favorites stat */}
+                <div className="flex items-center gap-2">
+                  <Heart className="w-4 h-4 text-[#9E2A3B] dark:text-[#E06D7F]" />
+                  <div className="text-left">
+                    <div className="font-bold text-sm sm:text-base text-[#2D2321] dark:text-[#FAF2F0] leading-none">
+                      {favorites.length}
+                    </div>
+                    <div className="text-[11px] text-[#7A5E61] dark:text-[#A89294] mt-0.5">
+                      Quán yêu thích
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-[#B83E4D]" />
-                  <span className="font-semibold text-[#2B1E1E]">{itineraries.length}</span>
-                  <span>Lịch trình lưu</span>
+
+                <div className="h-6 w-px bg-[#EBDAD7] dark:bg-[#3E2E31]" />
+
+                {/* Itineraries stat */}
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-[#9E2A3B] dark:text-[#E06D7F]" />
+                  <div className="text-left">
+                    <div className="font-bold text-sm sm:text-base text-[#2D2321] dark:text-[#FAF2F0] leading-none">
+                      {itineraries.length}
+                    </div>
+                    <div className="text-[11px] text-[#7A5E61] dark:text-[#A89294] mt-0.5">
+                      Lịch trình đã lưu
+                    </div>
+                  </div>
+                </div>
+
+                <div className="h-6 w-px bg-[#EBDAD7] dark:bg-[#3E2E31]" />
+
+                {/* Total venues in TP.HCM (Factual from Data v5: 3.024+) */}
+                <div className="flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-[#9E2A3B] dark:text-[#E06D7F]" />
+                  <div className="text-left">
+                    <div className="font-bold text-sm sm:text-base text-[#2D2321] dark:text-[#FAF2F0] leading-none">
+                      3.024+
+                    </div>
+                    <div className="text-[11px] text-[#7A5E61] dark:text-[#A89294] mt-0.5">
+                      Địa điểm tại TP.HCM
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Tabs Segmented Navigation */}
-        <div className="flex border-b border-[#EBDAD7] mb-8 overflow-x-auto no-scrollbar">
+        {/* -------------------- SECTION VI: PROFILE TABS -------------------- */}
+        <div className="flex border-b border-[#EBDAD7]/80 dark:border-[#38282B] overflow-x-auto scrollbar-none gap-2 sm:gap-6 pt-2">
           <button
             onClick={() => setActiveTab('favorites')}
-            className={`flex items-center gap-2 pb-3.5 px-4 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer shrink-0 border-b-2 -mb-px ${
+            className={`flex items-center gap-2 pb-3 px-3 text-xs sm:text-sm font-semibold transition-all cursor-pointer shrink-0 border-b-2 -mb-px ${
               activeTab === 'favorites'
-                ? 'border-[#B83E4D] text-[#B83E4D]'
-                : 'border-transparent text-[#7A5E61] hover:text-[#2B1E1E]'
+                ? 'border-[#9E2A3B] dark:border-[#E06D7F] text-[#9E2A3B] dark:text-[#E06D7F]'
+                : 'border-transparent text-[#7A5E61] dark:text-[#A89294] hover:text-[#2D2321] dark:hover:text-[#FAF2F0]'
             }`}
           >
-            <Heart className="w-4 h-4" />
-            <span>Quán Ăn Yêu Thích ({favorites.length})</span>
+            <Heart className={`w-4 h-4 ${activeTab === 'favorites' ? 'fill-current text-[#9E2A3B] dark:text-[#E06D7F]' : ''}`} />
+            <span>Quán ăn yêu thích ({favorites.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('itineraries')}
-            className={`flex items-center gap-2 pb-3.5 px-4 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer shrink-0 border-b-2 -mb-px ${
+            className={`flex items-center gap-2 pb-3 px-3 text-xs sm:text-sm font-semibold transition-all cursor-pointer shrink-0 border-b-2 -mb-px ${
               activeTab === 'itineraries'
-                ? 'border-[#B83E4D] text-[#B83E4D]'
-                : 'border-transparent text-[#7A5E61] hover:text-[#2B1E1E]'
+                ? 'border-[#9E2A3B] dark:border-[#E06D7F] text-[#9E2A3B] dark:text-[#E06D7F]'
+                : 'border-transparent text-[#7A5E61] dark:text-[#A89294] hover:text-[#2D2321] dark:hover:text-[#FAF2F0]'
             }`}
           >
             <Calendar className="w-4 h-4" />
-            <span>Lịch Trình Đã Lưu ({itineraries.length})</span>
+            <span>Lịch trình đã lưu ({itineraries.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('security')}
-            className={`flex items-center gap-2 pb-3.5 px-4 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer shrink-0 border-b-2 -mb-px ${
+            className={`flex items-center gap-2 pb-3 px-3 text-xs sm:text-sm font-semibold transition-all cursor-pointer shrink-0 border-b-2 -mb-px ${
               activeTab === 'security'
-                ? 'border-[#B83E4D] text-[#B83E4D]'
-                : 'border-transparent text-[#7A5E61] hover:text-[#2B1E1E]'
+                ? 'border-[#9E2A3B] dark:border-[#E06D7F] text-[#9E2A3B] dark:text-[#E06D7F]'
+                : 'border-transparent text-[#7A5E61] dark:text-[#A89294] hover:text-[#2D2321] dark:hover:text-[#FAF2F0]'
             }`}
           >
             <Shield className="w-4 h-4" />
-            <span>Tài Khoản & Phiên Đăng Nhập</span>
+            <span>Tài khoản & Phiên đăng nhập</span>
           </button>
         </div>
 
-        {/* Tab 1: Quán ăn yêu thích */}
+        {/* -------------------- SECTION VII: TAB CONTENT & EMPTY STATES -------------------- */}
+
+        {/* Tab 1: Favorites */}
         {activeTab === 'favorites' && (
           <div>
             {loadingFavorites ? (
-              <div className="text-center py-12">
-                <Loader2 className="w-6 h-6 animate-spin text-[#B83E4D] mx-auto mb-2" />
-                <p className="text-xs text-[#7A5E61]">Đang tải danh sách quán yêu thích...</p>
+              <div className="text-center py-16">
+                <Loader2 className="w-7 h-7 animate-spin text-[#9E2A3B] mx-auto mb-3" />
+                <p className="text-xs text-[#7A5E61] dark:text-[#A89294]">
+                  Đang tải danh sách địa điểm yêu thích...
+                </p>
               </div>
             ) : favorites.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 {favorites.map((fav) => (
                   <div
                     key={fav.id}
-                    className="bg-white border border-[#EBDAD7] hover:border-[#D9C4C0] rounded-2xl p-4 sm:p-5 flex gap-4 items-start shadow-xs transition-all relative group"
+                    className="bg-white dark:bg-[#1E1718] border border-[#EBDAD7] dark:border-[#38282B] hover:border-[#D9C4C0] rounded-2xl p-4 sm:p-5 flex gap-4 items-start shadow-xs transition-all relative group"
                   >
-                    <div className="w-20 h-20 rounded-xl overflow-hidden bg-[#FAF7F2] shrink-0 border border-[#EBDAD7]">
+                    <div className="w-20 h-20 rounded-xl overflow-hidden bg-[#FAF7F2] dark:bg-[#251C1E] shrink-0 border border-[#EBDAD7] dark:border-[#38282B]">
                       <img
                         src={fav.image_url || '/picture/placeholder.png'}
                         alt={fav.restaurant_name}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="text-[10px] font-mono tracking-wider uppercase text-[#B83E4D] font-bold truncate">
+                        <span className="text-[10px] font-mono tracking-wider uppercase text-[#9E2A3B] dark:text-[#E06D7F] font-bold truncate">
                           {fav.category || 'Ẩm thực'}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleRemoveFavorite(fav.id)}
                           title="Xóa khỏi yêu thích"
-                          className="text-[#9C8B8E] hover:text-[#B83E4D] p-1 transition-colors cursor-pointer"
+                          className="text-[#9C8B8E] hover:text-[#9E2A3B] p-1 transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <h4 className="font-playfair font-bold text-base text-[#4D1F22] truncate mb-1">
+                      <h4 className="font-playfair font-bold text-base text-[#2D2321] dark:text-[#FAF2F0] truncate mb-1">
                         {fav.restaurant_name}
                       </h4>
-                      <p className="text-xs text-[#7A5E61] flex items-center gap-1 mb-1 truncate">
-                        <MapPin className="w-3 h-3 text-[#B83E4D] shrink-0" />
+                      <p className="text-xs text-[#7A5E61] dark:text-[#A89294] flex items-center gap-1 mb-1 truncate">
+                        <MapPin className="w-3 h-3 text-[#9E2A3B] shrink-0" />
                         <span>{fav.district}</span>
                       </p>
                       {fav.address && (
-                        <p className="text-[11px] text-[#7A5E61] truncate">
+                        <p className="text-[11px] text-[#7A5E61] dark:text-[#A89294] truncate">
                           {fav.address}
                         </p>
                       )}
@@ -615,75 +644,139 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 ))}
               </div>
             ) : (
-              <div className="bg-white/80 border border-[#EBDAD7] rounded-3xl p-8 sm:p-12 text-center max-w-2xl mx-auto shadow-2xs">
-                <div className="w-14 h-14 rounded-full bg-[#FDEEED] text-[#B83E4D] flex items-center justify-center mx-auto mb-4">
-                  <Heart className="w-6 h-6 fill-[#B83E4D]/20" />
+              /* High-Fidelity Empty State Card Matching Reference Image */
+              <div className="w-full rounded-[28px] sm:rounded-[32px] border border-[#F0E5DF] dark:border-[#38282B] bg-[#FFFDFB] dark:bg-[#1E1718] p-6 sm:p-10 lg:p-12 shadow-[0_4px_28px_rgba(77,31,34,0.04)] relative overflow-hidden transition-colors">
+                {/* Botanical Sunlight Leaves Shadow (Top-Right) */}
+                <img
+                  src="/picture/profile-leaf-shadow-clean.png"
+                  alt="Leaves Shadow"
+                  className="absolute right-0 top-0 w-36 sm:w-48 lg:w-56 pointer-events-none select-none opacity-90 dark:opacity-30"
+                />
+
+                {/* Floating Rose Petals (Bottom-Right) */}
+                <img
+                  src="/picture/profile-rose-petals-clean.png"
+                  alt="Rose Petals"
+                  className="absolute right-4 sm:right-8 -bottom-1 sm:-bottom-2 w-16 sm:w-20 pointer-events-none select-none drop-shadow-xs"
+                />
+
+                {/* Two-Column Layout on Desktop */}
+                <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+                  {/* Left Column: Scrapbook Polaroids */}
+                  <div className="lg:col-span-5 flex justify-center py-2 sm:py-4">
+                    <img
+                      src="/picture/profile-polaroids-clean.png"
+                      alt="Ảnh kỷ niệm hẹn hò Sài Gòn"
+                      className="w-[290px] sm:w-[330px] lg:w-[360px] h-auto object-contain select-none pointer-events-none drop-shadow-md"
+                    />
+                  </div>
+
+                  {/* Right Column: Empty State Message & Actions */}
+                  <div className="lg:col-span-7 text-center flex flex-col items-center">
+                    {/* Heart in Blush Circle */}
+                    <div className="w-11 h-11 rounded-full bg-[#FCEEEB] dark:bg-[#382326] text-[#9E2A3B] dark:text-[#E06D7F] flex items-center justify-center mb-3 shadow-2xs">
+                      <Heart className="w-5 h-5 fill-current" />
+                    </div>
+
+                    {/* Serif Title */}
+                    <h3 className="font-playfair text-xl sm:text-2xl lg:text-[25px] font-bold text-[#2D2321] dark:text-[#FAF2F0] mb-2 leading-snug">
+                      Bạn chưa có quán ăn yêu thích nào
+                    </h3>
+
+                    {/* Subtitle Description */}
+                    <p className="font-sans text-xs sm:text-sm text-[#7A5E61] dark:text-[#B59A9C] leading-relaxed max-w-lg mb-5 text-center">
+                      Khám phá hơn 3.024 địa điểm hẹn hò tại TP.HCM. Lưu lại những quán ăn, quán cà phê hay địa điểm vui chơi yêu thích để dễ dàng quay lại sau.
+                    </p>
+
+                    {/* Category Pills Matching Screenshot */}
+                    <div className="flex flex-wrap items-center justify-center gap-2.5 mb-6">
+                      <button
+                        type="button"
+                        onClick={() => go({ view: 'places' })}
+                        className="px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#F9ECE7] dark:bg-[#2C2123] text-[#5C423A] dark:text-[#D5B8B9] border border-[#F0DFD8] dark:border-[#3D2C2F] flex items-center gap-1.5 hover:bg-[#F3DDD5] dark:hover:bg-[#38282B] transition-colors cursor-pointer shadow-2xs"
+                      >
+                        <Utensils className="w-3.5 h-3.5 text-[#9E2A3B] dark:text-[#E06D7F]" />
+                        <span>Ăn uống</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => go({ view: 'places' })}
+                        className="px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#F9ECE7] dark:bg-[#2C2123] text-[#5C423A] dark:text-[#D5B8B9] border border-[#F0DFD8] dark:border-[#3D2C2F] flex items-center gap-1.5 hover:bg-[#F3DDD5] dark:hover:bg-[#38282B] transition-colors cursor-pointer shadow-2xs"
+                      >
+                        <Coffee className="w-3.5 h-3.5 text-[#9E2A3B] dark:text-[#E06D7F]" />
+                        <span>Cà phê</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => go({ view: 'places' })}
+                        className="px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#F9ECE7] dark:bg-[#2C2123] text-[#5C423A] dark:text-[#D5B8B9] border border-[#F0DFD8] dark:border-[#3D2C2F] flex items-center gap-1.5 hover:bg-[#F3DDD5] dark:hover:bg-[#38282B] transition-colors cursor-pointer shadow-2xs"
+                      >
+                        <Gamepad2 className="w-3.5 h-3.5 text-[#9E2A3B] dark:text-[#E06D7F]" />
+                        <span>Vui chơi</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => go({ view: 'places' })}
+                        className="px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#F9ECE7] dark:bg-[#2C2123] text-[#5C423A] dark:text-[#D5B8B9] border border-[#F0DFD8] dark:border-[#3D2C2F] flex items-center gap-1.5 hover:bg-[#F3DDD5] dark:hover:bg-[#38282B] transition-colors cursor-pointer shadow-2xs"
+                      >
+                        <Star className="w-3.5 h-3.5 text-[#9E2A3B] dark:text-[#E06D7F]" />
+                        <span>Trải nghiệm</span>
+                      </button>
+                    </div>
+
+                    {/* Wine-Red CTA Button */}
+                    <button
+                      onClick={onNavigateItinerary}
+                      className="inline-flex items-center gap-2 px-7 py-3 bg-[#9E2A3B] hover:bg-[#852130] text-white rounded-full text-xs sm:text-sm font-semibold tracking-wide transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer active:scale-98"
+                    >
+                      <Compass className="w-4 h-4 text-white/90" />
+                      <span>Khám phá địa điểm hẹn hò</span>
+                      <ArrowRight className="w-4 h-4 text-white/90" />
+                    </button>
+                  </div>
                 </div>
-                <h3 className="font-playfair text-xl sm:text-2xl font-bold text-[#2B1E1E] mb-2">
-                  Bạn chưa có quán ăn yêu thích nào
-                </h3>
-                <p className="text-xs sm:text-sm text-[#7A5E61] leading-relaxed max-w-md mx-auto mb-6">
-                  Khám phá hơn 3.072 địa điểm hẹn hò tại TP.HCM. Khi tìm thấy không gian ưng ý cho buổi tối lãng mạn, bạn có thể lưu lại vào đây.
-                </p>
-                <button
-                  onClick={onNavigateItinerary}
-                  className="inline-flex items-center gap-2 px-6 py-3 bg-[#2B1E1E] hover:bg-[#1D1414] text-white rounded-full text-xs font-semibold tracking-wider uppercase cursor-pointer transition-colors shadow-sm"
-                >
-                  <Compass className="w-4 h-4 text-[#F4CBC6]" />
-                  <span>Khám Phá Địa Điểm Hẹn Hò</span>
-                </button>
               </div>
             )}
           </div>
         )}
 
-        {/* Tab 2: Lịch trình đã lưu */}
+        {/* Tab 2: Saved Itineraries */}
         {activeTab === 'itineraries' && (
           <div>
             {loadingItineraries ? (
-              <div className="text-center py-12">
-                <Loader2 className="w-6 h-6 animate-spin text-[#B83E4D] mx-auto mb-2" />
-                <p className="text-xs text-[#7A5E61]">Đang tải danh sách lịch trình đã lưu...</p>
+              <div className="text-center py-16">
+                <Loader2 className="w-7 h-7 animate-spin text-[#9E2A3B] mx-auto mb-3" />
+                <p className="text-xs text-[#7A5E61] dark:text-[#A89294]">
+                  Đang tải danh sách lịch trình đã lưu...
+                </p>
               </div>
             ) : itineraries.length > 0 ? (
               <div className="space-y-4">
                 {itineraries.map((it) => (
                   <div
                     key={it.id}
-                    className="bg-white border border-[#EBDAD7] hover:border-[#D9C4C0] rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs transition-all"
+                    className="bg-white dark:bg-[#1E1718] border border-[#EBDAD7] dark:border-[#38282B] hover:border-[#D9C4C0] rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs transition-all"
                   >
                     <div>
                       <div className="flex items-center gap-2 mb-1.5">
-                        <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#FDEEED] text-[#B83E4D] border border-[#F4CBC6]">
+                        <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#FDEEED] dark:bg-[#382326] text-[#9E2A3B] dark:text-[#E06D7F] border border-[#F4CBC6] dark:border-[#4D292D]">
                           {it.total_stops} CHẶNG
                         </span>
                         {it.trip_date && (
-                          <span className="text-xs text-[#7A5E61]">
+                          <span className="text-xs text-[#7A5E61] dark:text-[#A89294]">
                             • {it.trip_date}
                           </span>
                         )}
-                        {it.is_couple && (
-                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#4D1F22] text-white">
-                            Plan chung
-                          </span>
-                        )}
-                        {it.is_shared && (
-                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-[#EBDAD7] text-[#7A5E61]">
-                            Đã chia sẻ
-                          </span>
-                        )}
-                        {it.can_edit === false && (
-                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-[#EBDAD7] text-[#7A5E61]">
-                            Chỉ xem
-                          </span>
-                        )}
                       </div>
-                      <h4 className="font-playfair text-lg font-bold text-[#4D1F22] mb-1">
+                      <h4 className="font-playfair text-lg font-bold text-[#2D2321] dark:text-[#FAF2F0] mb-1">
                         {it.title}
                       </h4>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#7A5E61]">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#7A5E61] dark:text-[#A89294]">
                         {it.total_distance_km !== undefined && (
-                          <span>Khoảng cách ước tính: ~{it.total_distance_km} km (đường chim bay)</span>
+                          <span>Khoảng cách ước tính: ~{it.total_distance_km} km</span>
                         )}
                         {it.total_cost_min !== undefined && (
                           <span>
@@ -698,12 +791,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                         type="button"
                         onClick={() => handleViewItineraryDetail(it.id)}
                         disabled={loadingDetailId === it.id}
-                        className="px-4 py-2 bg-[#FAF7F2] hover:bg-white border border-[#EBDAD7] hover:border-[#B83E4D] text-[#4D1F22] hover:text-[#B83E4D] rounded-xl text-xs font-semibold tracking-wider transition-all cursor-pointer flex items-center gap-1.5"
+                        className="px-4 py-2 bg-[#FAF7F2] dark:bg-[#251C1E] hover:bg-white dark:hover:bg-[#2F2325] border border-[#EBDAD7] dark:border-[#38282B] text-[#2D2321] dark:text-[#FAF2F0] hover:text-[#9E2A3B] rounded-xl text-xs font-semibold tracking-wider transition-all cursor-pointer flex items-center gap-1.5"
                       >
                         {loadingDetailId === it.id ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#B83E4D]" />
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#9E2A3B]" />
                         ) : (
-                          <Calendar className="w-3.5 h-3.5 text-[#B83E4D]" />
+                          <Calendar className="w-3.5 h-3.5 text-[#9E2A3B]" />
                         )}
                         <span>Xem Chi Tiết</span>
                       </button>
@@ -712,7 +805,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                         type="button"
                         onClick={() => handleDeleteItinerary(it.id)}
                         title="Xóa lịch trình"
-                        className="p-2 border border-[#EBDAD7] hover:border-[#B83E4D] text-[#7A5E61] hover:text-[#B83E4D] rounded-xl transition-all cursor-pointer"
+                        className="p-2 border border-[#EBDAD7] dark:border-[#38282B] hover:border-[#9E2A3B] text-[#7A5E61] hover:text-[#9E2A3B] rounded-xl transition-all cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -721,19 +814,19 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 ))}
               </div>
             ) : (
-              <div className="bg-white/80 border border-[#EBDAD7] rounded-3xl p-8 sm:p-12 text-center max-w-2xl mx-auto shadow-2xs">
-                <div className="w-14 h-14 rounded-full bg-[#FDEEED] text-[#B83E4D] flex items-center justify-center mx-auto mb-4">
-                  <Calendar className="w-6 h-6 text-[#B83E4D]" />
+              <div className="bg-white/90 dark:bg-[#1E1718] border border-[#EBDAD7] dark:border-[#38282B] rounded-3xl p-8 sm:p-12 text-center max-w-2xl mx-auto shadow-2xs">
+                <div className="w-14 h-14 rounded-full bg-[#FDEEED] dark:bg-[#382326] text-[#9E2A3B] dark:text-[#E06D7F] flex items-center justify-center mx-auto mb-4">
+                  <Calendar className="w-6 h-6" />
                 </div>
-                <h3 className="font-playfair text-xl sm:text-2xl font-bold text-[#2B1E1E] mb-2">
+                <h3 className="font-playfair text-xl sm:text-2xl font-bold text-[#2D2321] dark:text-[#FAF2F0] mb-2">
                   Chưa có lịch trình được lưu
                 </h3>
-                <p className="text-xs sm:text-sm text-[#7A5E61] leading-relaxed max-w-md mx-auto mb-6">
+                <p className="text-xs sm:text-sm text-[#7A5E61] dark:text-[#A89294] leading-relaxed max-w-md mx-auto mb-6">
                   AI của Couple Assistant tự động kết nối 3 chặng hẹn hò tinh tế từ bữa tối ấm cúng đến cafe ngắm cảnh và quán cocktail bar lắng đọng.
                 </p>
                 <button
                   onClick={onNavigateItinerary}
-                  className="inline-flex items-center gap-2 px-6 py-3 bg-[#B83E4D] hover:bg-[#9E3C3C] text-white rounded-full text-xs font-semibold tracking-wider uppercase cursor-pointer transition-colors shadow-sm"
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-[#9E2A3B] hover:bg-[#852130] text-white rounded-full text-xs font-semibold tracking-wider uppercase cursor-pointer transition-colors shadow-sm"
                 >
                   <Calendar className="w-4 h-4" />
                   <span>Tạo Lịch Trình Mới Ngay</span>
@@ -743,24 +836,24 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           </div>
         )}
 
-        {/* Tab 3: Tài khoản & Phiên đăng nhập */}
+        {/* Tab 3: Security & Sessions */}
         {activeTab === 'security' && (
           <div className="space-y-6 max-w-2xl mx-auto">
-            <div className="bg-white border border-[#EBDAD7] rounded-2xl p-6 shadow-xs space-y-4">
-              <h3 className="font-playfair text-lg font-bold text-[#4D1F22] flex items-center gap-2">
-                <Shield className="w-5 h-5 text-[#B83E4D]" />
+            <div className="bg-white dark:bg-[#1E1718] border border-[#EBDAD7] dark:border-[#38282B] rounded-2xl p-6 shadow-xs space-y-4">
+              <h3 className="font-playfair text-lg font-bold text-[#2D2321] dark:text-[#FAF2F0] flex items-center gap-2">
+                <Shield className="w-5 h-5 text-[#9E2A3B] dark:text-[#E06D7F]" />
                 <span>Phiên Đăng Nhập & Thiết Bị</span>
               </h3>
-              <p className="text-xs text-[#7A5E61] leading-relaxed">
+              <p className="text-xs text-[#7A5E61] dark:text-[#A89294] leading-relaxed">
                 Quản lý các phiên hoạt động và bảo vệ an toàn cho tài khoản của bạn trên mọi thiết bị.
               </p>
 
-              <div className="pt-3 border-t border-[#FAF7F2] flex flex-col sm:flex-row gap-3">
+              <div className="pt-3 border-t border-[#FAF7F2] dark:border-[#2C2123] flex flex-col sm:flex-row gap-3">
                 <button
                   onClick={handleLogoutCurrent}
-                  className="px-4 py-2.5 bg-white border border-[#EBDAD7] hover:border-[#B83E4D] text-[#4D1F22] hover:text-[#B83E4D] rounded-xl text-xs font-semibold tracking-wider uppercase transition-all cursor-pointer flex items-center justify-center gap-2"
+                  className="px-4 py-2.5 bg-white dark:bg-[#251C1E] border border-[#EBDAD7] dark:border-[#38282B] hover:border-[#9E2A3B] text-[#2D2321] dark:text-[#FAF2F0] hover:text-[#9E2A3B] rounded-xl text-xs font-semibold tracking-wider uppercase transition-all cursor-pointer flex items-center justify-center gap-2"
                 >
-                  <LogOut className="w-3.5 h-3.5 text-[#B83E4D]" />
+                  <LogOut className="w-3.5 h-3.5 text-[#9E2A3B]" />
                   <span>Đăng Xuất Thiết Bị Này</span>
                 </button>
 
@@ -781,20 +874,20 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       {/* Edit Profile Modal */}
       {isEditing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-[#FFFDFC] border border-[#EBDAD7] rounded-2xl max-w-lg w-full p-6 sm:p-8 shadow-2xl animate-in fade-in zoom-in-95 duration-200 overflow-y-auto max-h-[90vh]">
-            <div className="flex items-center justify-between pb-4 border-b border-[#EBDAD7]">
+          <div className="bg-[#FFFDFC] dark:bg-[#1E1718] border border-[#EBDAD7] dark:border-[#38282B] rounded-2xl max-w-lg w-full p-6 sm:p-8 shadow-2xl animate-in fade-in zoom-in-95 duration-200 overflow-y-auto max-h-[90vh]">
+            <div className="flex items-center justify-between pb-4 border-b border-[#EBDAD7] dark:border-[#38282B]">
               <div>
-                <h3 className="font-playfair text-xl font-bold text-[#2B1E1E]">
+                <h3 className="font-playfair text-xl font-bold text-[#2D2321] dark:text-[#FAF2F0]">
                   Chỉnh Sửa Hồ Sơ Cá Nhân
                 </h3>
-                <span className="text-[11px] text-[#7A5E61] font-sans">
+                <span className="text-[11px] text-[#7A5E61] dark:text-[#A89294] font-sans">
                   Lưu trữ trực tiếp trên cơ sở dữ liệu
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsEditing(false)}
-                className="text-[#9C8B8E] hover:text-[#2B1E1E] p-1.5 rounded-full hover:bg-[#FAF7F2] transition-colors cursor-pointer"
+                className="text-[#9C8B8E] hover:text-[#2D2321] dark:hover:text-white p-1.5 rounded-full hover:bg-[#FAF7F2] dark:hover:bg-[#281D20] transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -802,7 +895,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
             <form onSubmit={handleSaveEdit} className="space-y-4 pt-5">
               <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#4D1F22] mb-1">
+                <label className="block text-xs font-medium uppercase tracking-wider text-[#2D2321] dark:text-[#FAF2F0] mb-1">
                   Tên hiển thị
                 </label>
                 <input
@@ -810,12 +903,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   value={editDisplayName}
                   onChange={(e) => setEditDisplayName(e.target.value)}
                   maxLength={50}
-                  className="w-full px-3.5 py-2.5 bg-white border border-[#E5DFD5] rounded-lg text-sm text-[#2B1E1E] focus:outline-none focus:border-[#4D1F22]"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-[#251C1E] border border-[#E5DFD5] dark:border-[#38282B] rounded-lg text-sm text-[#2D2321] dark:text-[#FAF2F0] focus:outline-none focus:border-[#9E2A3B]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#4D1F22] mb-1">
+                <label className="block text-xs font-medium uppercase tracking-wider text-[#2D2321] dark:text-[#FAF2F0] mb-1">
                   URL ảnh đại diện
                 </label>
                 <input
@@ -823,12 +916,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   value={editPhone}
                   onChange={(e) => setEditPhone(e.target.value)}
                   placeholder="https://..."
-                  className="w-full px-3.5 py-2.5 bg-white border border-[#E5DFD5] rounded-lg text-sm text-[#2B1E1E] focus:outline-none focus:border-[#4D1F22]"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-[#251C1E] border border-[#E5DFD5] dark:border-[#38282B] rounded-lg text-sm text-[#2D2321] dark:text-[#FAF2F0] focus:outline-none focus:border-[#9E2A3B]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#4D1F22] mb-1">
+                <label className="block text-xs font-medium uppercase tracking-wider text-[#2D2321] dark:text-[#FAF2F0] mb-1">
                   Giới thiệu ngắn (Bio)
                 </label>
                 <textarea
@@ -836,25 +929,25 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   value={editBio}
                   onChange={(e) => setEditBio(e.target.value)}
                   maxLength={200}
-                  className="w-full px-3.5 py-2.5 bg-white border border-[#E5DFD5] rounded-lg text-sm text-[#2B1E1E] focus:outline-none focus:border-[#4D1F22]"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-[#251C1E] border border-[#E5DFD5] dark:border-[#38282B] rounded-lg text-sm text-[#2D2321] dark:text-[#FAF2F0] focus:outline-none focus:border-[#9E2A3B]"
                 />
-                <span className="text-[10px] text-[#7A5E61] block text-right">
+                <span className="text-[10px] text-[#7A5E61] dark:text-[#A89294] block text-right">
                   {editBio.length}/200 ký tự
                 </span>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#EBDAD7]">
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#EBDAD7] dark:border-[#38282B]">
                 <button
                   type="button"
                   onClick={() => setIsEditing(false)}
-                  className="px-4 py-2 border border-[#E5DFD5] rounded-lg text-xs font-semibold text-[#7A5E61] hover:bg-[#FAF7F2] cursor-pointer"
+                  className="px-4 py-2 border border-[#E5DFD5] dark:border-[#38282B] rounded-lg text-xs font-semibold text-[#7A5E61] dark:text-[#A89294] hover:bg-[#FAF7F2] dark:hover:bg-[#281D20] cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={isSavingProfile}
-                  className="px-5 py-2 bg-[#2B1E1E] hover:bg-[#1D1414] text-white rounded-lg text-xs font-semibold tracking-wider uppercase cursor-pointer flex items-center gap-1.5"
+                  className="px-5 py-2 bg-[#9E2A3B] hover:bg-[#852130] text-white rounded-lg text-xs font-semibold tracking-wider uppercase cursor-pointer flex items-center gap-1.5"
                 >
                   {isSavingProfile ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -872,20 +965,20 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       {/* Change Password Modal */}
       {isChangePasswordOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-[#FFFDFC] border border-[#EBDAD7] rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between pb-4 border-b border-[#EBDAD7]">
+          <div className="bg-[#FFFDFC] dark:bg-[#1E1718] border border-[#EBDAD7] dark:border-[#38282B] rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between pb-4 border-b border-[#EBDAD7] dark:border-[#38282B]">
               <div>
-                <h3 className="font-playfair text-xl font-bold text-[#2B1E1E]">
+                <h3 className="font-playfair text-xl font-bold text-[#2D2321] dark:text-[#FAF2F0]">
                   Đổi Mật Khẩu
                 </h3>
-                <span className="text-[11px] text-[#7A5E61] font-sans">
-                  Mật khẩu mới tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt
+                <span className="text-[11px] text-[#7A5E61] dark:text-[#A89294] font-sans">
+                  Mật khẩu mới tối thiểu 8 ký tự
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsChangePasswordOpen(false)}
-                className="text-[#9C8B8E] hover:text-[#2B1E1E] p-1.5 rounded-full hover:bg-[#FAF7F2] transition-colors cursor-pointer"
+                className="text-[#9C8B8E] hover:text-[#2D2321] dark:hover:text-white p-1.5 rounded-full hover:bg-[#FAF7F2] dark:hover:bg-[#281D20] transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -907,19 +1000,19 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
             <form onSubmit={handleChangePassword} className="space-y-4 pt-3">
               <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#4D1F22] mb-1">
+                <label className="block text-xs font-medium uppercase tracking-wider text-[#2D2321] dark:text-[#FAF2F0] mb-1">
                   Mật khẩu hiện tại
                 </label>
                 <input
                   type="password"
                   value={oldPassword}
                   onChange={(e) => setOldPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-white border border-[#E5DFD5] rounded-lg text-sm text-[#2B1E1E] focus:outline-none focus:border-[#4D1F22]"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-[#251C1E] border border-[#E5DFD5] dark:border-[#38282B] rounded-lg text-sm text-[#2D2321] dark:text-[#FAF2F0] focus:outline-none focus:border-[#9E2A3B]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#4D1F22] mb-1">
+                <label className="block text-xs font-medium uppercase tracking-wider text-[#2D2321] dark:text-[#FAF2F0] mb-1">
                   Mật khẩu mới
                 </label>
                 <input
@@ -927,34 +1020,34 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Tối thiểu 8 ký tự"
-                  className="w-full px-3.5 py-2.5 bg-white border border-[#E5DFD5] rounded-lg text-sm text-[#2B1E1E] focus:outline-none focus:border-[#4D1F22]"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-[#251C1E] border border-[#E5DFD5] dark:border-[#38282B] rounded-lg text-sm text-[#2D2321] dark:text-[#FAF2F0] focus:outline-none focus:border-[#9E2A3B]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#4D1F22] mb-1">
+                <label className="block text-xs font-medium uppercase tracking-wider text-[#2D2321] dark:text-[#FAF2F0] mb-1">
                   Xác nhận mật khẩu mới
                 </label>
                 <input
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-white border border-[#E5DFD5] rounded-lg text-sm text-[#2B1E1E] focus:outline-none focus:border-[#4D1F22]"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-[#251C1E] border border-[#E5DFD5] dark:border-[#38282B] rounded-lg text-sm text-[#2D2321] dark:text-[#FAF2F0] focus:outline-none focus:border-[#9E2A3B]"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#EBDAD7]">
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#EBDAD7] dark:border-[#38282B]">
                 <button
                   type="button"
                   onClick={() => setIsChangePasswordOpen(false)}
-                  className="px-4 py-2 border border-[#E5DFD5] rounded-lg text-xs font-semibold text-[#7A5E61] hover:bg-[#FAF7F2] cursor-pointer"
+                  className="px-4 py-2 border border-[#E5DFD5] dark:border-[#38282B] rounded-lg text-xs font-semibold text-[#7A5E61] dark:text-[#A89294] hover:bg-[#FAF7F2] dark:hover:bg-[#281D20] cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={isChangingPassword}
-                  className="px-5 py-2 bg-[#2B1E1E] hover:bg-[#1D1414] text-white rounded-lg text-xs font-semibold tracking-wider uppercase cursor-pointer flex items-center gap-1.5"
+                  className="px-5 py-2 bg-[#9E2A3B] hover:bg-[#852130] text-white rounded-lg text-xs font-semibold tracking-wider uppercase cursor-pointer flex items-center gap-1.5"
                 >
                   {isChangingPassword ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -969,23 +1062,23 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         </div>
       )}
 
-      {/* Itinerary Detail Snapshot Modal */}
+      {/* Itinerary Detail Modal */}
       {selectedItineraryDetail && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-[#FFFDFC] border border-[#EBDAD7] rounded-2xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl animate-in fade-in zoom-in-95 duration-200 overflow-y-auto max-h-[90vh]">
-            <div className="flex items-center justify-between pb-4 border-b border-[#EBDAD7]">
+          <div className="bg-[#FFFDFC] dark:bg-[#1E1718] border border-[#EBDAD7] dark:border-[#38282B] rounded-2xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl animate-in fade-in zoom-in-95 duration-200 overflow-y-auto max-h-[90vh]">
+            <div className="flex items-center justify-between pb-4 border-b border-[#EBDAD7] dark:border-[#38282B]">
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-widest text-[#B83E4D] font-bold block">
+                <span className="text-[10px] font-mono uppercase tracking-widest text-[#9E2A3B] dark:text-[#E06D7F] font-bold block">
                   LỊCH TRÌNH ĐÃ LƯU
                 </span>
-                <h3 className="font-playfair text-xl font-bold text-[#2B1E1E] mt-0.5">
+                <h3 className="font-playfair text-xl font-bold text-[#2D2321] dark:text-[#FAF2F0] mt-0.5">
                   {selectedItineraryDetail.title}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedItineraryDetail(null)}
-                className="text-[#9C8B8E] hover:text-[#2B1E1E] p-1.5 rounded-full hover:bg-[#FAF7F2] transition-colors cursor-pointer"
+                className="text-[#9C8B8E] hover:text-[#2D2321] dark:hover:text-white p-1.5 rounded-full hover:bg-[#FAF7F2] dark:hover:bg-[#281D20] transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -996,25 +1089,25 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               {selectedItineraryDetail.itinerary_data?.stops?.map((stop, sIdx) => (
                 <div
                   key={stop.stop_order || sIdx}
-                  className="bg-[#FFF9F7] border border-[#F4E4E1] rounded-xl p-3.5 flex items-start gap-3"
+                  className="bg-[#FFF9F7] dark:bg-[#251C1E] border border-[#F4E4E1] dark:border-[#38282B] rounded-xl p-3.5 flex items-start gap-3"
                 >
-                  <div className="w-6 h-6 rounded-full bg-[#B83E4D] text-white font-mono font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-6 h-6 rounded-full bg-[#9E2A3B] text-white font-mono font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
                     {stop.stop_order}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono text-[#B83E4D] uppercase font-bold">
+                      <span className="text-[11px] font-mono text-[#9E2A3B] dark:text-[#E06D7F] uppercase font-bold">
                         {stop.role_title || stop.stop_role}
                       </span>
-                      <span className="text-[11px] text-[#7A5E61]">
+                      <span className="text-[11px] text-[#7A5E61] dark:text-[#A89294]">
                         {stop.scheduled_start_time} - {stop.scheduled_end_time}
                       </span>
                     </div>
-                    <h5 className="font-playfair font-bold text-base text-[#4D1F22] truncate">
+                    <h5 className="font-playfair font-bold text-base text-[#2D2321] dark:text-[#FAF2F0] truncate">
                       {stop.name}
                     </h5>
-                    <p className="text-xs text-[#7A5E61] flex items-center gap-1 mt-0.5">
-                      <MapPin className="w-3 h-3 text-[#B83E4D] shrink-0" />
+                    <p className="text-xs text-[#7A5E61] dark:text-[#A89294] flex items-center gap-1 mt-0.5">
+                      <MapPin className="w-3 h-3 text-[#9E2A3B] shrink-0" />
                       <span>{stop.district} • {stop.address || ''}</span>
                     </p>
                   </div>
@@ -1023,13 +1116,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             </div>
 
             {/* Modal Footer */}
-            <div className="flex items-center justify-between pt-4 border-t border-[#EBDAD7]">
+            <div className="flex items-center justify-between pt-4 border-t border-[#EBDAD7] dark:border-[#38282B]">
               {selectedItineraryDetail.itinerary_data?.google_maps_full_route_url ? (
                 <a
                   href={selectedItineraryDetail.itinerary_data.google_maps_full_route_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs text-[#B83E4D] hover:underline font-semibold flex items-center gap-1"
+                  className="text-xs text-[#9E2A3B] dark:text-[#E06D7F] hover:underline font-semibold flex items-center gap-1"
                 >
                   <span>Mở Google Maps</span>
                   <ExternalLink className="w-3 h-3" />
@@ -1039,7 +1132,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedItineraryDetail(null)}
-                className="px-4 py-2 bg-[#2B1E1E] text-white rounded-lg text-xs font-semibold uppercase tracking-wider cursor-pointer"
+                className="px-4 py-2 bg-[#2D2321] hover:bg-[#1D1414] dark:bg-[#38282B] dark:hover:bg-[#4D363A] text-white rounded-lg text-xs font-semibold uppercase tracking-wider cursor-pointer"
               >
                 Đóng
               </button>
@@ -1047,11 +1140,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           </div>
         </div>
       )}
-
-      {/* Minimal Footer for Profile Page */}
-      <footer className="w-full max-w-[1240px] mx-auto px-4 sm:px-6 py-4 text-center text-[11px] text-[#7A5E61] font-sans border-t border-[#EFEAE2]">
-        © 2026 Couple Assistant. Thiết kế theo phong cách Luxury Editorial.
-      </footer>
     </div>
   );
 };

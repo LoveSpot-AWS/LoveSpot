@@ -11,14 +11,11 @@ interface HeroSectionProps {
   onExplore: () => void;
   onOpenStudio?: () => void;
   onSelectRestaurant?: (restaurant: Restaurant) => void;
-  /** 3 địa điểm thật từ API (GET /api/places) hiện trên ba thẻ; chưa có thì thẻ dẫn sang trang khám phá. */
-  venues?: Restaurant[];
 }
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
   onExplore,
-  onSelectRestaurant,
-  venues = []
+  onSelectRestaurant
 }) => {
   const heroRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -77,23 +74,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       window.removeEventListener('orientationchange', handleMediaChange);
     };
   }, []);
-
-  // Ba thẻ dùng địa điểm thật từ API; ảnh của quán nếu có, không thì giữ ảnh trang trí.
-  const [theDeck, blankLounge, chidori] = [venues[0], venues[1], venues[2]];
-  // Quán thật chưa có ảnh: ảnh minh họa chung (không gắn ảnh trang trí của quán khác); chưa có quán: ảnh trang trí.
-  const cardImage = (v: Restaurant | undefined, fallback: string) =>
-    v ? (v.image_url && !v.image_url.includes('placeholder') ? v.image_url : '/picture/placeholder.png') : fallback;
-  const cardBadge = (v: Restaurant | undefined) => (v ? [v.district, v.category].filter(Boolean).join(' • ') : 'Sài Gòn • Hẹn hò');
-  const cardTitle = (v: Restaurant | undefined) => v?.name ?? 'Khám phá quán hẹn hò';
-  const cardText = (v: Restaurant | undefined) => v?.address ?? 'Tìm quán phù hợp cho buổi hẹn của hai bạn';
-
-  const handleCardClick = (res?: Restaurant) => {
-    if (res && onSelectRestaurant) {
-      onSelectRestaurant(res);
-    } else {
-      onExplore();
-    }
-  };
 
   // Desktop Video Autoplay & Stabilization (Only active on Desktop >= 768px)
   useEffect(() => {
@@ -327,27 +307,26 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           {/* Card 1: The Deck Saigon (Thảo Điền • View Sông) */}
           <div
             ref={card1Ref}
-            onClick={() => handleCardClick(theDeck)}
-            className="w-[80vw] max-w-[320px] shrink-0 snap-center sm:w-auto bg-obsidian rounded-[8px] overflow-hidden border border-white/20 shadow-2xl group transition-all duration-300 hover:border-white cursor-pointer will-change-transform"
+            className="w-[80vw] max-w-[320px] shrink-0 snap-center sm:w-auto bg-obsidian rounded-[8px] overflow-hidden border border-white/20 shadow-2xl transition-all duration-300 will-change-transform"
           >
             <div className="relative h-40 sm:h-44 overflow-hidden">
               <img
-                src={cardImage(theDeck, '/media/hero-card-1.jpg')}
+                src="/media/hero-card-1.jpg"
                 alt="Không gian cà phê sân vườn ngoài trời tại TP.HCM"
                 loading="eager"
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                className="w-full h-full object-cover"
                 style={{ objectPosition: 'center 45%' }}
               />
               <div className="absolute top-3 left-3 bg-[#ff7a7a] text-obsidian text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-[100px]">
-                {cardBadge(theDeck)}
+                Thảo Điền • View Sông
               </div>
             </div>
             <div className="p-3.5 sm:p-4 bg-obsidian">
-              <h4 className="font-display-clarkson text-sm sm:text-base text-paper tracking-tight mb-1 group-hover:text-white transition-colors">
-                {cardTitle(theDeck)}
+              <h4 className="font-display-clarkson text-sm sm:text-base text-paper tracking-tight mb-1">
+                The Deck Saigon
               </h4>
               <p className="text-xs text-ash line-clamp-1">
-                {cardText(theDeck)}
+                Bàn ăn ngoài trời ngắm hoàng hôn lãng mạn ven sông
               </p>
             </div>
           </div>
@@ -355,27 +334,26 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           {/* Card 2: Blank Lounge Landmark 81 (Bình Thạnh • Tầng 75) */}
           <div
             ref={card2Ref}
-            onClick={() => handleCardClick(blankLounge)}
-            className="w-[80vw] max-w-[320px] shrink-0 snap-center sm:w-auto bg-obsidian rounded-[8px] overflow-hidden border border-white/20 shadow-2xl group transition-all duration-300 hover:border-white sm:-translate-y-4 cursor-pointer will-change-transform"
+            className="w-[80vw] max-w-[320px] shrink-0 snap-center sm:w-auto bg-obsidian rounded-[8px] overflow-hidden border border-white/20 shadow-2xl transition-all duration-300 sm:-translate-y-4 will-change-transform"
           >
             <div className="relative h-40 sm:h-44 overflow-hidden">
               <img
-                src={cardImage(blankLounge, '/media/hero-card-2.jpg')}
+                src="/media/hero-card-2.jpg"
                 alt="Không gian nội thất cà phê hiện đại tại TP.HCM"
                 loading="eager"
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                className="w-full h-full object-cover"
                 style={{ objectPosition: 'center 45%' }}
               />
               <div className="absolute top-3 left-3 bg-paper text-obsidian text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-[100px]">
-                {cardBadge(blankLounge)}
+                Bình Thạnh • Tầng 75
               </div>
             </div>
             <div className="p-3.5 sm:p-4 bg-obsidian">
-              <h4 className="font-display-clarkson text-sm sm:text-base text-paper tracking-tight mb-1 group-hover:text-white transition-colors">
-                {cardTitle(blankLounge)}
+              <h4 className="font-display-clarkson text-sm sm:text-base text-paper tracking-tight mb-1">
+                Blank Lounge Landmark 81
               </h4>
               <p className="text-xs text-ash line-clamp-1">
-                {cardText(blankLounge)}
+                Toàn cảnh Sài Gòn rực rỡ ánh đèn đêm từ trên cao
               </p>
             </div>
           </div>
@@ -383,26 +361,25 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           {/* Card 3: Chidori Coffee in Bed (Quận 3 • Yên Tĩnh) */}
           <div
             ref={card3Ref}
-            onClick={() => handleCardClick(chidori)}
-            className="w-[80vw] max-w-[320px] shrink-0 snap-center sm:w-auto bg-obsidian rounded-[8px] overflow-hidden border border-white/20 shadow-2xl group transition-all duration-300 hover:border-white cursor-pointer will-change-transform"
+            className="w-[80vw] max-w-[320px] shrink-0 snap-center sm:w-auto bg-obsidian rounded-[8px] overflow-hidden border border-white/20 shadow-2xl transition-all duration-300 will-change-transform"
           >
             <div className="relative h-40 sm:h-44 overflow-hidden">
               <img
-                src={cardImage(chidori, 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=800&q=80')}
-                alt="Không gian quán cà phê yên tĩnh"
+                src="https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=800&q=80"
+                alt="Chidori coffee in bed"
                 loading="eager"
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                className="w-full h-full object-cover"
               />
               <div className="absolute top-3 left-3 bg-[#b5e7a0] text-obsidian text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-[100px]">
-                {cardBadge(chidori)}
+                Quận 3 • Yên Tĩnh
               </div>
             </div>
             <div className="p-3.5 sm:p-4 bg-obsidian">
-              <h4 className="font-display-clarkson text-sm sm:text-base text-paper tracking-tight mb-1 group-hover:text-white transition-colors">
-                {cardTitle(chidori)}
+              <h4 className="font-display-clarkson text-sm sm:text-base text-paper tracking-tight mb-1">
+                Chidori Coffee in Bed
               </h4>
               <p className="text-xs text-ash line-clamp-1">
-                {cardText(chidori)}
+                Kén gỗ riêng tư, nệm êm đọc sách và uống trà đào
               </p>
             </div>
           </div>

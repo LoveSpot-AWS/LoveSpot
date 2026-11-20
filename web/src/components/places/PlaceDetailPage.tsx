@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Bookmark, BookmarkCheck, Clock, MapPin, Navigation, Phone, Star, Store, Loader2, AlertCircle } from 'lucide-react';
 import { PlaceMap } from './PlaceMap';
-import { OSM_COPYRIGHT_URL, OSM_DATA_PROVIDER } from '../map/attribution';
 import { getPlaceFull, type PlaceFull } from '../../services/placeApi';
 import { addFavorite, isPlaceSaved, removeFavorite } from '../../services/favoriteApi';
 import { errorText } from '../../services/errorText';
@@ -210,17 +209,6 @@ export const PlaceDetailPage: React.FC<PlaceDetailPageProps> = ({ placeId, onBac
           <div className="h-56 rounded-xl overflow-hidden border border-[#EBDAD7]">
             <PlaceMap places={[p]} selectedId={p.id} zoom={16} />
           </div>
-
-          {/* BR-PLC-22: quán nhập từ OpenStreetMap ghi nguồn theo giấy phép ODbL. */}
-          {data.dataProvider === OSM_DATA_PROVIDER && (
-            <p aria-label="Nguồn dữ liệu" className="text-[11px] text-[#7A5E61]">
-              Dữ liệu quán: ©{' '}
-              <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noopener noreferrer" className="underline hover:text-[#B83E4D]">
-                OpenStreetMap
-              </a>{' '}
-              contributors
-            </p>
-          )}
         </div>
       </div>
 

@@ -3,7 +3,6 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Restaurant } from '../../types';
 import type { MapBounds } from '../../services/placeApi';
-import { addOsmAttribution, ESRI_TILES_ATTRIBUTION, HOT_TILES_ATTRIBUTION } from '../map/attribution';
 
 interface PlaceMapProps {
   places: Restaurant[];
@@ -47,19 +46,19 @@ export const PlaceMap: React.FC<PlaceMapProps> = ({
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
     const map = L.map(containerRef.current, { center: HCM, zoom, zoomControl: true });
-    addOsmAttribution(map);
+    map.attributionControl?.setPrefix(false);
 
     let fellBack = false;
     const primary = L.tileLayer(
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-      { attribution: ESRI_TILES_ATTRIBUTION, maxZoom: 19 }
+      { attribution: 'Tiles &copy; Esri &mdash; &copy; OpenStreetMap', maxZoom: 19 }
     );
     primary.on('tileerror', () => {
       if (fellBack) return;
       fellBack = true;
       map.removeLayer(primary);
       const fallback = L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
-        attribution: HOT_TILES_ATTRIBUTION,
+        attribution: '&copy; OpenStreetMap contributors, Tiles &copy; HOT',
         maxZoom: 19,
         subdomains: ['a', 'b', 'c']
       });
