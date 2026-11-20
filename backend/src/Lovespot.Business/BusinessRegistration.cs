@@ -46,6 +46,8 @@ public static class BusinessRegistration
         services.AddScoped<IAccountRegistrar, AccountRegistrar>();
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IPlaceService, PlaceService>();
+        // BR-PLC-23: nguồn dữ liệu được phép nhập ở môi trường này (Places:AllowedDataProviders; thiếu thì không nguồn nào).
+        services.AddSingleton(DataProviderPolicy.FromConfiguration(configuration));
         services.AddScoped<IPlaceProposalService, PlaceProposalService>();
         services.AddScoped<IShopService, ShopService>();
 
