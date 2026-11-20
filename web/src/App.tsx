@@ -21,6 +21,7 @@ import { PlacesPage } from './components/places/PlacesPage';
 import { PlaceDetailPage } from './components/places/PlaceDetailPage';
 import { RestrictedPage } from './components/account/RestrictedPage';
 import { LoveCornerPage } from './components/love-corner/LoveCornerPage';
+import { PlanPage } from './components/plans/PlanPage';
 import { ArrowRight } from 'lucide-react';
 
 export function App() {
@@ -245,6 +246,14 @@ export function App() {
             onNavigateHome={() => handleNavigate('home')}
             onNavigateItinerary={() => handleNavigate('itinerary')}
             onNavigateAuth={() => handleNavigate('auth')}
+          />
+        )}
+
+        {currentView === 'plan' && route.id && (
+          <PlanPage
+            planId={route.id}
+            onBack={() => handleNavigate('profile')}
+            onOpenPlace={(id) => handleNavigate('place', id)}
           />
         )}
       </main>

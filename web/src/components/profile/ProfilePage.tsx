@@ -28,6 +28,7 @@ import {
   Star
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { go } from '../../routing';
 import {
   updateProfile,
   changePassword,
@@ -47,7 +48,6 @@ import {
   SavedItinerarySummary,
   SavedItineraryDetail
 } from '../../services/itineraryApi';
-import { go } from '../../routing';
 
 interface ProfilePageProps {
   onNavigateHome: () => void;
@@ -312,18 +312,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     }
   };
 
-  // View Saved Itinerary Detail
-  const handleViewItineraryDetail = async (id: string) => {
-    setLoadingDetailId(id);
-    try {
-      const detail = await getSavedItineraryDetail(id);
-      setSelectedItineraryDetail(detail);
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Không thể xem chi tiết lịch trình.');
-    } finally {
-      setLoadingDetailId(null);
-    }
-  };
+  // Xem, sửa plan (UC-AI-03): trang #plan/<id>.
+  const handleViewItineraryDetail = (id: string) => go({ view: 'plan', id });
 
   // Logout Handlers
   const handleLogoutCurrent = async () => {
@@ -768,6 +758,21 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                         {it.trip_date && (
                           <span className="text-xs text-[#7A5E61] dark:text-[#A89294]">
                             • {it.trip_date}
+                          </span>
+                        )}
+                        {it.is_couple && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#4D1F22] text-white">
+                            Plan chung
+                          </span>
+                        )}
+                        {it.is_shared && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-[#EBDAD7] text-[#7A5E61]">
+                            Đã chia sẻ
+                          </span>
+                        )}
+                        {it.can_edit === false && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-[#EBDAD7] text-[#7A5E61]">
+                            Chỉ xem
                           </span>
                         )}
                       </div>
