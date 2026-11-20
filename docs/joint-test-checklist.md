@@ -579,13 +579,13 @@ mã lỗi thô. Đạt.
 
 ### F7. Góc Tình Yêu (UC-LOV-01)
 
-Có trên nhánh `feature/love-corner-web` (từ `c2fe319`); bản gộp phải gồm nhánh này. Quy tắc: BR-LOV-01 (Guest, Member dùng được; Shop
+Có trên nhánh `feature/love-corner-web-v2` (giao diện `1ecefd4`, menu tên "Tarot / Thần Số Học"); bản gộp phải gồm nhánh này. Quy tắc: BR-LOV-01 (Guest, Member dùng được; Shop
 không thấy menu, vào `#love-corner` trực tiếp thì về trang chủ; không gọi AI), BR-LOV-02 (dòng "Chỉ mang tính giải trí"
 trên mọi kết quả), BR-LOV-03 (tính trên trình duyệt, không gửi, không lưu ngày sinh), BR-LOV-04 (cặp đôi không tự điền thông tin
 người khác).
 
 Các bước, mỗi vai một cửa sổ ẩn danh, mở DevTools (F12) → Network trước khi bấm:
-1. **Guest:** menu "Góc Tình Yêu" → "Khám phá" → "Rút 1 Lá Bài", rồi chọn "3 Lá Bài" → "Rút 3 Lá Bài"; "Quay lại Góc Tình Yêu" →
+1. **Guest:** menu "Tarot / Thần Số Học" → "Khám phá" → "Rút 1 Lá Bài", rồi chọn "3 Lá Bài" → "Rút 3 Lá Bài"; "Quay lại Góc Tình Yêu" →
    "Tìm hiểu" → nhập ngày sinh `14/02/1999` → "Khám phá con số chủ đạo"; chọn "Cặp Đôi Hòa Hợp", nhập `14/02/1999` và `21/09/2000`.
    Mỗi màn kết quả phải có khung "Chỉ mang tính giải trí". Network: không có request nào ngoài ảnh lá bài; không request nào chứa
    ngày sinh. DevTools → Application: localStorage, sessionStorage không có ngày sinh (chỉ có `lovespot-theme` khi đã đổi giao diện, và token
@@ -593,14 +593,14 @@ Các bước, mỗi vai một cửa sổ ẩn danh, mở DevTools (F12) → Netw
 2. **Member** (tạo như bước 6): làm lại bước 1. Ô ngày sinh cặp đôi để trống lúc mở (không tự điền Couple). Network không có
    request `/api/ai/`.
 3. **Shop:** tạo tài khoản Shop thử: `POST /api/dev/token` với email mới, rồi `POST /api/shop/account`
-   `{"fullName":"Shop thử","policyVersion":"<từ /api/policy>"}`. Đăng nhập web bằng email đó: menu không có "Góc Tình Yêu"; mở
+   `{"fullName":"Shop thử","policyVersion":"<từ /api/policy>"}`. Đăng nhập web bằng email đó: menu (cả menu điện thoại) không có "Tarot / Thần Số Học"; mở
    `http://localhost:5174/#love-corner` thì về trang chủ.
 4. **Mobile và giao diện tối:** DevTools → chế độ thiết bị (390 px); bấm nút mặt trăng trên thanh menu. Không có thanh cuộn ngang,
    chữ đọc được, chân trang nền tối.
 
-Tự động: `cd web; npx playwright test e2e/love-corner.spec.ts` (3 bài, bài Guest chạy cả desktop và mobile).
+Tự động: `cd web; npx playwright test e2e/love-corner.spec.ts` (3 bài, bài Guest chạy cả desktop và mobile); màn Lên Lịch Trình: `e2e/ai-planner.spec.ts`.
 
-Chạy thử Máy A (20/11/2026, nhánh `feature/love-corner-web`): e2e 26/26 (16 bài cũ, 3 bài mới, các bài @mobile). Guest: đủ 4 màn kết
+Chạy thử Máy A (20/11/2026, nhánh `feature/love-corner-web-v2` `1007388` với backend nhánh PR #8): e2e 29/29. Lần trước (nhánh `feature/love-corner-web`): e2e 26/26 (16 bài cũ, 3 bài mới, các bài @mobile). Guest: đủ 4 màn kết
 quả có dòng giải trí, 0 request khi tính, storage không có ngày sinh. Member: dùng được, không gọi `/api/ai/`. Shop: không thấy menu,
 `#love-corner` chuyển về trang chủ. Mobile 390 px không cuộn ngang; giao diện tối: nội dung và chân trang tối, thanh menu vẫn nền sáng.
 
