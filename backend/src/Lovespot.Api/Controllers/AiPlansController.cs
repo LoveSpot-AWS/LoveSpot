@@ -7,20 +7,16 @@ using Microsoft.AspNetCore.Mvc;
 namespace Lovespot.Api.Controllers;
 
 /// <summary>
-/// AI gợi ý, tạo bản nháp plan (UC-AI-01, 02): Guest dùng được, giới hạn theo IP (BR-AI-01, BR-AI-19); đã đăng nhập thì
+/// AI gợi ý, tạo bản nháp plan (UC-AI-01, 02): Guest dùng được, giới hạn tốc độ theo IP (BR-AI-01, BR-AI-02, BR-AI-19); đã đăng nhập thì
 /// chỉ Member (Shop: AI_SHOP_NOT_ALLOWED, BR-AI-11), kiểm tra ở lớp Business. Lưu plan vẫn phải đăng nhập (PlansController).
 /// </summary>
 [ApiController]
 [Authorize(Policy = Policies.GuestOrActiveAccount)]
 public sealed class AiController(IAiService ai) : ControllerBase
 {
-    /// <summary>Lượt AI mỗi ngày, đã dùng, còn lại, giờ đặt lại (BR-AI-02); Guest: lượt của IP (BR-AI-19).</summary>
-    [HttpGet("api/ai/quota")]
-    public Task<AiQuotaDto> Quota(CancellationToken ct) => ai.GetQuotaAsync(ct);
-
     /// <summary>
-    /// AI gợi ý địa điểm (UC-AI-01). Hết lượt: 429 AI_QUOTA_EXCEEDED (Guest: AI_GUEST_QUOTA_EXCEEDED). AI lỗi: 503
-    /// AI_UNAVAILABLE, không mất lượt. Guest gửi sở thích trong interests.
+    /// AI gợi ý địa điểm (UC-AI-01). Không giới hạn lượt; gọi quá nhanh: 429 AI_RATE_LIMITED (BR-AI-02). AI lỗi: 503
+    /// AI_UNAVAILABLE (BR-AI-15). Guest gửi sở thích trong interests.
     /// </summary>
     [HttpPost("api/ai/place-suggestions")]
     public Task<PlaceSuggestionsDto> SuggestPlaces(PlaceSuggestionRequest request, CancellationToken ct) =>

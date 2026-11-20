@@ -3,20 +3,22 @@
 Bản 3, ngày 17/11/2026. Tài liệu nội bộ của backend.
 
 **AI là service FastAPI riêng `AI_service`** (quyết định 17/11/2026, thay quyết định 15/11 "AI gộp vào backend"; Kiến trúc FE và
-BE, mục 7). Module `AiPlans` kiểm lượt, chọn địa điểm ứng viên từ database, gọi `AI_service` qua HTTP nội bộ (`HttpAiClient`, khóa
+BE, mục 7). Module `AiPlans` kiểm giới hạn tốc độ, chọn địa điểm ứng viên từ database, gọi `AI_service` qua HTTP nội bộ (`HttpAiClient`, khóa
 `X-Api-Key`) rồi loại `place_id` ngoài danh sách. `AI_service` xếp hạng bằng TOPSIS và có thể gọi model ngôn ngữ (OpenRouter chỉ
 cho dev/demo, Bedrock ở production); không có model thì dùng TOPSIS thuần. Review cào chỉ nằm ở phía `AI_service`, làm tín hiệu
 nội bộ (BR-PLC-21). Không fine-tune.
 
 ## 1. Luồng xử lý
 
-1. **Kiểm lượt** (BR-AI-02, BR-AI-04, BR-AI-19): dưới khóa theo người dùng hoặc theo `client_ip_hash`, hết lượt thì 429, không gọi model.
+1. **Kiểm giới hạn tốc độ** (BR-AI-02, BR-AI-19; từ 20/11/2026 không giới hạn lượt trong ngày): dưới khóa theo người dùng hoặc theo
+   `client_ip_hash`, đếm mọi lần gọi trong 1 phút gần nhất; đủ `ai.rate_limit_per_minute` (mặc định 5, Admin chỉnh được) thì 429
+   `AI_RATE_LIMITED` "Bạn thao tác quá nhanh, thử lại sau ít phút.", không gọi model, không lưu lần bị chặn.
 2. **Lấy địa điểm ứng viên từ database**: chỉ địa điểm active, trong khung bản đồ, giá khởi điểm không quá ngân sách, theo danh mục
    và tag lọc; tối đa 50, xếp theo `CandidateRanking` (tag trùng sở thích, gần tâm khung bản đồ, mới cập nhật). Lọc theo giờ mở
    cửa chưa làm, chờ chốt cấu trúc `open_hours`.
 3. **Gọi model** qua `IAiClient` với prompt chỉ cho phép chọn trong danh sách ứng viên, đầu ra JSON theo schema ở mục 3 và 4.
 4. **Kiểm kết quả**: bỏ mọi `place_id` không có trong danh sách ứng viên; không còn id hợp lệ nào thì coi là AI lỗi (mục 5).
-   Lưu mọi lần gọi vào `ai_requests` (BR-AI-05), chỉ lần có kết quả mới tính lượt (BR-AI-15).
+   Lưu mọi lần gọi vào `ai_requests` (BR-AI-05), kể cả lần lỗi và lần dự phòng; các lần này đều tính vào giới hạn tốc độ.
 
 Bước 1, 2, 4 nằm ở lớp Business (`AiService`); bước 3 nằm ở lớp DataAccess (`External/AiClient.cs`).
 
@@ -56,11 +58,10 @@ Model ngôn ngữ (OpenRouter, Bedrock) do `AI_service` gọi, backend không g�
     Không ghi khóa, không ghi nội dung prompt hay câu trả lời của model.
 
   Backend (`HttpAiClient`) đọc hai trường này. `fallback = true`: vẫn trả 200 kèm kết quả và `fallback: true` cho web, lưu
-  `ai_requests` (BR-AI-05) với `response` có `"fallback": true`, **không** tính vào lượt mỗi ngày (Member và Guest). Thiếu trường
-  thì coi là `false` (tương thích bản `AI_service` hiện tại), lần đó tính lượt như bình thường. Web hiện một dòng nhỏ "Gợi ý cơ
-  bản do AI đang quá tải, bạn không bị trừ lượt."
+  `ai_requests` (BR-AI-05) với `response` có `"fallback": true` và `"fallback_reason"` để thống kê (không thêm cột). Thiếu trường
+  thì coi là `false` (tương thích bản `AI_service` cũ). Web hiện một dòng nhỏ "Gợi ý cơ bản do AI đang quá tải."
 - **Chưa có model ngôn ngữ** (không đặt `OPENROUTER_API_KEY`, chế độ TOPSIS cố định khi test): không phải dự phòng do quá tải,
-  `AI_service` không đặt `fallback = true`; lần đó tính lượt.
+  `AI_service` không đặt `fallback = true`.
 - **Trường chưa dùng:** `district`, `anchor_venue_id`, `couple_budget`, `for_couple` (để PR sau).
 | (trống) | | Mọi lần gọi báo lỗi, người dùng nhận 503 `AI_UNAVAILABLE` |
 
@@ -169,9 +170,9 @@ Model ngôn ngữ (OpenRouter, Bedrock) do `AI_service` gọi, backend không g�
 ## 6. Lỗi
 
 `AI_service` không trả lời, hết thời gian (`Ai:TimeoutSeconds`), trả mã lỗi, JSON sai schema, hoặc không còn kết quả hợp lệ sau
-bước 4: `IAiClient` ném `AiServiceException`, người dùng nhận 503 `AI_UNAVAILABLE` và không bị trừ lượt (BR-AI-15). `AI_service` trả
-gợi ý dự phòng (`fallback = true`, mục 2a) không phải lỗi: người dùng nhận kết quả, không bị trừ lượt. Không ghi nội dung prompt hay
-câu trả lời vào log.
+bước 4: `IAiClient` ném `AiServiceException`, người dùng nhận 503 `AI_UNAVAILABLE` "Dịch vụ AI đang gặp sự cố. Thử lại sau."
+(BR-AI-15). `AI_service` trả gợi ý dự phòng (`fallback = true`, mục 2a) không phải lỗi: người dùng nhận kết quả kèm thông báo. Không
+ghi nội dung prompt hay câu trả lời vào log.
 
 ## 7. Bản giả lập
 

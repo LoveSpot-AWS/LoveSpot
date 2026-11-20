@@ -1,7 +1,7 @@
 # AiPlans – lượt AI, AI lỗi không mất lượt, hết lượt, lưu plan từ bản nháp, plan Couple hai người cùng sửa,
 # Couple kết thúc chỉ xem.
 # Cần: API ở Development với Ai:Client = Fake (appsettings.Development.json), đã chạy dev_seed.sql, và có ít nhất
-# 3 địa điểm đang hoạt động (chạy places.http trước). Gói Free mặc định 3 lượt/ngày.
+# 3 địa điểm đang hoạt động (chạy places.http trước). Không giới hạn lượt AI, tối đa 5 lần mỗi phút (BR-AI-02).
 # Chạy lần lượt từ trên xuống. Thử lại từ đầu thì đổi @run sang giá trị mới (lượt tính theo người dùng, theo ngày).
 
 @baseUrl = http://localhost:5080
@@ -86,31 +86,30 @@ Content-Type: application/json
 POST {{baseUrl}}/api/couples/invitations/{{invite.response.body.id}}/accept
 Authorization: Bearer {{binh.response.body.accessToken}}
 
-### ---------- Lượt AI (BR-AI-02) ----------
+### ---------- AI gợi ý, tạo plan (BR-AI-02: không giới hạn lượt, chỉ giới hạn tốc độ ai.rate_limit_per_minute) ----------
 
-### Free: 3 lượt/ngày, đặt lại lúc 0 giờ giờ Việt Nam
-GET {{baseUrl}}/api/ai/quota
-Authorization: Bearer {{an.response.body.accessToken}}
-
-### Lượt 1: AI gợi ý địa điểm (UC-AI-01)
+### Lần 1: AI gợi ý địa điểm (UC-AI-01)
 POST {{baseUrl}}/api/ai/place-suggestions
 Authorization: Bearer {{an.response.body.accessToken}}
 Content-Type: application/json
 
 { "budgetMax": 300000, "limit": 3, "note": "chỗ yên tĩnh" }
 
-### AI lỗi (bản giả lập lỗi khi ghi chú có [ai-fail]): 503 AI_UNAVAILABLE, KHÔNG mất lượt (BR-AI-15)
+### AI lỗi (bản giả lập lỗi khi ghi chú có [ai-fail]): 503 AI_UNAVAILABLE, vẫn lưu ai_requests (BR-AI-05, BR-AI-15)
 POST {{baseUrl}}/api/ai/place-suggestions
 Authorization: Bearer {{an.response.body.accessToken}}
 Content-Type: application/json
 
 { "note": "thử [ai-fail]" }
 
-### Vẫn chỉ dùng 1 lượt
-GET {{baseUrl}}/api/ai/quota
+### Gợi ý dự phòng (bản giả lập khi ghi chú có [ai-fallback]): 200 kèm "fallback": true (BR-AI-15)
+POST {{baseUrl}}/api/ai/place-suggestions
 Authorization: Bearer {{an.response.body.accessToken}}
+Content-Type: application/json
 
-### Lượt 2: AI tạo bản nháp plan cho Couple, dùng sở thích của cả hai (UC-AI-02, BR-AI-06)
+{ "note": "thử [ai-fallback]" }
+
+### Lần 4: AI tạo bản nháp plan cho Couple, dùng sở thích của cả hai (UC-AI-02, BR-AI-06)
 # @name draft
 POST {{baseUrl}}/api/ai/plans
 Authorization: Bearer {{an.response.body.accessToken}}
@@ -118,14 +117,14 @@ Content-Type: application/json
 
 { "planDate": "2030-01-01", "stops": 3, "startTime": "17:30:00", "forCouple": true, "note": "kỷ niệm 1 năm" }
 
-### Lượt 3
+### Lần 5
 POST {{baseUrl}}/api/ai/place-suggestions
 Authorization: Bearer {{an.response.body.accessToken}}
 Content-Type: application/json
 
 { "limit": 2 }
 
-### Hết lượt: 429 AI_QUOTA_EXCEEDED, kèm dailyQuota, used, resetsAt để web đề nghị nâng gói (BR-AI-04)
+### Lần 6 trong cùng 1 phút: 429 AI_RATE_LIMITED "Bạn thao tác quá nhanh, thử lại sau ít phút.", kèm limitPerMinute (BR-AI-02)
 POST {{baseUrl}}/api/ai/place-suggestions
 Authorization: Bearer {{an.response.body.accessToken}}
 Content-Type: application/json

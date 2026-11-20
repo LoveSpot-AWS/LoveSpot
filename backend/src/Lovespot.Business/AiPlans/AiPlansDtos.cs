@@ -5,10 +5,6 @@ namespace Lovespot.Business.AiPlans;
 
 // ---------- DTO ----------
 
-/// <param name="DailyQuota">Số lượt mỗi ngày của gói đang dùng (BR-AI-02).</param>
-/// <param name="ResetsAt">0 giờ ngày mai theo giờ Việt Nam, dạng UTC.</param>
-public sealed record AiQuotaDto(string PackageName, int DailyQuota, int Used, int Remaining, DateTime ResetsAt);
-
 public sealed record AiPlaceDto(
     Guid Id, string Name, string Address, string Category, int? PriceMin, int? PriceMax, decimal Lat, decimal Lng,
     IReadOnlyList<string> Tags);
@@ -17,17 +13,17 @@ public sealed record SuggestedPlaceDto(AiPlaceDto Place, int Rank, string Reason
 
 /// <param name="RequestId">Id lần gọi AI (ai_requests).</param>
 /// <param name="Fallback">
-/// BR-AI-15: true khi đây là gợi ý dự phòng (mô hình ngôn ngữ quá tải hoặc hết hạn mức): vẫn có kết quả nhưng không tính lượt.
+/// BR-AI-15: true khi đây là gợi ý dự phòng (mô hình ngôn ngữ quá tải hoặc hết hạn mức của nhà cung cấp): vẫn có kết quả, web
+/// hiện thông báo cho người dùng.
 /// </param>
-public sealed record PlaceSuggestionsDto(
-    Guid RequestId, IReadOnlyList<SuggestedPlaceDto> Places, AiQuotaDto Quota, bool Fallback = false);
+public sealed record PlaceSuggestionsDto(Guid RequestId, IReadOnlyList<SuggestedPlaceDto> Places, bool Fallback = false);
 
 public sealed record DraftItemDto(AiPlaceDto Place, TimeOnly StartTime, string Note);
 
 /// <param name="RequestId">Gửi lại trong POST /api/plans để plan được ghi là do AI tạo.</param>
 /// <param name="Fallback">Như <see cref="PlaceSuggestionsDto.Fallback"/> (BR-AI-15).</param>
 public sealed record PlanDraftDto(
-    Guid RequestId, string Title, DateOnly PlanDate, bool ForCouple, IReadOnlyList<DraftItemDto> Items, AiQuotaDto Quota,
+    Guid RequestId, string Title, DateOnly PlanDate, bool ForCouple, IReadOnlyList<DraftItemDto> Items,
     bool Fallback = false);
 
 /// <param name="Status">Trạng thái đơn đặt chỗ đang hiệu lực của chặng (pending, confirmed, done, no_show).</param>

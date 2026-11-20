@@ -7,7 +7,7 @@ namespace Lovespot.IntegrationTests;
 
 /// <summary>
 /// AiPlans gọi AI_service (FastAPI) qua HttpAiClient, với một AI_service giả trong tiến trình: khóa nội bộ X-Api-Key, JSON snake_case
-/// đúng contract, loại place_id ngoài danh sách ứng viên, AI lỗi hoặc hết thời gian thì 503 AI_UNAVAILABLE và không trừ lượt (BR-AI-15).
+/// đúng contract, loại place_id ngoài danh sách ứng viên, AI lỗi hoặc hết thời gian thì 503 AI_UNAVAILABLE (BR-AI-15), mọi lần gọi được lưu (BR-AI-05).
 /// </summary>
 [Collection(ApiCollection.Name)]
 public sealed class AiHttpClientTests(ApiFixture fixture) : IDisposable
@@ -29,7 +29,12 @@ public sealed class AiHttpClientTests(ApiFixture fixture) : IDisposable
         return new Res((int)resp.StatusCode, string.IsNullOrWhiteSpace(text) ? default : JsonDocument.Parse(text).RootElement.Clone());
     }
 
-    private async Task<int> Used(Who who) => (await _api.Get("/api/ai/quota", who.Token)).Ok()["used"].GetInt32();
+    /// <summary>Số lần gọi AI đã lưu của người dùng (BR-AI-05); không còn lượt theo ngày (BR-AI-02).</summary>
+    private static Task<int> Logged(Who who) =>
+        ApiClient.Count("select count(*) from ai_requests where user_id = @u", ("u", who.Id));
+
+    private static Task<int> LoggedFailed(Who who) =>
+        ApiClient.Count("select count(*) from ai_requests where user_id = @u and response is null", ("u", who.Id));
 
     private static IReadOnlyList<string> CandidateIds(AiCall call) =>
         call.Body.GetProperty("candidates").EnumerateArray().Select(c => c.GetProperty("id").GetString()!).ToList();
@@ -46,7 +51,7 @@ public sealed class AiHttpClientTests(ApiFixture fixture) : IDisposable
     public async Task Suggestions_send_key_and_contract_and_drop_place_ids_outside_candidates()
     {
         var m = await MemberWithPlaces("aihttp-ok");
-        var before = await Used(m);
+        var before = await Logged(m);
         _factory.Ai.Respond = (call, _) =>
         {
             var ids = CandidateIds(call);
@@ -83,20 +88,20 @@ public sealed class AiHttpClientTests(ApiFixture fixture) : IDisposable
         var places = r["places"].EnumerateArray().ToList();
         Assert.Equal([ids[0], ids[1]], places.Select(p => p.GetProperty("place").GetProperty("id").GetString()));
         Assert.Equal(["Lý do A", "Lý do B"], places.Select(p => p.GetProperty("reason").GetString()));
-        // AI_service bản cũ không gửi "fallback": coi là false, lần gọi có kết quả nên trừ lượt (BR-AI-15).
+        // AI_service bản cũ không gửi "fallback": coi là false (BR-AI-15). Không còn trường lượt AI (BR-AI-02).
         Assert.False(r["fallback"].GetBoolean());
-        Assert.Equal(before + 1, await Used(m));
+        Assert.False(r.Body.TryGetProperty("quota", out _));
+        Assert.Equal(before + 1, await Logged(m));
     }
 
     /// <summary>
     /// BR-AI-15: mô hình ngôn ngữ quá tải hoặc hết hạn mức, AI_service trả gợi ý dự phòng kèm "fallback": true. Backend vẫn trả kết
-    /// quả (200, fallback = true), lưu ai_requests kèm cờ dự phòng (BR-AI-05) và không tính lượt.
+    /// quả (200, fallback = true) để web hiện thông báo, lưu ai_requests kèm cờ và lý do dự phòng để thống kê (BR-AI-05).
     /// </summary>
     [Fact]
-    public async Task Suggestions_fallback_returns_result_without_using_quota()
+    public async Task Suggestions_fallback_returns_result_and_logs_fallback_flag()
     {
         var m = await MemberWithPlaces("aihttp-fallback");
-        var before = await Used(m);
         _factory.Ai.Respond = (call, _) =>
         {
             var ids = CandidateIds(call);
@@ -113,18 +118,15 @@ public sealed class AiHttpClientTests(ApiFixture fixture) : IDisposable
 
         Assert.True(r["fallback"].GetBoolean());
         Assert.Equal("Lý do dự phòng", Assert.Single(r["places"].EnumerateArray()).GetProperty("reason").GetString());
-        Assert.Equal(before, await Used(m));
-        Assert.Equal(before, r["quota"].GetProperty("used").GetInt32());
         var stored = await StoredResponse(Guid.Parse(r["requestId"].GetString()!));
         Assert.True(stored.GetProperty("fallback").GetBoolean());
         Assert.Equal("openrouter_429", stored.GetProperty("fallback_reason").GetString());
     }
 
     [Fact]
-    public async Task Plan_fallback_returns_result_without_using_quota()
+    public async Task Plan_fallback_returns_result_and_logs_fallback_flag()
     {
         var m = await MemberWithPlaces("aihttp-plan-fallback");
-        var before = await Used(m);
         var date = DateTime.UtcNow.AddDays(2).ToString("yyyy-MM-dd");
         _factory.Ai.Respond = (call, _) =>
         {
@@ -146,41 +148,16 @@ public sealed class AiHttpClientTests(ApiFixture fixture) : IDisposable
 
         Assert.True(r["fallback"].GetBoolean());
         Assert.Equal(2, r["items"].GetArrayLength());
-        Assert.Equal(before, await Used(m));
-        Assert.True((await StoredResponse(Guid.Parse(r["requestId"].GetString()!))).GetProperty("fallback").GetBoolean());
-    }
-
-    /// <summary>Hết lượt rồi thì không gọi AI nữa, kể cả khi các lần trước có lần dự phòng: lần dự phòng không làm mất lượt.</summary>
-    [Fact]
-    public async Task Fallback_calls_do_not_consume_quota_but_normal_calls_do()
-    {
-        var m = await MemberWithPlaces("aihttp-fallback-mix");
-        var before = await Used(m);
-        var fallback = true;
-        _factory.Ai.Respond = (call, _) => Task.FromResult(FakeAiService.Json(new
-        {
-            fallback,
-            places = new object[] { new { place_id = CandidateIds(call)[0], rank = 1, reason = "x" } },
-        }));
-
-        for (var i = 0; i < 3; i++)
-        {
-            (await Post("/api/ai/place-suggestions", m, new { area = Area })).Ok();
-        }
-
-        Assert.Equal(before, await Used(m));
-        fallback = false;
-        (await Post("/api/ai/place-suggestions", m, new { area = Area })).Ok();
-        Assert.Equal(before + 1, await Used(m));
-        Assert.Equal(4, await ApiClient.Count(
-            "select count(*) from ai_requests where user_id = @u and response is not null", ("u", m.Id)));
+        Assert.False(r.Body.TryGetProperty("quota", out _));
+        var stored = await StoredResponse(Guid.Parse(r["requestId"].GetString()!));
+        Assert.True(stored.GetProperty("fallback").GetBoolean());
+        Assert.Equal("llm_timeout", stored.GetProperty("fallback_reason").GetString());
     }
 
     [Fact]
-    public async Task All_place_ids_outside_candidates_is_ai_unavailable_without_using_quota()
+    public async Task All_place_ids_outside_candidates_is_ai_unavailable_and_logged()
     {
         var m = await MemberWithPlaces("aihttp-foreign");
-        var before = await Used(m);
         _factory.Ai.Respond = (_, _) => Task.FromResult(FakeAiService.Json(new
         {
             places = new[] { new { place_id = Guid.NewGuid().ToString(), rank = 1, reason = "x" } },
@@ -188,31 +165,27 @@ public sealed class AiHttpClientTests(ApiFixture fixture) : IDisposable
 
         (await Post("/api/ai/place-suggestions", m, new { area = Area })).Fails(503, "AI_UNAVAILABLE");
 
-        Assert.Equal(before, await Used(m));
-        Assert.Equal(1, await ApiClient.Count(
-            "select count(*) from ai_requests where user_id = @u and response is null", ("u", m.Id)));
+        Assert.Equal(1, await LoggedFailed(m));
     }
 
     [Theory]
     [InlineData(HttpStatusCode.InternalServerError)]
     [InlineData(HttpStatusCode.UnprocessableEntity)]
     [InlineData(HttpStatusCode.Unauthorized)]
-    public async Task Ai_service_error_status_is_ai_unavailable_without_using_quota(HttpStatusCode status)
+    public async Task Ai_service_error_status_is_ai_unavailable_and_logged(HttpStatusCode status)
     {
         var m = await MemberWithPlaces($"aihttp-{(int)status}");
-        var before = await Used(m);
         _factory.Ai.Respond = (_, _) => Task.FromResult(FakeAiService.Json(new { detail = "lỗi" }, status));
 
         (await Post("/api/ai/place-suggestions", m, new { area = Area })).Fails(503, "AI_UNAVAILABLE");
 
-        Assert.Equal(before, await Used(m));
+        Assert.Equal(1, await LoggedFailed(m));
     }
 
     [Fact]
-    public async Task Ai_service_timeout_is_ai_unavailable_without_using_quota()
+    public async Task Ai_service_timeout_is_ai_unavailable_and_logged()
     {
         var m = await MemberWithPlaces("aihttp-timeout");
-        var before = await Used(m);
         _factory.Ai.Respond = async (_, ct) =>
         {
             await Task.Delay(TimeSpan.FromSeconds(AiHttpApiFactory.TimeoutSeconds + 3), ct);
@@ -223,7 +196,7 @@ public sealed class AiHttpClientTests(ApiFixture fixture) : IDisposable
         (await Post("/api/ai/place-suggestions", m, new { area = Area })).Fails(503, "AI_UNAVAILABLE");
 
         Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(AiHttpApiFactory.TimeoutSeconds + 2), "Không dừng theo Ai:TimeoutSeconds.");
-        Assert.Equal(before, await Used(m));
+        Assert.Equal(1, await LoggedFailed(m));
     }
 
     [Fact]

@@ -152,22 +152,25 @@ public sealed class ConcurrencyTests(ApiFixture fixture)
         }
     }
 
-    /// <summary>BR-AI-02, BR-AI-15: Member gọi AI đồng thời nhiều hơn lượt của gói: đúng số lượt có kết quả, phần còn lại 429 AI_QUOTA_EXCEEDED.</summary>
+    /// <summary>
+    /// BR-AI-02: Member gọi AI đồng thời nhiều hơn giới hạn tốc độ mỗi phút: khóa theo người dùng giữ đúng giới hạn, đúng số lần có
+    /// kết quả, phần còn lại 429 AI_RATE_LIMITED và không được lưu.
+    /// </summary>
     [Fact]
-    public async Task BR_AI_02_concurrent_member_calls_stop_at_package_quota()
+    public async Task BR_AI_02_concurrent_member_calls_stop_at_rate_limit()
     {
         var m = await _api.Member("cc-ai");
         await _api.Place(m, "Quán cc-ai");
-        var quota = (await _api.Get("/api/ai/quota", m.Token)).Ok()["remaining"].GetInt32();
-        Assert.True(quota > 0, "Gói mặc định của Member cần có lượt AI.");
+        var limit = await ApiFixture.ScalarAsync<int>(
+            "select (value #>> '{}')::int from system_settings where key = 'ai.rate_limit_per_minute'");
+        Assert.True(limit > 0, "Cần đặt ai.rate_limit_per_minute.");
 
-        var r = await Task.WhenAll(Enumerable.Range(0, quota + 3).Select(_ =>
+        var r = await Task.WhenAll(Enumerable.Range(0, limit + 3).Select(_ =>
             _api.Post("/api/ai/place-suggestions", m.Token, new { area = Area })));
 
-        Assert.Equal(quota, r.Count(x => x.Status == 200));
-        Assert.All(r.Where(x => x.Status != 200), x => x.Fails(429, "AI_QUOTA_EXCEEDED"));
-        Assert.Equal(0, (await _api.Get("/api/ai/quota", m.Token)).Ok()["remaining"].GetInt32());
-        Assert.Equal(quota, await ApiClient.Count(
+        Assert.Equal(limit, r.Count(x => x.Status == 200));
+        Assert.All(r.Where(x => x.Status != 200), x => x.Fails(429, "AI_RATE_LIMITED"));
+        Assert.Equal(limit, await ApiClient.Count(
             "select count(*) from ai_requests where user_id = @u and response is not null", ("u", m.Id)));
     }
 }

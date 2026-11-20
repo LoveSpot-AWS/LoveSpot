@@ -194,7 +194,7 @@ dotnet user-secrets set "Ai:BaseUrl" "http://localhost:8000/" --project src/Love
 dotnet user-secrets set "Ai:ApiKey" $key --project src/Lovespot.Api
 dotnet run --project src/Lovespot.Api                   # http://localhost:5080
 
-# 7. Gọi thử qua API (cửa sổ khác; Guest, không cần đăng nhập, 3 lượt mỗi ngày mỗi IP)
+# 7. Gọi thử qua API (cửa sổ khác; Guest, không cần đăng nhập; không giới hạn lượt, tối đa 5 lần mỗi phút mỗi IP)
 $area = @{ minLat = 10.76; maxLat = 10.79; minLng = 106.69; maxLng = 106.71 }
 $s = Invoke-RestMethod -Method Post http://localhost:5080/api/ai/place-suggestions -ContentType 'application/json' -Body (@{ area = $area; limit = 5 } | ConvertTo-Json)
 $s.places | Select-Object rank, @{ n = 'name'; e = { $_.place.name } }, reason          # 5 quán trong khung Quận 1

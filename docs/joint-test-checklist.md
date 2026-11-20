@@ -233,7 +233,8 @@ Ai__Client=Http Ai__BaseUrl=http://localhost:8000/ Ai__ApiKey="$key" dotnet run 
 
 ### Bước 6. Tài khoản Member cho buổi test
 
-Guest chỉ có 3 lượt AI mỗi ngày mỗi IP, nên dùng Member (gói Free, 3 lượt mỗi ngày). Buổi test dùng 2 lượt: 1 gợi ý, 1 plan. Máy A
+Từ 20/11/2026 không giới hạn lượt AI, chỉ giới hạn tốc độ 5 lần mỗi phút (Member theo tài khoản, Guest theo IP; BR-AI-02). Dùng
+Member để kết quả không lẫn với Guest cùng IP; gọi quá 5 lần trong 1 phút thì chờ 1 phút. Máy A
 dùng `joint-member-a`, máy B dùng `joint-member-b`. Để trống sở thích (`interestTagIds: []`): sở thích làm đổi kết quả TOPSIS.
 
 ```powershell
@@ -245,7 +246,6 @@ $pv = (Invoke-RestMethod "$base/api/policy").version
 $g = @(Invoke-RestMethod "$base/api/genders")
 $profileBody = @{ fullName = 'Joint Test A'; birthDate = '2000-01-01'; genderId = $g[0].id; seekingGenderIds = @($g[-1].id); interestTagIds = @(); policyVersion = $pv } | ConvertTo-Json
 Invoke-RestMethod -Method Post "$base/api/me/profile" -Headers $auth -ContentType 'application/json' -Body $profileBody | Out-Null   # chỉ lần đầu
-Invoke-RestMethod "$base/api/ai/quota" -Headers $auth                                                                         # remaining 3
 ```
 
 ```bash
@@ -256,7 +256,6 @@ pv="$(curl -s $base/api/policy | "$py" -c 'import json,sys; print(json.load(sys.
 read -r g1 g2 < <(curl -s $base/api/genders | "$py" -c 'import json,sys; g=json.load(sys.stdin); print(g[0]["id"], g[-1]["id"])')
 printf '{"fullName":"Joint Test B","birthDate":"2000-01-01","genderId":%s,"seekingGenderIds":[%s],"interestTagIds":[],"policyVersion":"%s"}' "$g1" "$g2" "$pv" > "$dir/profile.json"
 curl -s -o /dev/null -w '%{http_code}\n' -X POST $base/api/me/profile -H "Authorization: Bearer $tok" -H 'Content-Type: application/json' --data-binary @"$dir/profile.json"   # 200, chỉ lần đầu
-curl -s $base/api/ai/quota -H "Authorization: Bearer $tok"; echo                                                     # "remaining":3
 ```
 
 Token hết hạn sau khoảng 1 giờ: lấy lại bằng lệnh `dev/token` đầu khối (cùng `sub`). Hồ sơ đã tạo thì không cần tạo lại.
@@ -322,7 +321,7 @@ curl -s -X POST $base/api/ai/plans -H "Authorization: Bearer $tok" -H 'Content-T
 ```
 
 Mong đợi: gợi ý trả 5 quán, plan trả 3 chặng. Lỗi (`canon.py` báo "Không nhận ra dạng JSON") thì xem nội dung lỗi:
-- `AI_QUOTA_EXCEEDED`: hết lượt;
+- `AI_RATE_LIMITED`: gọi quá 5 lần trong 1 phút, chờ 1 phút rồi gọi lại;
 - `ACC_PROFILE_REQUIRED`: chưa làm bước 6;
 - lỗi gọi AI_service: xem cửa sổ uvicorn.
 
@@ -445,11 +444,12 @@ env -u OPENROUTER_API_KEY -u AI_SERVICE_API_KEY AI_DATA_DIR="$PWD/data" APP_ENV=
 
 `--env-file` không ghi đè biến đã có trong môi trường, nên phải bỏ hai biến khóa khỏi cửa sổ trước (`env -u`). API chạy như bước 5
 nhưng **không** đặt `Ai__ApiKey` (dùng user-secrets). Kiểm khóa khớp bằng cách gọi thử: AI_service trả 401 cho backend thì backend
-trả 503 `AI_UNAVAILABLE` và không trừ lượt.
+trả 503 `AI_UNAVAILABLE`.
 
 Kiểm:
 - `/health`: `openrouter_api_available` true, `active_provider` là tên model.
-- Gọi 5 lần gợi ý và 5 lần plan qua backend (K3, mỗi Member 3 lượt Free nên dùng nhiều Member), ghi thời gian (`curl -w '%{time_total}'`).
+- Gọi 5 lần gợi ý và 5 lần plan qua backend (K3; giới hạn 5 lần mỗi phút nên nghỉ 1 phút giữa hai loại), ghi thời gian
+  (`curl -w '%{time_total}'`).
 - K5 trên các lý do trả về (đọc bằng mắt): không từ cấm, không nội dung lấy từ review.
 - Mô phỏng OpenRouter 429: chạy một AI_service thứ hai với `OPENROUTER_BASE_URL` trỏ tới server giả trả 429 và
   `OPENROUTER_API_KEY` là chuỗi giả dài từ 10 ký tự (không phải khóa thật).
@@ -462,15 +462,15 @@ Chạy thử Máy A (20/11/2026, AI_service `6a8a529`, model `nvidia/nemotron-3.
 | Độ trễ plan qua backend (5 lần) | 4,3 / 6,4 / 4,7 / 4,6 / 4,1 giây; trung bình 4,8 giây. Cùng request ở chế độ TOPSIS: 0,24 giây |
 | So với `Ai:TimeoutSeconds` = 30 | Đều dưới. Nhưng OpenRouter client của AI_service chờ tới 60 giây, thử lại tối đa 3 lần: có thể vượt 30 giây, backend trả 503 trong khi AI_service vẫn tiêu hạn mức |
 | Số lần gọi model mỗi request | 1 (gợi ý hay plan); OpenRouter trả 429 thì thử lại, tối đa 3 lần |
-| Hạn mức 50 request/ngày của gói free | khoảng 50 lượt AI/ngày nếu không có 429, tức khoảng 16 Member Free dùng hết 3 lượt |
+| Hạn mức 50 request/ngày của gói free OpenRouter | khoảng 50 lần gọi AI/ngày cho cả hệ thống nếu không có 429 (lúc chạy còn giới hạn 3 lượt/ngày: khoảng 16 Member). Từ 20/11 không giới hạn lượt nên hạn mức OpenRouter hết nhanh hơn, sau đó mọi lần là dự phòng TOPSIS |
 | K5 chế độ LLM, gợi ý | 25 câu do model viết, 0 từ cấm, không có ý lấy từ review (cụm trùng review chỉ là tên quán, địa chỉ, loại món) |
 | K5 chế độ LLM, plan | 5/5 lần câu theo mẫu TOPSIS: model có được gọi nhưng kết quả bị loại ở `parse_and_validate_plan` (AI_service không ghi lý do). Chờ nhóm AI kiểm |
-| AI_service trả 429 hoặc quá `Ai:TimeoutSeconds` | backend 503 `AI_UNAVAILABLE`, không trừ lượt (đúng BR-AI-15) |
-| OpenRouter trả 429 | AI_service thử 3 lần rồi trả TOPSIS với 200, chưa có trường `fallback`: backend trả 200 và **trừ lượt** (sai BR-AI-15 mới). Backend đã đọc `fallback` (contract mục 2a); chờ AI_service gửi trường này |
+| AI_service trả 429 hoặc quá `Ai:TimeoutSeconds` | backend 503 `AI_UNAVAILABLE` (đúng BR-AI-15) |
+| OpenRouter trả 429 | AI_service thử 3 lần rồi trả TOPSIS với 200, chưa có trường `fallback` (bản `6a8a529`). Backend đã đọc `fallback` (contract mục 2a) |
 
-Khi AI_service gửi `fallback: true`: mong đợi backend trả 200 kèm `fallback: true`, web hiện "Gợi ý cơ bản do AI đang quá tải, bạn
-không bị trừ lượt.", `GET /api/ai/quota` không đổi. Ở máy dev không có AI_service bản mới, thử bằng bản giả lập: `Ai:Client = Fake`,
-ghi chú có `[ai-fallback]`.
+Khi AI_service gửi `fallback: true`: mong đợi backend trả 200 kèm `fallback: true`, web hiện "Gợi ý cơ bản do AI đang quá tải.",
+`ai_requests.response` có `"fallback": true`. Ở máy dev không có AI_service bản mới, thử bằng bản giả lập: `Ai:Client = Fake`, ghi chú
+có `[ai-fallback]`.
 
 ## 4b. Frontend (web người dùng)
 
@@ -493,12 +493,12 @@ sửa `target` trong file đó (không commit).
 
 **Đăng nhập trên máy local** (API ở Development, chế độ `dev`): mở `http://localhost:5174/#auth`, nhập email, bấm "Đăng Nhập". Không
 có ô mật khẩu; web gọi `POST /api/dev/token` với `sub` = email. Lần đầu web chuyển sang màn hoàn tất hồ sơ. Để đỡ bước này và không
-lẫn lượt AI với K3, tạo sẵn Member riêng cho web bằng khối lệnh bước 6, đổi `sub`/`email` thành `joint-fe-a@lovespot.local` (Máy A),
+lẫn lần gọi AI với K3 (giới hạn tốc độ tính theo tài khoản), tạo sẵn Member riêng cho web bằng khối lệnh bước 6, đổi `sub`/`email` thành `joint-fe-a@lovespot.local` (Máy A),
 `joint-fe-b@lovespot.local` (Máy B), rồi đăng nhập web bằng email đó. Trên Staging (chế độ `demo`) form có thêm ô "Mã truy cập" do
 nhóm cung cấp; buổi test này không dùng Staging.
 
-Gói Free có 3 lượt AI mỗi ngày: F3 dùng 1, F4 dùng 1, F6 không tính lượt. Lượt đã dùng hết trong ngày thì tạo thêm Member khác (ví dụ
-`joint-fe-a2@lovespot.local`).
+Không giới hạn lượt AI (BR-AI-02, 20/11/2026); web không còn dòng lượt AI. Bấm quá 5 lần trong 1 phút thì web hiện "Bạn thao tác
+quá nhanh, thử lại sau ít phút."; chờ 1 phút.
 
 Kết quả "Chạy thử Máy A" dưới đây chạy trên bản gộp `test/joint` (18/11/2026), sau khi ẩn 9 quán.
 
@@ -532,13 +532,13 @@ và pilot (A Bảy - Bún Bò, `56918ae7…`) không có dòng này. Đạt.
 Phù Hợp". Mở DevTools (F12) → Network → `place-suggestions` để xem JSON. Mong đợi:
 - trả 200, hiện danh sách quán (web xin `limit` 10, nên ra tối đa **10** quán, không phải 5 như K3);
 - lý do trên từng thẻ quán **trùng nguyên văn** `reason` trong JSON;
-- không câu nào vi phạm BR-PLC-21 (đọc như K5); dòng lượt AI giảm 1;
+- không câu nào vi phạm BR-PLC-21 (đọc như K5); không có dòng lượt AI;
 - không có quán đã ẩn; không có quán địa chỉ Quận 2 mà tọa độ ở Quận 1 (lỗi tọa độ dự phòng khi cào).
 
 Web gửi khu vực quanh tâm Quận 1, bán kính khoảng 5 km (Máy A: `minLat` 10.731855, `maxLat` 10.821945, `minLng` 106.655046,
 `maxLng` 106.746754).
 
-Chạy thử Máy A: 10 quán, 10/10 lý do hiện đúng nguyên văn, 0 vi phạm, lượt còn 2/3; 3 quán Thảo Điền đã ẩn không còn trong kết quả.
+Chạy thử Máy A (18/11, khi còn giới hạn lượt): 10 quán, 10/10 lý do hiện đúng nguyên văn, 0 vi phạm, lượt còn 2/3; 3 quán Thảo Điền đã ẩn không còn trong kết quả.
 Còn 1 quán Quận 2 cùng lỗi tọa độ: "Bánh Mì Ngon - Lẩu Đuôi Bò" (`prod_r_61c9171f634e`, địa chỉ An Phú, Quận 2, tọa độ 10.7771,
 106.7023 ở Quận 1). Quán này mới phát hiện, **chưa ẩn** (chờ duyệt, xem TODO.md mục dữ liệu); gặp quán này thì ghi chú, không tính lỗi.
 
@@ -560,28 +560,27 @@ di chuyển thuận tiện."), chặng 1 ghi "Quán bạn đã chọn" (web thay
 chú mới: API lưu đúng; chia sẻ: `isShared` true, hiện "Đang chia sẻ"; không mã lỗi thô. Đạt. Màn lịch trình AI **trước khi lưu**
 không hiện lý do từng chặng (đã ghi TODO.md, mục web).
 
-### F5. Guest hết lượt AI
+### F5. Guest gọi AI quá nhanh (BR-AI-02, BR-AI-19)
 
-Mở cửa sổ ẩn danh (chưa đăng nhập), vào `#itinerary`, bấm "Tìm Quán Phù Hợp" nhiều lần. Guest có 3 lượt mỗi ngày **theo IP**. Máy đã
-dùng lượt Guest trong ngày thì hết lượt sớm hơn. Mong đợi: lần thứ tư (hoặc sớm hơn) trả 429 `AI_GUEST_QUOTA_EXCEEDED`, web hiện câu
-tiếng Việt dễ hiểu kèm giờ có lượt mới, không hiện mã lỗi thô.
+Mở cửa sổ ẩn danh (chưa đăng nhập), vào `#itinerary`, bấm "Tìm Quán Phù Hợp" 6 lần trong vòng 1 phút. Không giới hạn lượt trong ngày;
+giới hạn tốc độ 5 lần mỗi phút **theo IP**. Mong đợi: 5 lần đầu có kết quả, lần thứ sáu trả 429 `AI_RATE_LIMITED`, web hiện "Bạn thao
+tác quá nhanh, thử lại sau ít phút.", không mã lỗi thô, không có dòng lượt AI. Chờ 1 phút rồi bấm lại: có kết quả.
 
-Chạy thử Máy A: 429 ngay lần đầu (IP đã dùng hết lượt Guest trong ngày). Web hiện "Dùng thử AI không cần đăng nhập: còn 0/3 lượt…" và
-"Bạn đã dùng hết lượt AI miễn phí hôm nay. Đăng nhập để có thêm lượt, hoặc quay lại sau 0 giờ. (Lượt mới từ 00:00 19-11.)"; không mã lỗi
-thô. Đạt; câu "quay lại sau 0 giờ" dễ đọc nhầm thành "sau 0 tiếng" (đã ghi TODO.md, mục web; không sửa trong buổi test).
+Chạy thử Máy A (18/11, bản cũ còn giới hạn 3 lượt/ngày): 429 `AI_GUEST_QUOTA_EXCEEDED`, câu "quay lại sau 0 giờ" dễ đọc nhầm. Bản
+mới bỏ câu này (không còn hết lượt); chạy lại F5 theo mong đợi mới.
 
 ### F6. AI_service tắt giữa chừng
 
 Đang đăng nhập Member web, dừng uvicorn (Ctrl+C ở cửa sổ bước 3), bấm "Tìm Quán Phù Hợp". Mong đợi: API trả 503 `AI_UNAVAILABLE`, web
-hiện câu dễ hiểu, lượt AI **không** giảm (xem dòng lượt trên web hoặc `GET /api/ai/quota`). Xong thì chạy lại bước 3 có khóa.
+hiện "Dịch vụ AI đang gặp sự cố. Thử lại sau.", không mã lỗi thô. Xong thì chạy lại bước 3 có khóa.
 
-Chạy thử Máy A: 503 `AI_UNAVAILABLE`; web hiện "Dịch vụ AI đang gặp sự cố, bạn không bị trừ lượt. Thử lại sau."; lượt đã dùng trước và
-sau đều là 2; không mã lỗi thô. Đạt.
+Chạy thử Máy A (18/11, bản cũ): 503 `AI_UNAVAILABLE`; web hiện câu dễ hiểu (bản cũ còn cụm "bạn không bị trừ lượt", bản mới bỏ); không
+mã lỗi thô. Đạt.
 
 ### F7. Góc Tình Yêu (UC-LOV-01)
 
 Có trên nhánh `feature/love-corner-web` (từ `c2fe319`); bản gộp phải gồm nhánh này. Quy tắc: BR-LOV-01 (Guest, Member dùng được; Shop
-không thấy menu, vào `#love-corner` trực tiếp thì về trang chủ; không gọi AI, không trừ lượt), BR-LOV-02 (dòng "Chỉ mang tính giải trí"
+không thấy menu, vào `#love-corner` trực tiếp thì về trang chủ; không gọi AI), BR-LOV-02 (dòng "Chỉ mang tính giải trí"
 trên mọi kết quả), BR-LOV-03 (tính trên trình duyệt, không gửi, không lưu ngày sinh), BR-LOV-04 (cặp đôi không tự điền thông tin
 người khác).
 
@@ -591,8 +590,8 @@ Các bước, mỗi vai một cửa sổ ẩn danh, mở DevTools (F12) → Netw
    Mỗi màn kết quả phải có khung "Chỉ mang tính giải trí". Network: không có request nào ngoài ảnh lá bài; không request nào chứa
    ngày sinh. DevTools → Application: localStorage, sessionStorage không có ngày sinh (chỉ có `lovespot-theme` khi đã đổi giao diện, và token
    đăng nhập với Member).
-2. **Member** (tạo như bước 6): làm lại bước 1. Ô ngày sinh cặp đôi để trống lúc mở (không tự điền Couple). `GET /api/ai/quota`
-   trước và sau bằng nhau.
+2. **Member** (tạo như bước 6): làm lại bước 1. Ô ngày sinh cặp đôi để trống lúc mở (không tự điền Couple). Network không có
+   request `/api/ai/`.
 3. **Shop:** tạo tài khoản Shop thử: `POST /api/dev/token` với email mới, rồi `POST /api/shop/account`
    `{"fullName":"Shop thử","policyVersion":"<từ /api/policy>"}`. Đăng nhập web bằng email đó: menu không có "Góc Tình Yêu"; mở
    `http://localhost:5174/#love-corner` thì về trang chủ.
@@ -602,7 +601,7 @@ Các bước, mỗi vai một cửa sổ ẩn danh, mở DevTools (F12) → Netw
 Tự động: `cd web; npx playwright test e2e/love-corner.spec.ts` (3 bài, bài Guest chạy cả desktop và mobile).
 
 Chạy thử Máy A (20/11/2026, nhánh `feature/love-corner-web`): e2e 26/26 (16 bài cũ, 3 bài mới, các bài @mobile). Guest: đủ 4 màn kết
-quả có dòng giải trí, 0 request khi tính, storage không có ngày sinh. Member: dùng được, lượt AI không đổi. Shop: không thấy menu,
+quả có dòng giải trí, 0 request khi tính, storage không có ngày sinh. Member: dùng được, không gọi `/api/ai/`. Shop: không thấy menu,
 `#love-corner` chuyển về trang chủ. Mobile 390 px không cuộn ngang; giao diện tối: nội dung và chân trang tối, thanh menu vẫn nền sáng.
 
 ## 5. Kết quả
@@ -647,11 +646,11 @@ cột sau.
 | F4 tạo plan AI, lưu, mở màn plan | 200, 200, 3 chặng | 200, 200, 3 chặng | | |
 | F4 ghi chú chặng = lý do AI | trùng nguyên văn | chặng 2, 3 trùng; chặng 1 "Quán bạn đã chọn" | | |
 | F4 sửa chặng, chia sẻ | lưu được, "Đang chia sẻ" | đạt | | |
-| F5 Guest hết lượt | 429, câu dễ hiểu | đạt | | |
-| F6 AI_service tắt | 503, câu dễ hiểu, lượt không đổi | đạt | | |
+| F5 Guest gọi quá 5 lần/phút | lần 6: 429 `AI_RATE_LIMITED`, "Bạn thao tác quá nhanh…" | chạy lại (bản cũ: hết lượt) | | |
+| F6 AI_service tắt | 503, câu dễ hiểu | đạt | | |
 | F7 Guest: Tarot 1 lá, 3 lá, Thần số học cá nhân, cặp đôi | 4 màn có "Chỉ mang tính giải trí" | đạt | | |
 | F7 request, storage khi tính | 0 request (trừ ảnh), không ngày sinh | đạt | | |
-| F7 Member dùng được, lượt AI không đổi | đạt | đạt | | |
+| F7 Member dùng được, không gọi `/api/ai/` | đạt | đạt | | |
 | F7 Shop: menu, `#love-corner` | không có menu, về trang chủ | đạt | | |
 | F7 mobile 390 px, giao diện tối | không cuộn ngang, đọc được | đạt; thanh menu nền sáng | | |
 | Ghi chú | | | | |

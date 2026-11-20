@@ -58,13 +58,13 @@ public interface IAiPlansRepository
     void AddRequest(AiRequest request);
 
     /// <summary>
-    /// Số lần gọi đã có kết quả của người dùng từ <paramref name="since"/> (BR-AI-02, BR-AI-15): response khác null và không phải
-    /// gợi ý dự phòng (response có "fallback": true, xem <see cref="AiPlansRepository.FallbackMarker"/>).
+    /// Số lần gọi AI của người dùng từ <paramref name="since"/>, mọi kết quả (có kết quả, dự phòng, lỗi), để giới hạn tốc độ
+    /// (BR-AI-02, BR-AI-05).
     /// </summary>
-    Task<int> CountAnsweredSinceAsync(Guid userId, DateTime since, CancellationToken ct);
+    Task<int> CountRequestsSinceAsync(Guid userId, DateTime since, CancellationToken ct);
 
-    /// <summary>Như <see cref="CountAnsweredSinceAsync"/> cho Guest (không đăng nhập) theo IP đã băm (BR-AI-19).</summary>
-    Task<int> CountGuestAnsweredSinceAsync(string clientIpHash, DateTime since, CancellationToken ct);
+    /// <summary>Như <see cref="CountRequestsSinceAsync"/> cho Guest (không đăng nhập) theo IP đã băm (BR-AI-19).</summary>
+    Task<int> CountGuestRequestsSinceAsync(string clientIpHash, DateTime since, CancellationToken ct);
 
     Task<AiRequest?> GetRequestAsync(Guid id, CancellationToken ct);
 
@@ -109,23 +109,13 @@ public interface IAiPlansRepository
 
 public sealed class AiPlansRepository(AppDbContext db) : IAiPlansRepository
 {
-    /// <summary>
-    /// BR-AI-15: lần gọi trả gợi ý dự phòng (mô hình ngôn ngữ quá tải, hết hạn mức) lưu response kèm "fallback": true và không
-    /// tính lượt. So bằng toán tử jsonb @> trên cột response, không cần cột mới.
-    /// </summary>
-    public const string FallbackMarker = "{\"fallback\": true}";
-
     public void AddRequest(AiRequest request) => db.AiRequests.Add(request);
 
-    public Task<int> CountAnsweredSinceAsync(Guid userId, DateTime since, CancellationToken ct) =>
-        db.AiRequests.CountAsync(
-            r => r.UserId == userId && r.CreatedAt >= since && r.Response != null
-                 && !EF.Functions.JsonContains(r.Response, FallbackMarker), ct);
+    public Task<int> CountRequestsSinceAsync(Guid userId, DateTime since, CancellationToken ct) =>
+        db.AiRequests.CountAsync(r => r.UserId == userId && r.CreatedAt >= since, ct);
 
-    public Task<int> CountGuestAnsweredSinceAsync(string clientIpHash, DateTime since, CancellationToken ct) =>
-        db.AiRequests.CountAsync(
-            r => r.UserId == null && r.ClientIpHash == clientIpHash && r.CreatedAt >= since && r.Response != null
-                 && !EF.Functions.JsonContains(r.Response, FallbackMarker), ct);
+    public Task<int> CountGuestRequestsSinceAsync(string clientIpHash, DateTime since, CancellationToken ct) =>
+        db.AiRequests.CountAsync(r => r.UserId == null && r.ClientIpHash == clientIpHash && r.CreatedAt >= since, ct);
 
     public Task<AiRequest?> GetRequestAsync(Guid id, CancellationToken ct) =>
         db.AiRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);

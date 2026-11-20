@@ -27,7 +27,7 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 
 ## AI trong backend (module AiPlans)
 
-AI là service FastAPI riêng `AI_service` (quyết định 17/11/2026, thay quyết định 15/11): AiPlans kiểm lượt, lấy ứng viên, gọi
+AI là service FastAPI riêng `AI_service` (quyết định 17/11/2026, thay quyết định 15/11): AiPlans kiểm giới hạn tốc độ (BR-AI-02, 20/11/2026), lấy ứng viên, gọi
 `AI_service` qua `HttpAiClient` (khóa `X-Api-Key`), bỏ `place_id` lạ. Contract: `docs/ai-prompt-contract.md` mục 2a. Development mặc
 định `Ai:Client = Fake`; chạy với `AI_service` theo README mục "Chạy trên máy mới".
 
@@ -135,7 +135,7 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
   báo cáo, bình luận.
 - [ ] Chuyển script e2e chạy tay của từng module thành integration test, tên test ghi mã BR. Đã có (15/11/2026): Bookings, Messaging,
   Social (follow, reaction), Moderation, AI Guest, Relationships (match, Couple, kết nối, follow, chặn, tìm người), Accounts, Places, Notifications, Admin (tham số, khôi phục). Còn: Billing (chờ mở bán gói).
-- [ ] Test đồng thời: đã có đặt cùng chặng plan, gửi tin (một thông báo chưa đọc), follow, reaction, lượt AI Guest, lượt AI Member,
+- [ ] Test đồng thời: đã có đặt cùng chặng plan, gửi tin (một thông báo chưa đọc), follow, reaction, giới hạn tốc độ AI Guest và Member,
   hai người thích nhau cùng lúc (một match), quẹt trùng, hai người mời Couple nhau cùng lúc. Còn: thanh toán (chờ mở bán gói).
 - [x] Lỗi nghiệp vụ do test lộ ra, đã sửa (15/11/2026): BR-MAT-12, chấp nhận hai lời mời Couple cùng lúc nay khóa theo cả hai người;
   BR-SOC-15, Shop repost được, review và recommend của Shop luôn 403 SOC_POST_TYPE_NOT_ALLOWED.
@@ -178,11 +178,10 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
   xóa tài khoản; toàn bộ web quản trị `admin/`.
 - [ ] Đổi mật khẩu, quên mật khẩu, tải ảnh lên: đang ẩn; làm khi gắn Cognito và S3 (ảnh đại diện tạm nhận URL).
 - [x] Đăng nhập thật bằng Cognito (Amplify v6); token sessionStorage chỉ còn cho dev/Demo.
+- [ ] Thống kê Admin (BR-ADM-14, 20/11/2026): thêm số lần trả gợi ý dự phòng (`ai_requests.response` có `"fallback": true`); hiện chỉ
+  có số lần gọi AI có kết quả (gồm cả dự phòng).
 - [ ] Sinh lại kiểu `web/src/api/schema.d.ts` (`npm run gen:api`, cần API chạy ở 5080) mỗi khi đổi API.
 - [ ] Thương hiệu trên giao diện vẫn là "Couple Assistant" (của frontend gốc): đổi khi nhóm chốt.
-- [ ] Guest hết lượt AI: câu "… hoặc quay lại sau 0 giờ." (`AI_GUEST_QUOTA_EXCEEDED`, `AiService.QuotaExceededAsync`) dễ đọc nhầm thành
-  "sau 0 tiếng". Nên đổi thành giờ cụ thể (theo `resetsAt`, ví dụ "lúc 00:00 ngày 19/11") hoặc "sau ít phút". Phát hiện ở F5 của
-  `docs/joint-test-checklist.md` (18/11/2026); chưa sửa.
 - [ ] Màn lịch trình AI trên web (`ItineraryPlanner`, sau khi bấm "Lập lịch trình từ quán này", trước khi lưu) chưa hiện lý do từng
   chặng (`note` của `POST /api/ai/plans`); lý do chỉ thấy ở ô "Ghi chú" của màn plan sau khi lưu. Chặng 1 (quán neo) web ghi
   "Quán bạn đã chọn" thay cho lý do AI. Phát hiện ở F4 (18/11/2026); chưa sửa.

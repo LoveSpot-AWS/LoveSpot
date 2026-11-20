@@ -32,10 +32,8 @@ import { RestaurantCard } from '../recommendation/RestaurantCard';
 import {
   getRecommendations,
   generateItinerary,
-  getAiQuota,
   aiErrorMessage,
   AI_FALLBACK_NOTICE,
-  AiQuota,
   ItineraryRequest,
   ItineraryData
 } from '../../services/recommendationApi';
@@ -151,12 +149,11 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
   // =========================================================================
   const { isAuthenticated } = useAuth();
 
-  // AI cho Guest (BR-AI-01, BR-AI-19): chưa đăng nhập vẫn gợi ý được, tối đa vài lượt mỗi ngày theo IP, sở thích tự chọn,
+  // AI cho Guest (BR-AI-01, BR-AI-19): chưa đăng nhập vẫn gợi ý được, giới hạn tốc độ theo IP (BR-AI-02), sở thích tự chọn,
   // kết quả chỉ để xem. Member dùng sở thích trong hồ sơ.
   const [interestOptions, setInterestOptions] = useState<Interest[]>([]);
   const [guestInterests, setGuestInterests] = useState<string[]>([]);
-  const [aiQuota, setAiQuota] = useState<AiQuota | null>(null);
-  // BR-AI-15: lần gợi ý gần nhất là gợi ý dự phòng (không trừ lượt).
+  // BR-AI-15: lần gợi ý gần nhất là gợi ý dự phòng.
   const [suggestionFallback, setSuggestionFallback] = useState<boolean>(false);
 
   useEffect(() => {
@@ -164,7 +161,6 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
       setForCouple(false);
       getInterests().then(setInterestOptions).catch(() => setInterestOptions([]));
     }
-    getAiQuota().then(setAiQuota).catch(() => setAiQuota(null));
   }, [isAuthenticated]);
 
   const toggleGuestInterest = (name: string) =>
@@ -311,7 +307,6 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
         limit: 10,
         interests: isAuthenticated ? undefined : guestInterests
       });
-      setAiQuota(response.quota);
       setSuggestionFallback(response.fallback);
       setRecommendations(response.restaurants);
       setFairnessScore(null);
@@ -324,7 +319,6 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
     } catch (err: unknown) {
       setIsLoading(false);
       setErrorMessage(aiErrorMessage(err, 'Không thể kết nối đến máy chủ. Vui lòng thử lại.'));
-      getAiQuota().then(setAiQuota).catch(() => {});
     }
   };
 
@@ -392,7 +386,6 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
       const res = await generateItinerary(payload);
       setItinerary(res);
       setIsItinerarySaved(false);
-      getAiQuota().then(setAiQuota).catch(() => {});
       setSelectedMapStopOrder(1);
       setIsGeneratingItinerary(false);
       setTimeout(() => {
@@ -1088,15 +1081,11 @@ export const ItineraryPlanner: React.FC<ItineraryPlannerProps> = ({
             />
           </div>
 
-          {/* Lượt AI còn lại hôm nay (BR-AI-02, BR-AI-19) */}
-          {aiQuota && (
+          {/* Guest dùng thử AI (BR-AI-19); không còn giới hạn lượt nên không hiện lượt (BR-AI-02). */}
+          {!isAuthenticated && (
             <div className="bg-white border border-[#EBDAD7] rounded-xl px-4 py-3 mb-4 text-xs text-[#4D1F22] relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <span>
-                {isAuthenticated ? 'Lượt AI hôm nay' : 'Dùng thử AI không cần đăng nhập'}: còn{' '}
-                <strong>{aiQuota.remaining}</strong>/{aiQuota.dailyQuota} lượt.
-                {!isAuthenticated && ' Kết quả chỉ để xem; đăng nhập để lưu plan.'}
-              </span>
-              {!isAuthenticated && onNavigateAuth && (
+              <span>Dùng thử AI không cần đăng nhập. Kết quả chỉ để xem; đăng nhập để lưu plan.</span>
+              {onNavigateAuth && (
                 <button
                   type="button"
                   onClick={() => onNavigateAuth()}

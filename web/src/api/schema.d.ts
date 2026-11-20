@@ -925,43 +925,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/ai/quota": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["AiQuotaDto"];
-                        "application/json": components["schemas"]["AiQuotaDto"];
-                        "text/json": components["schemas"]["AiQuotaDto"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/ai/place-suggestions": {
         parameters: {
             query?: never;
@@ -7445,17 +7408,6 @@ export interface components {
             lng: number | string;
             tags: string[];
         };
-        AiQuotaDto: {
-            packageName: string;
-            /** Format: int32 */
-            dailyQuota: number | string;
-            /** Format: int32 */
-            used: number | string;
-            /** Format: int32 */
-            remaining: number | string;
-            /** Format: date-time */
-            resetsAt: string;
-        };
         AppealDto: {
             /** Format: uuid */
             id: string;
@@ -8266,7 +8218,6 @@ export interface components {
             /** Format: uuid */
             requestId: string;
             places: components["schemas"]["SuggestedPlaceDto"][];
-            quota: components["schemas"]["AiQuotaDto"];
             /** @default false */
             fallback: boolean;
         };
@@ -8301,7 +8252,6 @@ export interface components {
             planDate: string;
             forCouple: boolean;
             items: components["schemas"]["DraftItemDto"][];
-            quota: components["schemas"]["AiQuotaDto"];
             /** @default false */
             fallback: boolean;
         };
