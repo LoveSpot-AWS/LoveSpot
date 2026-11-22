@@ -39,7 +39,7 @@ from ranking.district_filter import (
 from ranking.topsis import rank_venues_topsis
 from rag.retriever import VenueRetriever
 from rag.context_builder import build_candidate_context
-from llm.openrouter_client import OpenRouterClient
+from llm.openrouter_client import OpenRouterClient, LLMResult
 from llm.gemini_client import GeminiClient  # Deprecated backward compatibility shim
 from llm.prompts import (
     SYSTEM_SUGGESTION_PROMPT,
@@ -166,6 +166,14 @@ class TimingProfile:
             profile["candidate_count"],
         )
         return profile
+
+
+def _call_llm(client: Any, prompt: str, system_instruction: str) -> LLMResult:
+    """Helper invoking LLM client returning isolated LLMResult without shared mutable state."""
+    if hasattr(client, "generate_result"):
+        return client.generate_result(prompt=prompt, system_instruction=system_instruction)
+    raw = client.generate_text(prompt=prompt, system_instruction=system_instruction)
+    return LLMResult(text=raw, failure_reason=None if raw else "llm_unavailable")
 
 
 class LoveSpotAiService:
@@ -410,7 +418,7 @@ class LoveSpotAiService:
         llm_success = False
         fallback_reason: Optional[str] = None
 
-        if self.llm_client.is_available() or self.llm_client.mock_mode:
+        if self.llm_client and (self.llm_client.is_available() or self.llm_client.mock_mode):
             prompt = build_place_suggestion_prompt(
                 formatted_context=formatted_context,
                 user_note=request.note,
@@ -419,14 +427,11 @@ class LoveSpotAiService:
                 limit=limit
             )
             profile.mark_prompt()
-            raw_text = self.llm_client.generate_text(
-                prompt=prompt,
-                system_instruction=SYSTEM_SUGGESTION_PROMPT
-            )
+            llm_res = _call_llm(self.llm_client, prompt, SYSTEM_SUGGESTION_PROMPT)
             profile.mark_llm()
-            if raw_text:
+            if llm_res.text:
                 parsed_items, is_valid = parse_and_validate_suggestions(
-                    raw_response=raw_text,
+                    raw_response=llm_res.text,
                     valid_candidate_ids=valid_ids,
                     target_count=limit,
                     candidate_lookup=candidate_lookup
@@ -436,13 +441,13 @@ class LoveSpotAiService:
                     llm_success = True
                     logger.info("Place suggestions successfully generated via LLM (%s)", self.llm_client.model_id)
                 else:
-                    if extract_json_from_text(raw_text) is None:
+                    if extract_json_from_text(llm_res.text) is None:
                         fallback_reason = "llm_invalid_json"
                     else:
                         fallback_reason = "llm_invalid_plan"
                     logger.warning("Place suggestions LLM validation failed. Fallback reason: %s", fallback_reason)
             else:
-                fallback_reason = getattr(self.llm_client, "last_failure_reason", None) or "llm_unavailable"
+                fallback_reason = llm_res.failure_reason or "llm_unavailable"
                 logger.warning("Place suggestions LLM call returned empty/None. Fallback reason: %s", fallback_reason)
         else:
             fallback_reason = "llm_unavailable"
@@ -510,13 +515,12 @@ class LoveSpotAiService:
             )
 
         self._last_timing = profile.finish(llm_success, fallback_reason, len(candidate_pool))
-        self._last_timing = profile.finish(llm_success, fallback_reason, len(candidate_pool))
         return PlaceSuggestionsResponse(
             request_id=req_id,
             total_found=len(result_places),
             requested_district=target_dist,
             is_expanded_to_neighbors=is_expanded,
-            ai_provider=self.llm_client.model_id if llm_success else "topsis_fallback",
+            ai_provider=(self.llm_client.model_id if self.llm_client else "none") if llm_success else "topsis_fallback",
             places=result_places,
             fallback=not llm_success,
             fallback_reason=None if llm_success else fallback_reason
@@ -577,7 +581,7 @@ class LoveSpotAiService:
         llm_success = False
         fallback_reason: Optional[str] = None
 
-        if self.llm_client.is_available() or self.llm_client.mock_mode:
+        if self.llm_client and (self.llm_client.is_available() or self.llm_client.mock_mode):
             prompt = build_place_suggestion_prompt(
                 formatted_context=formatted_context,
                 user_note=request.note,
@@ -586,14 +590,11 @@ class LoveSpotAiService:
                 limit=limit
             )
             profile.mark_prompt()
-            raw_text = self.llm_client.generate_text(
-                prompt=prompt,
-                system_instruction=SYSTEM_SUGGESTION_PROMPT
-            )
+            llm_res = _call_llm(self.llm_client, prompt, SYSTEM_SUGGESTION_PROMPT)
             profile.mark_llm()
-            if raw_text:
+            if llm_res.text:
                 parsed_items, is_valid = parse_and_validate_suggestions(
-                    raw_response=raw_text,
+                    raw_response=llm_res.text,
                     valid_candidate_ids=valid_ids,
                     target_count=limit,
                     candidate_lookup=candidate_lookup
@@ -603,13 +604,13 @@ class LoveSpotAiService:
                     llm_success = True
                     logger.info("Candidate place suggestions generated via LLM (%s)", self.llm_client.model_id)
                 else:
-                    if extract_json_from_text(raw_text) is None:
+                    if extract_json_from_text(llm_res.text) is None:
                         fallback_reason = "llm_invalid_json"
                     else:
                         fallback_reason = "llm_invalid_plan"
                     logger.warning("Candidate place suggestions LLM validation failed. Fallback reason: %s", fallback_reason)
             else:
-                fallback_reason = getattr(self.llm_client, "last_failure_reason", None) or "llm_unavailable"
+                fallback_reason = llm_res.failure_reason or "llm_unavailable"
                 logger.warning("Candidate place suggestions LLM call returned empty/None. Fallback reason: %s", fallback_reason)
         else:
             fallback_reason = "llm_unavailable"
@@ -679,7 +680,7 @@ class LoveSpotAiService:
             total_found=len(result_places),
             requested_district=target_dist,
             is_expanded_to_neighbors=False,
-            ai_provider=self.llm_client.model_id if llm_success else "topsis_fallback",
+            ai_provider=(self.llm_client.model_id if self.llm_client else "none") if llm_success else "topsis_fallback",
             places=result_places,
             fallback=not llm_success,
             fallback_reason=None if llm_success else fallback_reason
@@ -773,7 +774,7 @@ class LoveSpotAiService:
         llm_success = False
         fallback_reason: Optional[str] = None
 
-        if self.llm_client.is_available() or self.llm_client.mock_mode:
+        if self.llm_client and (self.llm_client.is_available() or self.llm_client.mock_mode):
             prompt = build_plan_generation_prompt(
                 anchor_venue=anchor_dict,
                 satellite_context=formatted_context,
@@ -783,14 +784,11 @@ class LoveSpotAiService:
                 user_interests=request.interests
             )
             profile.mark_prompt()
-            raw_text = self.llm_client.generate_text(
-                prompt=prompt,
-                system_instruction=SYSTEM_PLAN_PROMPT
-            )
+            llm_res = _call_llm(self.llm_client, prompt, SYSTEM_PLAN_PROMPT)
             profile.mark_llm()
-            if raw_text:
+            if llm_res.text:
                 parsed_plan, is_valid = parse_and_validate_plan(
-                    raw_response=raw_text,
+                    raw_response=llm_res.text,
                     anchor_id=anchor_id,
                     valid_satellite_ids=valid_satellite_ids,
                     stops_count=stops_count,
@@ -801,13 +799,13 @@ class LoveSpotAiService:
                     llm_success = True
                     logger.info("Date plan successfully generated via LLM (%s)", self.llm_client.model_id)
                 else:
-                    if extract_json_from_text(raw_text) is None:
+                    if extract_json_from_text(llm_res.text) is None:
                         fallback_reason = "llm_invalid_json"
                     else:
                         fallback_reason = "llm_invalid_plan"
                     logger.warning("Date plan LLM validation failed. Fallback reason: %s", fallback_reason)
             else:
-                fallback_reason = getattr(self.llm_client, "last_failure_reason", None) or "llm_unavailable"
+                fallback_reason = llm_res.failure_reason or "llm_unavailable"
                 logger.warning("Date plan LLM call returned empty/None. Fallback reason: %s", fallback_reason)
         else:
             fallback_reason = "llm_unavailable"
@@ -960,7 +958,7 @@ class LoveSpotAiService:
         llm_success = False
         fallback_reason: Optional[str] = None
 
-        if self.llm_client.is_available() or self.llm_client.mock_mode:
+        if self.llm_client and (self.llm_client.is_available() or self.llm_client.mock_mode):
             _, formatted_context = build_candidate_context(
                 candidates_df=ranked_satellites.head(10),
                 retriever=self.retriever,
@@ -976,14 +974,11 @@ class LoveSpotAiService:
                 user_interests=request.interests
             )
             profile.mark_prompt()
-            raw_text = self.llm_client.generate_text(
-                prompt=prompt,
-                system_instruction=SYSTEM_PLAN_PROMPT
-            )
+            llm_res = _call_llm(self.llm_client, prompt, SYSTEM_PLAN_PROMPT)
             profile.mark_llm()
-            if raw_text:
+            if llm_res.text:
                 parsed_plan, is_valid = parse_and_validate_plan(
-                    raw_response=raw_text,
+                    raw_response=llm_res.text,
                     anchor_id=anchor_id,
                     valid_satellite_ids=valid_satellite_ids,
                     stops_count=stops_count,
@@ -994,13 +989,13 @@ class LoveSpotAiService:
                     llm_success = True
                     logger.info("Candidate date plan generated via LLM (%s)", self.llm_client.model_id)
                 else:
-                    if extract_json_from_text(raw_text) is None:
+                    if extract_json_from_text(llm_res.text) is None:
                         fallback_reason = "llm_invalid_json"
                     else:
                         fallback_reason = "llm_invalid_plan"
                     logger.warning("Candidate date plan LLM validation failed. Fallback reason: %s", fallback_reason)
             else:
-                fallback_reason = getattr(self.llm_client, "last_failure_reason", None) or "llm_unavailable"
+                fallback_reason = llm_res.failure_reason or "llm_unavailable"
                 logger.warning("Candidate date plan LLM call returned empty/None. Fallback reason: %s", fallback_reason)
         else:
             fallback_reason = "llm_unavailable"
