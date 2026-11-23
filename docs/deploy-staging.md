@@ -5,7 +5,7 @@ Staging chạy toàn bộ trên một máy EC2 (đang chạy: https://18.138.17.
 Gắn Cognito thật ngay sau lần staging đầu (tài liệu kiến trúc, mục 7).
 
 > **Từ 23/11/2026 staging chạy thật** (mục 12): tắt Demo, đăng nhập Cognito, thêm `ai-service` (AI_service + OpenRouter), dữ liệu
-> quán v5 đầy đủ. Các mục 3, 4, 9 dưới đây mô tả lần dựng đầu ở chế độ Demo; biến môi trường hiện hành theo `.env.staging.example`
+> quán v5 đầy đủ. Web quản trị ở `/admin` và kho ảnh quán S3 + CloudFront: mục 13. Các mục 3, 4, 9 dưới đây mô tả lần dựng đầu ở chế độ Demo; biến môi trường hiện hành theo `.env.staging.example`
 > và mục 12.
 
 ```text
@@ -824,3 +824,227 @@ Từ lúc này không rollback được về commit trước bản này (compose
 | `fallback: true`, `llm_rate_limited` | OpenRouter giới hạn (gói free khoảng 50 request/ngày); chờ, hoặc đổi model trả phí (`OPENROUTER_MODEL`) |
 | `ai-service` bị kill (`dc ps` báo `Exited (137)`) | vượt `mem_limit` 512 MB; báo lại nhóm kèm `docker stats --no-stream` |
 | Ảnh vẫn 403 sau deploy | document trên AWS chưa phải bản mới (bước 1, lệnh kiểm `checkout_tree`) |
+
+## 13. Web quản trị và kho ảnh quán trên staging (23/11/2026)
+
+Quyết định 23/11/2026 (BR-PLC-24, BR-PLC-20 sửa, SRS UC-PLC-10): web quản trị `admin/` lên staging, đăng nhập Cognito, có màn quản lý
+ảnh quán; ảnh lưu **S3 riêng tư + CloudFront** (đúng kiến trúc production), tải lên bằng **presigned URL**; quán nổi bật ưu tiên quán
+có ảnh thật.
+
+```text
+Trình duyệt ──/admin──► Caddy ──► admin:80 (nginx, bản build admin/, base /admin/)
+     │        ──/api───► Caddy ──► api:8080 ── xin presigned PUT, xác nhận (HeadObject), xóa (DeleteObject) ──► S3 (role của máy)
+     │──PUT presigned URL (Content-Type đã ký) ────────────────────────────────────────────────► S3 lovespot-staging-media-…
+     └──GET ảnh ──► CloudFront (OAC) ──► S3                       place_images.url lưu key places/<place_id>/<uuid>.<ext>
+```
+
+**Vì sao image admin riêng (không gộp vào web):** build độc lập (lỗi build của một bên không chặn bên kia), nginx của admin chỉ phục
+vụ `/admin/` (đường khác trả 404), Caddy chỉ thêm một khối `handle`. Cùng origin với web người dùng nên dùng chung CSP, Cognito pool, API,
+không cần CORS cho API. Hệ quả của cùng origin: phiên Cognito dùng chung (đăng xuất ở web quản trị cũng đăng xuất web người dùng); Member
+đang đăng nhập mở `/admin` chỉ thấy "không có quyền", phiên ở web người dùng vẫn giữ.
+
+Mọi lệnh AWS dưới đây chạy trong **AWS CloudShell** (region **ap-southeast-1**, đăng nhập bằng tài khoản quản trị của bạn). Lệnh trên máy
+staging chạy trong Session Manager như mục 12. Không lệnh nào in khóa.
+
+### Thứ tự
+
+| Bước | Ở đâu | Việc | Khi nào |
+| --- | --- | --- | --- |
+| 1 | CloudShell | Tạo bucket (chặn public, SSE-S3, CORS chỉ origin staging, PUT/GET) | Trước khi merge |
+| 2 | CloudShell | CloudFront distribution với OAC, bucket policy chỉ cho CloudFront đọc | Trước khi merge |
+| 3 | CloudShell | Quyền tối thiểu cho role `lovespot-staging-ec2` trên `places/*` | Trước khi merge |
+| 4 | CloudShell | SSM document mới (chờ `admin` healthy) | Trước khi merge |
+| 5 | EC2 | Biến `MEDIA_*` trong `.env.staging`; kiểm cú pháp Caddyfile của nhánh | Trước khi merge |
+| 6 | GitHub | Merge PR; CI xanh, Deploy staging xanh | |
+| 7 | EC2, trình duyệt | Kiểm `/admin`, CSP, tải ảnh thử, xóa ảnh thử | Sau deploy |
+
+Đặt biến dùng chung cho các bước 1–3 (mở CloudShell mới thì đặt lại):
+
+```bash
+export AWS_REGION=ap-southeast-1
+B=lovespot-staging-media-762948750428
+ORIGIN=https://18.138.17.19.sslip.io          # PUBLIC_URL của staging, không có dấu / ở cuối
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text); echo "$ACCOUNT"   # 762948750428
+```
+
+### Bước 1. Bucket S3
+
+```bash
+aws s3api create-bucket --bucket "$B" --create-bucket-configuration LocationConstraint=$AWS_REGION
+aws s3api put-public-access-block --bucket "$B" --public-access-block-configuration \
+  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+aws s3api put-bucket-ownership-controls --bucket "$B" --ownership-controls 'Rules=[{ObjectOwnership=BucketOwnerEnforced}]'
+aws s3api put-bucket-encryption --bucket "$B" --server-side-encryption-configuration \
+  '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"},"BucketKeyEnabled":true}]}'
+cat > /tmp/cors.json <<EOF
+{"CORSRules":[{"AllowedOrigins":["$ORIGIN"],"AllowedMethods":["PUT","GET"],"AllowedHeaders":["content-type"],"ExposeHeaders":["ETag"],"MaxAgeSeconds":3000}]}
+EOF
+aws s3api put-bucket-cors --bucket "$B" --cors-configuration file:///tmp/cors.json
+```
+
+Kiểm:
+
+```bash
+aws s3api get-public-access-block --bucket "$B" --query 'PublicAccessBlockConfiguration' --output text   # True True True True
+aws s3api get-bucket-encryption --bucket "$B" --query 'ServerSideEncryptionConfiguration.Rules[0].ApplyServerSideEncryptionByDefault.SSEAlgorithm' --output text   # AES256
+aws s3api get-bucket-cors --bucket "$B" --query 'CORSRules[0].[AllowedOrigins,AllowedMethods]' --output text   # đúng ORIGIN; PUT GET
+```
+
+CORS chỉ cho trình duyệt của origin staging PUT (tải ảnh bằng presigned URL) và GET; mọi request vẫn phải có chữ ký hợp lệ vì bucket
+không public. Đổi domain hoặc IP của staging thì chạy lại lệnh `put-bucket-cors` với origin mới.
+
+### Bước 2. CloudFront với OAC
+
+```bash
+OAC=$(aws cloudfront create-origin-access-control --origin-access-control-config \
+  Name=lovespot-staging-media-oac,SigningProtocol=sigv4,SigningBehavior=always,OriginAccessControlOriginType=s3 \
+  --query OriginAccessControl.Id --output text); echo "$OAC"
+cat > /tmp/dist.json <<EOF
+{
+  "CallerReference": "lovespot-staging-media-$(date +%s)",
+  "Comment": "Lovespot staging: ảnh quán (BR-PLC-24)",
+  "Enabled": true,
+  "PriceClass": "PriceClass_200",
+  "HttpVersion": "http2and3",
+  "Origins": {"Quantity": 1, "Items": [{
+    "Id": "s3-media",
+    "DomainName": "$B.s3.$AWS_REGION.amazonaws.com",
+    "S3OriginConfig": {"OriginAccessIdentity": ""},
+    "OriginAccessControlId": "$OAC"
+  }]},
+  "DefaultCacheBehavior": {
+    "TargetOriginId": "s3-media",
+    "ViewerProtocolPolicy": "redirect-to-https",
+    "AllowedMethods": {"Quantity": 2, "Items": ["GET", "HEAD"], "CachedMethods": {"Quantity": 2, "Items": ["GET", "HEAD"]}},
+    "CachePolicyId": "658327ea-f89d-4fab-a63d-7e88639e58f6",
+    "Compress": true
+  }
+}
+EOF
+read -r DIST DOMAIN ARN < <(aws cloudfront create-distribution --distribution-config file:///tmp/dist.json \
+  --query 'Distribution.[Id,DomainName,ARN]' --output text); echo "$DIST $DOMAIN"
+cat > /tmp/bucket-policy.json <<EOF
+{"Version":"2012-10-17","Statement":[{"Sid":"CloudFrontReadPlaces","Effect":"Allow",
+  "Principal":{"Service":"cloudfront.amazonaws.com"},"Action":"s3:GetObject",
+  "Resource":"arn:aws:s3:::$B/places/*","Condition":{"StringEquals":{"AWS:SourceArn":"$ARN"}}}]}
+EOF
+aws s3api put-bucket-policy --bucket "$B" --policy file:///tmp/bucket-policy.json
+aws cloudfront wait distribution-deployed --id "$DIST"     # vài phút
+echo "MEDIA_BASE_URL=https://$DOMAIN"                      # ghi lại cho bước 5
+```
+
+`658327ea-…` là cache policy có sẵn của AWS `Managed-CachingOptimized`. Bucket policy chỉ cho CloudFront (đúng distribution này, điều kiện
+`AWS:SourceArn`) đọc `places/*`; không phải policy public nên Block Public Access vẫn bật.
+
+Kiểm (tạo một file thử rồi xóa):
+
+```bash
+echo ok > /tmp/check.txt && aws s3 cp /tmp/check.txt "s3://$B/places/_check/check.txt"
+curl -s -o /dev/null -w '%{http_code}\n' "https://$DOMAIN/places/_check/check.txt"                # 200
+curl -s -o /dev/null -w '%{http_code}\n' "https://$B.s3.$AWS_REGION.amazonaws.com/places/_check/check.txt"   # 403 (đọc thẳng S3 bị chặn)
+aws s3 rm "s3://$B/places/_check/check.txt"
+```
+
+### Bước 3. Quyền cho role của máy staging
+
+```bash
+cat > /tmp/media-policy.json <<EOF
+{"Version":"2012-10-17","Statement":[{"Sid":"PlaceImages","Effect":"Allow",
+  "Action":["s3:PutObject","s3:GetObject","s3:DeleteObject"],
+  "Resource":"arn:aws:s3:::$B/places/*"}]}
+EOF
+aws iam put-role-policy --role-name lovespot-staging-ec2 --policy-name lovespot-staging-media --policy-document file:///tmp/media-policy.json
+aws iam get-role-policy --role-name lovespot-staging-ec2 --policy-name lovespot-staging-media --query 'PolicyDocument.Statement[0].[Action,Resource]' --output text
+```
+
+Chỉ ba quyền trên `places/*`, không có `s3:ListBucket`: API ký presigned PUT (quyền `PutObject` của role), kiểm ảnh đã tải bằng
+`HeadObject` (`GetObject`; object chưa có thì S3 trả 403 thay cho 404, API coi là chưa tải), xóa ảnh (`DeleteObject`). Không có access
+key: SDK trong container lấy credential của role qua IMDSv2.
+
+### Bước 4. SSM document mới
+
+Document chờ thêm `admin` healthy (khi compose của commit có service này) và dọn image cũ của `admin`. Chạy như mục 12 bước 1 (trong
+CloudShell thì Upload file `deploy/ssm-deploy-staging.yml` của nhánh này):
+
+```bash
+aws ssm update-document --name Lovespot-DeployStaging --content file://ssm-deploy-staging.yml --document-format YAML \
+  --document-version '$LATEST' --query 'DocumentDescription.[DocumentVersion,Status]' --output text      # <N> ...
+aws ssm update-document-default-version --name Lovespot-DeployStaging --document-version <N>
+aws ssm get-document --name Lovespot-DeployStaging --document-version '$DEFAULT' --query Content --output text \
+  | grep -c 'for s in ai-service admin'                                                                     # 1
+```
+
+### Bước 5. `.env.staging`, kiểm Caddyfile của nhánh (trên máy staging)
+
+```bash
+sudo -iu ubuntu
+cd ~/lovespot && umask 077
+cp -p .env.staging ~/env.staging.bak-$(date -u +%Y%m%dT%H%M%SZ)
+set_env() { sed -i "/^$1=/d" .env.staging && printf '%s=%s\n' "$1" "$2" >> .env.staging; }
+set_env MEDIA_BUCKET lovespot-staging-media-762948750428
+set_env MEDIA_REGION ap-southeast-1
+set_env MEDIA_BASE_URL https://<DOMAIN của bước 2>          # không có dấu / ở cuối
+chmod 600 .env.staging
+grep -E '^MEDIA_' .env.staging                              # 3 dòng (không bí mật)
+```
+
+Caddyfile mới có khối `/admin` và biến `{$MEDIA_BASE_URL}`, `{$MEDIA_UPLOAD_ORIGIN}` trong CSP. Lần deploy này compose đổi biến môi
+trường của `caddy` nên container caddy **được tạo lại và đọc Caddyfile mới ngay** (khác mục 11: không cần restart tay). Vì vậy kiểm
+cú pháp **trước khi merge** (deploy key chỉ đọc vẫn fetch được nhánh):
+
+```bash
+cd ~/lovespot
+git fetch -q origin feature/admin-staging-images
+git show origin/feature/admin-staging-images:deploy/Caddyfile > /tmp/Caddyfile.new
+docker run --rm -e SITE_ADDRESS=:80 -e MEDIA_BASE_URL=https://example.cloudfront.net \
+  -e MEDIA_UPLOAD_ORIGIN=https://example.s3.ap-southeast-1.amazonaws.com \
+  -v /tmp/Caddyfile.new:/etc/caddy/Caddyfile:ro caddy:2 caddy validate --config /etc/caddy/Caddyfile   # "Valid configuration"
+rm /tmp/Caddyfile.new
+```
+
+Không báo "Valid configuration" thì **không merge**, gửi lại lỗi cho nhóm.
+
+### Bước 6. Merge, deploy
+
+Merge PR; **CI** xanh rồi **Deploy staging** xanh (log có `Chờ api web ai-service admin healthy`, `XONG`). Lần này build thêm image
+`admin`. Deploy dừng ở `thiếu biến trong .env.staging: MEDIA_…`: làm lại bước 5.
+
+### Bước 7. Kiểm trên staging
+
+```bash
+cd ~/lovespot; dc() { docker compose -f docker-compose.staging.yml --env-file .env.staging "$@"; }
+dc ps admin caddy                                                   # admin (healthy), caddy Up
+SITE=$(grep -E '^PUBLIC_URL=' .env.staging | cut -d= -f2)
+curl -s -o /dev/null -w '%{http_code}\n' "$SITE/admin/"             # 200
+curl -s -o /dev/null -w '%{http_code}\n' "$SITE/admin/places"       # 200 (SPA)
+curl -s -o /dev/null -w '%{http_code}\n' "$SITE/administrator"      # 200 của web người dùng (không lọt sang admin)
+curl -sI "$SITE/" | grep -i content-security-policy | grep -o "img-src[^;]*;\|connect-src[^;]*;"
+#   img-src … https://<id>.cloudfront.net https:;   connect-src … https://lovespot-staging-media-….s3.ap-southeast-1.amazonaws.com;
+dc exec -T api printenv Media__Storage Media__Bucket Media__BaseUrl  # S3, tên bucket, https://<id>.cloudfront.net
+```
+
+Trên trình duyệt:
+
+1. Mở `https://18.138.17.19.sslip.io/admin/`, đăng nhập bằng tài khoản **Admin** (mục 12 bước 9). Tài khoản Member: báo "Tài khoản
+   này không có quyền vào web quản trị".
+2. **Địa điểm** → tìm một quán → **Quản lý ảnh** → tick "Tôi xác nhận ảnh do tôi chụp…" → chọn 2 ảnh **do nhóm tự chụp**. DevTools →
+   Network: `uploads` 200, `PUT` tới `…s3.ap-southeast-1.amazonaws.com` 200, xác nhận 200. Console không có vi phạm CSP.
+3. Đổi thứ tự (← →), **Lưu thứ tự**; xóa 1 ảnh.
+4. Mở quán đó ở web người dùng: ảnh là `https://<id>.cloudfront.net/places/<place_id>/<uuid>.<ext>`, **không** có nhãn "Ảnh minh họa".
+   Trang chủ: quán có ảnh thật xếp trước trong "quán nổi bật" (BR-PLC-20).
+5. CloudShell: `aws s3 ls "s3://$B/places/" --recursive` còn đúng 1 object của quán đó (object của ảnh đã xóa không còn).
+
+**Lưu ý:** ảnh đã xóa vẫn có thể còn trong cache CloudFront tới khi hết hạn (cache policy mặc định tối đa 1 ngày); key ngẫu nhiên nên không
+đoán được. Cần gỡ ngay thì `aws cloudfront create-invalidation --distribution-id "$DIST" --paths "/places/<place_id>/*"`.
+
+### Sự cố
+
+| Hiện tượng | Xử lý |
+| --- | --- |
+| Tải ảnh: `PUT` tới S3 lỗi CORS | Origin trong CORS (bước 1) phải đúng `PUBLIC_URL` (https, không dấu / cuối) |
+| `PUT` tới S3 trả 403 `SignatureDoesNotMatch` | Trình duyệt phải gửi đúng `Content-Type` đã ký; máy chưa có quyền `s3:PutObject` (bước 3) |
+| Xác nhận ảnh báo "Chưa thấy ảnh trên kho ảnh" dù `PUT` 200 | Role thiếu `s3:GetObject` trên `places/*` (bước 3) |
+| Tải ảnh báo "Kho ảnh chưa được cấu hình" (503) | `Media__Storage` của api không phải `S3`: kiểm compose, `.env.staging` |
+| Ảnh trên web lỗi 403 | Bucket policy (bước 2) phải có đúng ARN distribution; `MEDIA_BASE_URL` đúng domain CloudFront |
+| `/admin` trả 502 | `dc ps admin`, `dc logs --tail 50 admin` |
+| Caddy `Restarting` sau deploy | Caddyfile lỗi: `git checkout <SHA trước> -- deploy/Caddyfile && dc restart caddy`, báo nhóm |

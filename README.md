@@ -81,11 +81,13 @@ Migration nằm trong `src/Lovespot.DataAccess/Migrations` và đã commit. Khô
 
 ### 3. Web
 
-> **Tạm thời `web/` và `admin/` không đăng nhập được** cho tới giai đoạn làm FE (sau khi xong cả 10 module backend): hai web vẫn gửi `{userId, role}` tới `/api/dev/token`, còn backend giờ nhận `{sub, email}`. Thử API bằng trang Scalar hoặc file `.http` ở mục dưới.
+> Đăng nhập thử ở máy local: web quản trị có form "Đăng nhập thử" gửi `{sub, email}` tới `/api/dev/token` (mặc định `dev-admin`,
+> `admin@lovespot.local`; Staff: `dev-staff`, `staff@lovespot.local`). Staging đăng nhập bằng Cognito (`docs/deploy-staging.md` mục 13).
+> Ảnh quán ở máy local dùng kho ảnh giả trong bộ nhớ (`Media:Storage = Fake`): khởi động lại API thì ảnh đã tải mất.
 
 ```bash
 cd web && npm install && npm run dev             # Web người dùng, http://localhost:5174
-cd admin && npm install && npm run dev           # Web quản trị, http://localhost:5173
+cd admin && npm install && npm run dev           # Web quản trị, http://localhost:5173/admin/
 ```
 
 ## Chạy trên máy mới (backend + AI_service + dữ liệu quán)

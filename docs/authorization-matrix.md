@@ -25,6 +25,9 @@ Kết luận rà soát (phần B3):
 - Staff, Admin bị chặn ở các API của web người dùng: `/api/me/reports`, `/api/me/sanctions`, `/api/me/appeals` (`MOD_ROLE_NOT_ALLOWED`),
   `/api/me/place-proposals` (`PLC_ROLE_NOT_ALLOWED`), `/api/notifications/*` (`NTF_ROLE_NOT_ALLOWED`); các API `/api/me/*` khác đã chặn
   từ trước. Giữ `GET /api/me` và sign-in cho luồng đăng nhập.
+- Ảnh quán (UC-PLC-10, BR-PLC-24, 23/11/2026): Staff, Admin quản lý ảnh mọi quán qua `/api/admin/places/{placeId}/images`; Shop
+  chỉ quán của mình qua `/api/shop/place/images`, Business chặn Shop chưa duyệt (`PLC_SHOP_NOT_APPROVED`). `/api/dev/media` (kho ảnh giả)
+  chỉ có ở Development.
 - Theo quyết định: Shop không dùng gói (BR-AI-11, `BILL_SHOP_NOT_ALLOWED`); Staff, Admin xem được plan đã chia sẻ (BR-AI-16).
 - Ô ✓ ở endpoint có thân request mà vai trò không được dùng (ví dụ Staff gọi `POST /api/posts`) là do request dừng ở bước kiểm dữ liệu
   trước bước kiểm vai trò của Business; code đã được đọc lại để xác nhận có kiểm vai trò. Integration test (phần C) gọi với dữ liệu
@@ -50,6 +53,11 @@ Kết luận rà soát (phần B3):
 | GET /api/admin/places | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
 | GET /api/admin/places/{id:guid} | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
 | PATCH /api/admin/places/{id:guid} | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
+| GET /api/admin/places/{placeId:guid}/images | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
+| POST /api/admin/places/{placeId:guid}/images | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
+| POST /api/admin/places/{placeId:guid}/images/uploads | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
+| PUT /api/admin/places/{placeId:guid}/images/order | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
+| DELETE /api/admin/places/{placeId:guid}/images/{imageId:guid} | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
 | GET /api/admin/reaction-types | AdminOnly | 401 | D | D | D | D | ✓ | D | D | D | D |
 | POST /api/admin/reaction-types | AdminOnly | 401 | D | D | D | D | ✓ | D | D | D | D |
 | PATCH /api/admin/reaction-types/{id:int} | AdminOnly | 401 | D | D | D | D | ✓ | D | D | D | D |
@@ -151,6 +159,11 @@ Kết luận rà soát (phần B3):
 | PUT /api/shop/deposit | ShopOnly | 401 | D | D | ✓ | D | D | D | D | D | D |
 | GET /api/shop/place | ShopOnly | 401 | D | D | ✓ | D | D | D | D | D | D |
 | PATCH /api/shop/place | ShopOnly | 401 | D | D | ✓ | D | D | D | D | D | D |
+| GET /api/shop/place/images | ShopOnly | 401 | D | D | ✓ | D | D | D | D | D | D |
+| POST /api/shop/place/images | ShopOnly | 401 | D | D | ✓ | D | D | D | D | D | D |
+| POST /api/shop/place/images/uploads | ShopOnly | 401 | D | D | ✓ | D | D | D | D | D | D |
+| PUT /api/shop/place/images/order | ShopOnly | 401 | D | D | ✓ | D | D | D | D | D | D |
+| DELETE /api/shop/place/images/{imageId:guid} | ShopOnly | 401 | D | D | ✓ | D | D | D | D | D | D |
 | GET /api/admin/shops | AdminOnly | 401 | D | D | D | D | ✓ | D | D | D | D |
 | POST /api/admin/shops/{id:guid}/approve | AdminOnly | 401 | D | D | D | D | ✓ | D | D | D | D |
 | POST /api/admin/shops/{id:guid}/reject | AdminOnly | 401 | D | D | D | D | ✓ | D | D | D | D |
