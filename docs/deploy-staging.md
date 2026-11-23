@@ -478,12 +478,12 @@ Không cần SSH: mọi lệnh trên máy chạy trong **SSM Session Manager**. 
 | Bước | Ở đâu | Việc | Khi nào |
 | --- | --- | --- | --- |
 | 1 | Máy của bạn (AWS CLI) | Tạo phiên bản mới của SSM document, đặt mặc định | Trước khi merge |
-| 2 | EC2 (Session Manager) | Đưa `lovespot-data-v5.zip` lên, kiểm sha256, giải nén vào `~/lovespot-data/v5` | Trước khi merge |
+| 2 | Máy của bạn, rồi EC2 | `aws s3 presign` ở máy bạn, `curl` trên EC2; kiểm sha256, giải nén vào `~/lovespot-data/v5` | Trước khi merge |
 | 3 | EC2 | Thêm biến mới vào `.env.staging` (khóa nội bộ sinh trên máy, khóa OpenRouter dán tay) | Trước khi merge |
 | 4 | GitHub | Merge PR; Actions: CI xanh rồi Deploy staging xanh | |
 | 5 | EC2 | Kiểm bản mới: ai-service healthy, Cognito, ảnh 200 | Sau deploy |
-| 6 | EC2 | Sao lưu rồi làm sạch database (drop, tạo lại, migrate) | Sau bước 5 |
-| 7 | EC2 | Tham số chính sách, sở thích (`deploy/staging-real/01-settings.sql`) | |
+| 6 | EC2 | Sao lưu, **kiểm bản sao lưu đọc được** (sai thì dừng), rồi làm sạch database (drop, tạo lại, migrate) | Sau bước 5 |
+| 7 | EC2 | Chính sách `staging-1` (trang `#chinh-sach` của web), 11 sở thích (`deploy/staging-real/01-settings.sql`) | |
 | 8 | EC2 | Nạp v5 bằng Lovespot.Tools (`DOTNET_ENVIRONMENT=Staging`), ẩn 4 quán sai tọa độ (`02-hide-places.sql`) | |
 | 9 | EC2 | Tạo Admin, Staff thật (`03-staff-account.sql` + `scripts/link-cognito-user.sh`) | |
 | 10 | Trình duyệt | Kiểm vai Guest, Member | |
@@ -544,41 +544,31 @@ dc() { docker compose -f docker-compose.staging.yml --env-file .env.staging "$@"
 
 ### Bước 2. Dữ liệu v5 lên máy
 
-Zip không có trong git (quyết định 17/11/2026). Chọn **một** trong hai cách, rồi kiểm và giải nén.
+Zip không có trong git (quyết định 17/11/2026). Máy staging **không cần thêm quyền AWS**: bạn tạo link tải tạm ở máy mình, máy
+staging tải bằng `curl`.
 
-**Cách A: tải từ S3 riêng tư bằng role của máy.** Thêm cho role `lovespot-staging-ec2` đúng một quyền (IAM → Roles →
-`lovespot-staging-ec2` → Add permissions → Create inline policy → JSON), thay `<BUCKET>`:
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "LovespotDataV5",
-      "Effect": "Allow",
-      "Action": "s3:GetObject",
-      "Resource": "arn:aws:s3:::<BUCKET>/lovespot-data-v5.zip"
-    }
-  ]
-}
-```
-
-Bucket mã hóa bằng KMS key riêng (SSE-KMS, không phải mặc định SSE-S3) thì thêm `kms:Decrypt` trên đúng key đó. Không cần
-`s3:ListBucket`. Trên máy (cần AWS CLI: `deploy/cognito-setup.md` mục F1):
+Ở **máy của bạn** (AWS CLI đăng nhập bằng tài khoản đọc được bucket; link hết hạn sau 10 phút, có chữ ký nên không gửi qua chat):
 
 ```bash
-mkdir -p ~/lovespot-data && cd ~/lovespot-data
-aws s3 cp s3://<BUCKET>/lovespot-data-v5.zip ./lovespot-data-v5.zip
+aws s3 presign s3://<BUCKET>/lovespot-data-v5.zip --expires-in 600 --region ap-southeast-1
 ```
 
-**Cách B: bạn tự chép, không thêm quyền cho máy.** Trên máy của bạn tạo link tải tạm (10 phút):
-`aws s3 presign s3://<BUCKET>/lovespot-data-v5.zip --expires-in 600 --region ap-southeast-1`, rồi trên máy staging (link có chữ
-ký, không lưu vào lịch sử lệnh: `read -rs` không hiện khi dán):
+Trên **máy staging** (Session Manager, user `ubuntu`). `read -rs` không hiện link khi dán và không ghi vào lịch sử lệnh:
 
 ```bash
 mkdir -p ~/lovespot-data && cd ~/lovespot-data
 read -rs -p 'Dán link tải: ' URL; echo; curl -fsS -o lovespot-data-v5.zip "$URL"; unset URL
+ls -l lovespot-data-v5.zip                                  # 3957396 byte
 ```
+
+Link hết hạn (`curl: (22) ... 403`): tạo link mới ở máy bạn rồi dán lại.
+
+> **Phương án dự phòng (không dùng trong luồng chính):** cho role `lovespot-staging-ec2` đúng một quyền rồi tải thẳng từ S3 trên máy.
+> IAM → Roles → `lovespot-staging-ec2` → Add permissions → Create inline policy → JSON (thay `<BUCKET>`):
+> `{"Version": "2012-10-17", "Statement": [{"Sid": "LovespotDataV5", "Effect": "Allow", "Action": "s3:GetObject",
+> "Resource": "arn:aws:s3:::<BUCKET>/lovespot-data-v5.zip"}]}`. Bucket mã hóa bằng KMS key riêng (SSE-KMS) thì thêm `kms:Decrypt`
+> trên đúng key đó; không cần `s3:ListBucket`. Trên máy (cần AWS CLI, `deploy/cognito-setup.md` mục F1):
+> `aws s3 cp s3://<BUCKET>/lovespot-data-v5.zip ~/lovespot-data/lovespot-data-v5.zip`. Xong thì gỡ inline policy.
 
 **Kiểm, giải nén** (Ubuntu có sẵn `python3`; không cần cài `unzip`):
 
@@ -666,32 +656,86 @@ khóa OpenRouter chưa vào (bước 3), sửa rồi `dc up -d --no-build ai-ser
 
 ### Bước 6. Sao lưu, làm sạch database
 
-Xóa toàn bộ dữ liệu thử (tài khoản demo, quán mẫu, bài viết, plan…). Trang không dùng được trong vài phút. Bản sao lưu giữ lại để
-khôi phục nếu cần (mục 8).
+Xóa toàn bộ dữ liệu thử (tài khoản demo, quán mẫu, bài viết, plan…). Trang không dùng được trong vài phút. **Chỉ drop khi bản sao lưu
+vừa tạo đã được kiểm**: đúng file `manual` vừa tạo, kích thước > 0, `pg_restore -l` (chạy trong container `db`) đọc được và có dữ liệu
+bảng `users`, `places`. Một điều kiện sai thì in `DỪNG: …` và **không** chạy lệnh drop nào.
 
 ```bash
 cd ~/lovespot; dc() { docker compose -f docker-compose.staging.yml --env-file .env.staging "$@"; }
-~/bin/lovespot-backup.sh manual                 # "OK lovespot-...-manual.dump"
-ls -lt ~/backups | head -3                       # bản manual mới nhất, -rw-------
-dc stop api
-dc exec -T db dropdb -U lovespot --force lovespot
-dc exec -T db createdb -U lovespot lovespot
-dc up -d --no-build                              # migrate chạy lại (SEED_STAGING=false: không seed), rồi api
+before=$(date +%s)
+~/bin/lovespot-backup.sh manual                  # "OK lovespot-...-manual.dump"
+BK="$(ls -t ~/backups/lovespot-*-manual.dump 2>/dev/null | head -n 1)"; echo "Bản sao lưu: $BK"
+backup_ok() {
+  local toc
+  [ -n "$BK" ] && [ -s "$BK" ] || { echo "DỪNG: không có file sao lưu manual hoặc file rỗng"; return 1; }
+  [ "$(stat -c %Y "$BK")" -ge "$before" ] || { echo "DỪNG: file manual mới nhất không phải bản vừa tạo"; return 1; }
+  toc="$(dc exec -T db pg_restore -l < "$BK")" || { echo "DỪNG: pg_restore không đọc được $BK"; return 1; }
+  printf '%s\n' "$toc" | head -n 8
+  printf '%s\n' "$toc" | grep -q 'TABLE DATA public users ' && printf '%s\n' "$toc" | grep -q 'TABLE DATA public places ' \
+    || { echo "DỪNG: bản sao lưu không có dữ liệu bảng users hoặc places"; return 1; }
+  echo "SAO LƯU HỢP LỆ: $BK ($(du -h "$BK" | cut -f1))"
+}
+backup_ok \
+  && dc stop api \
+  && dc exec -T db dropdb -U lovespot --force lovespot \
+  && dc exec -T db createdb -U lovespot lovespot \
+  && dc up -d --no-build                         # migrate chạy lại (SEED_STAGING=false: không seed), rồi api
+```
+
+`head` in vài dòng đầu mục lục (`; Archive created at …`, `;     dbname: lovespot`). Kiểm sau khi làm sạch:
+
+```bash
 dc logs migrate | tail -3                        # "== Xong", không có dòng "staging_seed.sql"
 dc exec -T db psql -U lovespot -d lovespot -tAc "SELECT count(*) FROM places; SELECT count(*) FROM users;"   # 0 và 0
 dc ps api                                        # (healthy)
+echo "$BK"                                       # ghi lại tên file để khôi phục nếu cần
 ```
 
-### Bước 7. Tham số chính sách, sở thích
+**Khôi phục từ đúng file đó** (quay về dữ liệu trước khi làm sạch; ghi đè mọi thứ đã nạp sau đó). Phiên mới thì đặt lại `BK` bằng
+tên file đã ghi:
+
+```bash
+cd ~/lovespot; dc() { docker compose -f docker-compose.staging.yml --env-file .env.staging "$@"; }
+BK=~/backups/lovespot-YYYYMMDDTHHMMSSZ-manual.dump   # file in ở dòng "Bản sao lưu:" phía trên
+dc stop api
+dc exec -T db dropdb -U lovespot --force lovespot
+dc exec -T db createdb -U lovespot lovespot
+dc exec -T db pg_restore -U lovespot -d lovespot --no-owner < "$BK"
+dc up -d --no-build                              # migrate chạy lại trên dữ liệu đã khôi phục (chỉ thêm migration còn thiếu)
+dc exec -T db psql -U lovespot -d lovespot -tAc "SELECT count(*) FROM users;"   # như trước khi làm sạch
+```
+
+### Bước 7. Chính sách, sở thích
 
 Database sạch chưa có `accounts.policy_version`, `accounts.policy_url` (thiếu thì Member không hoàn tất hồ sơ được, BR-ACC-02) và các
-sở thích để chọn. **Bạn chọn** phiên bản và URL văn bản chính sách (ví dụ `staging-2` và link văn bản chính sách của nhóm):
+sở thích để chọn. Phiên bản `staging-1`; URL là trang chính sách của web (`#chinh-sach`, nội dung `docs/policy/chinh-sach-staging-1.md`,
+xem được khi chưa đăng nhập; bước đồng ý chính sách có link "Đọc toàn văn" tới URL này):
 
 ```bash
 dc exec -T db psql -U lovespot -d lovespot -v ON_ERROR_STOP=1 \
-  -v policy_version='<phiên bản>' -v policy_url='<URL>' < deploy/staging-real/01-settings.sql
-# In 2 dòng tham số và "số sở thích" = 4. Thiếu -v thì báo "LỖI: thiếu -v ..." và không ghi gì.
+  -v policy_version='staging-1' -v policy_url='https://18.138.17.19.sslip.io/#chinh-sach' < deploy/staging-real/01-settings.sql
+# accounts.policy_url = https://18.138.17.19.sslip.io/#chinh-sach
+# accounts.policy_version = staging-1
+# số sở thích = 11
+# Thiếu -v thì báo "LỖI: thiếu -v ..." và không ghi gì.
+curl -s -o /dev/null -w '%{http_code}\n' https://18.138.17.19.sslip.io/api/policy   # 200
 ```
+
+Đổi domain hoặc IP thì sửa `policy_url` bằng `PUT /api/admin/settings/accounts.policy_url`.
+
+Sở thích (tên trùng đúng tên đang dùng, đếm trên dữ liệu v5):
+
+| Sở thích | Khớp ở đâu | Số quán |
+| --- | --- | --- |
+| Cà phê, Bánh & tráng miệng | Danh mục quán (backend chọn ứng viên) | 938, 268 |
+| Món Việt, Món Hàn, Món Nhật | Tag món ăn: backend và AI_service | 414, 25, 18 |
+| Pizza | Tag món ăn (backend 1 quán) và cuisine của AI_service (51) | 1 / 51 |
+| Trà sữa | Tag món ăn (backend) | 4 |
+| Lãng mạn, View đẹp, Yên tĩnh, Riêng tư | Tag không khí của AI_service (backend không có tag này) | 268, 263, 248, 252 |
+
+Backend so tên sở thích (viết thường) **trùng** tên tag hoặc danh mục của quán; AI_service tìm tên sở thích **trong** chuỗi
+category + cuisine + tags. Tên không khớp quán nào (Ẩm thực, Âm nhạc, Xem phim của database dev; nhạc sống, rooftop, đồ ăn đường phố,
+bánh ngọt) không dùng.
 
 ### Bước 8. Nạp quán v5, ẩn quán sai tọa độ
 
@@ -746,8 +790,10 @@ Vai **Guest** (cửa sổ ẩn danh, mở `PUBLIC_URL`):
   từng quán do model viết (không chép nguyên văn review, không lộ tên người viết review). Tạo plan 2–3 chặng từ một quán.
 - Bấm tìm 6 lần trong 1 phút: lần 6 hiện "Bạn thao tác quá nhanh, thử lại sau ít phút." (429 `AI_RATE_LIMITED`).
 
-Vai **Member**: đăng ký bằng email thật → nhập mã 6 số Cognito gửi → đăng nhập → hoàn tất hồ sơ, đồng ý chính sách (phiên bản ở bước
-7) → vào được trang hồ sơ.
+- Chân trang có "Điều Khoản và Chính Sách"; bấm vào mở `#chinh-sach` (phiên bản staging-1) khi chưa đăng nhập.
+
+Vai **Member**: đăng ký bằng email thật → nhập mã 6 số Cognito gửi → đăng nhập → hoàn tất hồ sơ: bước đồng ý ghi "(phiên bản
+staging-1)", link "Đọc toàn văn" mở trang chính sách ở tab mới; chọn sở thích (11 mục ở bước 7) → đồng ý → vào được trang hồ sơ.
 
 ### Bước 11. Dọn biến Demo
 

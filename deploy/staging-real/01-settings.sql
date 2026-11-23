@@ -24,9 +24,18 @@ INSERT INTO system_settings (key, value, description, updated_at) VALUES
   ('accounts.policy_url', to_jsonb(:'policy_url'::text), 'URL văn bản điều khoản và chính sách dữ liệu hiện hành (BR-ACC-02)', now())
 ON CONFLICT (key) DO NOTHING;
 
--- Sở thích để Member chọn khi hoàn tất hồ sơ (cùng danh sách với database dev, db/sql/dev_seed.sql).
+-- Sở thích để Member chọn khi hoàn tất hồ sơ. Tên trùng đúng tên đang dùng để khớp được (đếm trên dữ liệu v5, 23/11/2026):
+--   backend chọn ứng viên: tên viết thường TRÙNG tên tag hoặc danh mục của quán (AiPlansRepository);
+--   AI_service xếp hạng: tên viết thường NẰM TRONG category + cuisine + tags của venues_master.csv (ranking/topsis.py).
+--   Cà phê, Bánh & tráng miệng: danh mục (938, 268 quán; AI_service ghi danh mục bằng tiếng Anh nên không khớp phía đó).
+--   Món Việt, Món Hàn, Món Nhật, Pizza, Trà sữa: tag món ăn (backend 414, 25, 18, 1, 4 quán; AI_service 414, 25, 18, 51, 0).
+--   Lãng mạn, View đẹp, Yên tĩnh, Riêng tư: tag không khí của AI_service (268, 263, 248, 252 quán); bộ nạp chỉ giữ tag món ăn
+--   nên backend không có các tag này, chỉ AI_service dùng được.
+-- Không dùng tên không khớp quán nào: Ẩm thực, Âm nhạc, Xem phim (danh sách dev), nhạc sống, rooftop, đồ ăn đường phố, bánh ngọt.
 INSERT INTO tags (name, type, created_at) VALUES
-  ('Cà phê', 'interest', now()), ('Ẩm thực', 'interest', now()), ('Âm nhạc', 'interest', now()), ('Xem phim', 'interest', now())
+  ('Cà phê', 'interest', now()), ('Bánh & tráng miệng', 'interest', now()), ('Trà sữa', 'interest', now()),
+  ('Món Việt', 'interest', now()), ('Món Hàn', 'interest', now()), ('Món Nhật', 'interest', now()), ('Pizza', 'interest', now()),
+  ('Lãng mạn', 'interest', now()), ('View đẹp', 'interest', now()), ('Yên tĩnh', 'interest', now()), ('Riêng tư', 'interest', now())
 ON CONFLICT (type, name) DO NOTHING;
 COMMIT;
 
