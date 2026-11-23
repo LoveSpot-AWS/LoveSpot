@@ -34,9 +34,10 @@ AI là service FastAPI riêng `AI_service` (quyết định 17/11/2026, thay quy
 - [ ] Nhóm AI (`AI_service`, 20/11/2026): không có model ngôn ngữ (không đặt `OPENROUTER_API_KEY`) thì đang trả `fallback: true`,
   `fallback_reason: "llm_unavailable"`. Web đã lọc (chỉ báo quá tải với `llm_rate_limited`, `llm_timeout`, `llm_http_error`), nhưng
   nên cân nhắc trả `fallback: false` khi chưa cấu hình model để thống kê dự phòng (BR-ADM-14) không bị đếm sai.
-- [ ] Nhóm AI: `llm_client` dùng chung giữa các request chạy song song (endpoint `def`), `last_failure_reason` là thuộc tính của
+- [x] Nhóm AI: `llm_client` dùng chung giữa các request chạy song song (endpoint `def`), `last_failure_reason` là thuộc tính của
   client nên hai request cùng lúc có thể nhận lẫn lý do dự phòng; nên trả lý do theo từng lần gọi. Thêm: `service.py` gọi
-  `profile.finish` hai lần; `test_offline_performance_benchmark_scenarios` có ngưỡng 500 ms dễ fail tùy máy.
+  `profile.finish` hai lần; `test_offline_performance_benchmark_scenarios` có ngưỡng 500 ms dễ fail tùy máy. Đã sửa ở `42081f5` (`LLMResult` theo từng
+  request, `profile.finish` một lần, ngưỡng 2000 ms), vào main qua PR #8.
 
 - [ ] Ứng viên AI so sở thích với tag và danh mục của quán theo tên. Nếu kết quả kém thì cân nhắc thêm bảng ánh xạ sở thích sang tag quán.
 - [ ] Lọc ứng viên theo giờ mở cửa khi chốt cấu trúc `open_hours`.
@@ -188,7 +189,7 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
 - [ ] Thống kê Admin (BR-ADM-14, 20/11/2026): thêm số lần trả gợi ý dự phòng (`ai_requests.response` có `"fallback": true`); hiện chỉ
   có số lần gọi AI có kết quả (gồm cả dự phòng).
 - [ ] Sinh lại kiểu `web/src/api/schema.d.ts` (`npm run gen:api`, cần API chạy ở 5080) mỗi khi đổi API.
-- [ ] Thương hiệu trên giao diện vẫn là "Couple Assistant" (của frontend gốc): đổi khi nhóm chốt.
+- [x] Thương hiệu trên giao diện vẫn là "Couple Assistant" (của frontend gốc): đổi khi nhóm chốt. Đã đổi thành Lovespot (PR #11).
 - [ ] Màn lịch trình AI trên web (`ItineraryPlanner`, sau khi bấm "Lập lịch trình từ quán này", trước khi lưu) chưa hiện lý do từng
   chặng (`note` của `POST /api/ai/plans`); lý do chỉ thấy ở ô "Ghi chú" của màn plan sau khi lưu. Chặng 1 (quán neo) web ghi
   "Quán bạn đã chọn" thay cho lý do AI. Phát hiện ở F4 (18/11/2026); chưa sửa.
