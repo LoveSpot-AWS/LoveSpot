@@ -1,8 +1,10 @@
-# Staging trên một máy (EC2): PostgreSQL 16, migrate (chạy một lần), API, web tĩnh, Caddy (HTTPS tự động).
+# Staging trên một máy (EC2): PostgreSQL 16, migrate (chạy một lần), API, AI_service, web tĩnh, Caddy (HTTPS tự động).
 # Chạy: docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --build
 # Image tự build gắn tag theo commit: lovespot-staging-<service>:${DEPLOY_SHA} (auto-deploy đặt DEPLOY_SHA trong .env.staging);
 # chưa đặt thì tag là "manual". Rollback: đổi DEPLOY_SHA về SHA cũ rồi up -d --no-build. Xem docs/deploy-staging.md.
-# Chế độ Demo: chỉ dữ liệu thử; đăng nhập bằng email + mã truy cập chung (DEMO_ACCESS_CODE). Xem docs/deploy-staging.md.
+# Staging chạy thật (23/11/2026, tài liệu kiến trúc mục 7): tắt Demo, đăng nhập Cognito (pool lovespot-staging), AI_service +
+# OpenRouter thật, dữ liệu quán v5 đầy đủ (BR-PLC-23 cho phép ở staging). Tắt Demo thì API từ chối mọi bản giả (Auth:Mode=Dev,
+# Payments:Gateway=Fake, Identity:Admin=Fake, Ai:Client=Fake), nên các giá trị đó không còn ở đây. Xem docs/deploy-staging.md mục 12.
 name: lovespot-staging
 
 services:
@@ -37,7 +39,8 @@ services:
       PGDATABASE: lovespot
       PGUSER: lovespot
       PGPASSWORD: ${POSTGRES_PASSWORD}
-      SEED_STAGING: ${SEED_STAGING:-true}
+      # Dữ liệu thử (tài khoản demo, quán mẫu): staging chạy thật đặt false.
+      SEED_STAGING: ${SEED_STAGING:-false}
 
   api:
     image: lovespot-staging-api:${DEPLOY_SHA:-manual}
@@ -48,27 +51,26 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      ai-service:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Staging
       ConnectionStrings__Default: Host=db;Port=5432;Database=lovespot;Username=lovespot;Password=${POSTGRES_PASSWORD}
-      # Đăng nhập: AUTH_MODE=Dev (mặc định) là đăng nhập Demo, token ký bằng AUTH_SIGNING_KEY, cấp qua POST /api/demo/token khi
-      # đúng mã truy cập. AUTH_MODE=Cognito cùng IDENTITY_ADMIN=Cognito và ba biến COGNITO_* là đăng nhập bằng Amazon Cognito
-      # (deploy/cognito-setup.md); đăng nhập Demo tự tắt, Demo vẫn bật cho thanh toán, AI giả và dải banner.
-      Auth__Mode: ${AUTH_MODE:-Dev}
-      Auth__Dev__SigningKey: ${AUTH_SIGNING_KEY:?Đặt AUTH_SIGNING_KEY (tối thiểu 32 ký tự)}
-      Auth__Authority: https://cognito-idp.${COGNITO_REGION:-ap-southeast-1}.amazonaws.com/${COGNITO_USER_POOL_ID:-}
-      Auth__Audience: ${COGNITO_APP_CLIENT_ID:-}
-      Demo__Enabled: "true"
-      Demo__AccessCode: ${DEMO_ACCESS_CODE:?Đặt DEMO_ACCESS_CODE (tối thiểu 12 ký tự)}
-      # Bản giả (chỉ chạy được khi Staging bật Demo).
-      Payments__Gateway: Fake
-      Payments__Fake__Secret: ${FAKE_PAYMENT_SECRET:?Đặt FAKE_PAYMENT_SECRET}
-      Payments__Fake__ReturnUrl: ${PUBLIC_URL:?Đặt PUBLIC_URL}/billing/return
-      Ai__Client: Fake
-      # Tài khoản đăng nhập của Staff (BR-ADM-13): Fake (mặc định) hoặc Cognito (credential từ role của máy qua IMDSv2).
-      Identity__Admin: ${IDENTITY_ADMIN:-Fake}
-      Identity__Cognito__Region: ${COGNITO_REGION:-ap-southeast-1}
-      Identity__Cognito__UserPoolId: ${COGNITO_USER_POOL_ID:-}
+      # Đăng nhập bằng Amazon Cognito (deploy/cognito-setup.md): web hỏi GET /api/auth/config lúc mở trang để lấy pool, client.
+      Auth__Mode: Cognito
+      Auth__Authority: https://cognito-idp.${COGNITO_REGION:?Đặt COGNITO_REGION}.amazonaws.com/${COGNITO_USER_POOL_ID:?Đặt COGNITO_USER_POOL_ID}
+      Auth__Audience: ${COGNITO_APP_CLIENT_ID:?Đặt COGNITO_APP_CLIENT_ID}
+      # Tắt Demo: không có POST /api/demo/token, không có dải "DEMO – dữ liệu thử" (GET /api/auth/config trả demo = false).
+      Demo__Enabled: "false"
+      # Cổng thanh toán thật chưa chọn: không đặt Payments__Gateway, API dùng bản báo lỗi (Shop đang ẩn trên web).
+      # AI thật: AI_service trong cùng mạng compose, khóa nội bộ gửi header X-Api-Key (docs/ai-prompt-contract.md mục 2a).
+      Ai__Client: Http
+      Ai__BaseUrl: http://ai-service:8000/
+      Ai__ApiKey: ${AI_SERVICE_API_KEY:?Đặt AI_SERVICE_API_KEY (openssl rand -hex 32, docs/deploy-staging.md mục 12)}
+      # Tài khoản đăng nhập của Staff (BR-ADM-13): Cognito, credential từ role của máy qua IMDSv2.
+      Identity__Admin: Cognito
+      Identity__Cognito__Region: ${COGNITO_REGION}
+      Identity__Cognito__UserPoolId: ${COGNITO_USER_POOL_ID}
       Security__IdentifierHashKey: ${IDENTIFIER_HASH_KEY:?Đặt IDENTIFIER_HASH_KEY (tối thiểu 32 ký tự)}
       # BR-AI-19: băm IP của Guest để đếm lượt AI, không lưu IP gốc.
       Security__ClientIpHashKey: ${CLIENT_IP_HASH_KEY:?Đặt CLIENT_IP_HASH_KEY (openssl rand -hex 32)}
@@ -77,6 +79,49 @@ services:
       Cors__AllowedOrigins__0: ${PUBLIC_URL}
     expose:
       - "8080"
+
+  # AI_service (FastAPI): chỉ trong mạng compose, KHÔNG publish cổng (Caddy cũng không chuyển tới); chỉ api gọi bằng khóa nội bộ.
+  # Đi ra Internet được (gọi OpenRouter). Khóa OpenRouter chỉ có ở service này, api không có.
+  # Dữ liệu (venues_master.csv, reviews.csv) mount chỉ đọc từ thư mục ngoài repo trên máy (AI_DATA_HOST_DIR, ví dụ
+  # /home/ubuntu/lovespot-data/v5); không đóng vào image.
+  # Bộ nhớ: đo ở máy dev với dữ liệu v5 (3024 quán, 20517 review), 40 request gợi ý (4 song song): cao nhất khoảng 140 MB.
+  # Giới hạn 512 MB để AI_service lỗi bộ nhớ không kéo cả máy (t3.medium 4 GB RAM + swap 2 GB, chung với PostgreSQL, API).
+  ai-service:
+    image: lovespot-staging-ai-service:${DEPLOY_SHA:-manual}
+    build:
+      context: .
+      dockerfile: deploy/ai-service/Dockerfile
+    restart: unless-stopped
+    environment:
+      APP_ENV: staging
+      AI_SERVICE_API_KEY: ${AI_SERVICE_API_KEY:?Đặt AI_SERVICE_API_KEY}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?Đặt OPENROUTER_API_KEY (khóa OpenRouter, dán tay vào .env.staging)}
+      # Model miễn phí mặc định; đổi sang model trả phí thì sửa .env.staging. Không dùng model của Google.
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:?Đặt OPENROUTER_MODEL (ví dụ nvidia/nemotron-3.5-lightning:free)}
+      AI_DATA_DIR: /data
+    volumes:
+      - ${AI_DATA_HOST_DIR:?Đặt AI_DATA_HOST_DIR (thư mục dữ liệu v5 trên máy, ví dụ /home/ubuntu/lovespot-data/v5)}:/data:ro
+    expose:
+      - "8000"
+    mem_limit: 512m
+
+  # Lovespot.Tools (nạp quán, BR-PLC-17, 18, 23): chỉ chạy tay theo docs/deploy-staging.md mục 12, không chạy khi up hay deploy
+  # (profile tools). DOTNET_ENVIRONMENT=Staging: chỉ nạp nguồn osm, prod_r, pilot_p (appsettings.Staging.json của Tools).
+  tools:
+    image: lovespot-staging-tools:${DEPLOY_SHA:-manual}
+    profiles: ["tools"]
+    build:
+      context: ./backend
+      target: tools
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DOTNET_ENVIRONMENT: Staging
+      ConnectionStrings__Default: Host=db;Port=5432;Database=lovespot;Username=lovespot;Password=${POSTGRES_PASSWORD}
+    volumes:
+      - ${AI_DATA_HOST_DIR:?Đặt AI_DATA_HOST_DIR}:/data:ro
 
   web:
     image: lovespot-staging-web:${DEPLOY_SHA:-manual}
