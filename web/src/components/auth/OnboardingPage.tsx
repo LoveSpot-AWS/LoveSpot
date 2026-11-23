@@ -214,11 +214,15 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({ mode, onDone }) 
             <ShieldCheck className="w-4 h-4 text-[#B83E4D]" />
             Điều khoản và chính sách dữ liệu {policy?.version ? `(phiên bản ${policy.version})` : ''}
           </div>
-          {policy?.url && (
-            <a href={policy.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#B83E4D] hover:underline">
-              Đọc toàn văn <ExternalLink className="w-3 h-3" />
-            </a>
-          )}
+          {/* accounts.policy_url (staging: trang #chinh-sach của web); chưa đặt thì mở trang #chinh-sach. */}
+          <a
+            href={policy?.url || '#chinh-sach'}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-[#B83E4D] hover:underline"
+          >
+            Đọc toàn văn <ExternalLink className="w-3 h-3" />
+          </a>
           <label className="flex items-start gap-2 cursor-pointer select-none">
             <input
               type="checkbox"

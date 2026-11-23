@@ -16,6 +16,9 @@
 # từ commit cũ.
 # Database không lùi: migration chỉ thêm (CLAUDE.md); migration lỗi thì EF rollback transaction của nó.
 # Ghi lại RAM, swap cao nhất trong lúc build và chạy (t3.medium). Nhật ký đầy đủ: /home/ubuntu/deploy-logs (700).
+# Quyền file: cả document chạy với umask 077 (sao lưu, .env.staging, nhật ký chỉ ubuntu đọc được). Riêng git checkout chạy trong
+# subshell umask 022, rồi sửa quyền file git theo dõi (a+r) và thư mục chứa chúng (a+rx). Lý do: file mới tạo với umask 077 có
+# quyền 600, Docker chép nguyên quyền vào image, nginx và AI_service (user không phải root) không đọc được (ảnh 403, 23/11/2026).
 schemaVersion: "2.2"
 description: "Lovespot staging: deploy một commit của main (build image tag theo SHA, tự rollback khi lỗi)."
 parameters:
@@ -39,7 +42,7 @@ mainSteps:
           LOGDIR=/home/ubuntu/deploy-logs
           HISTORY=/home/ubuntu/deploy-history
           KEEP_IMAGES=3
-          SERVICES="migrate api web"
+          SERVICES="migrate api web ai-service tools"
 
           mkdir -p "$LOGDIR" && chmod 700 "$LOGDIR"
           LOG="$LOGDIR/deploy-$(date -u +%Y%m%dT%H%M%SZ)-${SHA:0:7}.log"
@@ -96,11 +99,18 @@ mainSteps:
             chmod 600 .env.staging
           }
 
-          wait_healthy() { # api, web phải healthy trong 180 giây
-            local deadline=$((SECONDS + 180)) s id ok
+          health_services() { # api, web; thêm ai-service nếu compose của commit đang checkout có (commit cũ thì không)
+            local list="api web"
+            dc config --services 2>/dev/null | grep -qx ai-service && list="$list ai-service"
+            echo "$list"
+          }
+
+          wait_healthy() { # các service của health_services phải healthy trong 180 giây
+            local deadline=$((SECONDS + 180)) s id ok services
+            services="$(health_services)"
             while :; do
               ok=1
-              for s in api web; do
+              for s in $services; do
                 id="$(dc ps -q "$s")"
                 [ -n "$id" ] || { ok=0; continue; }
                 [ -n "$(docker ps -q --filter "id=$id" --filter health=unhealthy)" ] && { echo "$s: unhealthy"; return 1; }
@@ -112,7 +122,30 @@ mainSteps:
             done
           }
 
-          restore_checkout() { git checkout --quiet --detach "$PREV_COMMIT"; }
+          # Sửa quyền file git theo dõi (chỉ file thường và file thực thi; bỏ symlink, submodule) và mọi thư mục chứa chúng tới
+          # gốc repo. Chạy lại không đổi gì. Không đụng file ngoài git (.env.staging) và thư mục ngoài repo (~/backups, ~/bin).
+          fix_tree_perms() {
+            local entry meta path d n=0
+            local -a files=()
+            local -A dirs=()
+            while IFS= read -r -d '' entry; do
+              meta="${entry%%$'\t'*}"; path="${entry#*$'\t'}"
+              case "$meta" in "100644 "*|"100755 "*) ;; *) continue;; esac
+              [ -f "$path" ] && [ ! -L "$path" ] || continue
+              files+=("$path"); n=$((n + 1))
+              d="$path"
+              while [[ "$d" == */* ]]; do d="${d%/*}"; dirs["$d"]=1; done
+            done < <(git ls-files -s -z)
+            dirs["."]=1
+            if [ "$n" -gt 0 ]; then printf '%s\0' "${files[@]}" | xargs -0 chmod a+r -- || return 1; fi
+            printf '%s\0' "${!dirs[@]}" | xargs -0 chmod a+rx -- || return 1
+            echo "Quyền: $n file a+r, ${#dirs[@]} thư mục a+rx"
+          }
+
+          # Chỉ bước checkout dùng umask 022 (subshell); phần còn lại của document giữ 077.
+          checkout_tree() { ( umask 022 && git checkout --quiet --detach "$1" ) && fix_tree_perms; }
+
+          restore_checkout() { checkout_tree "$PREV_COMMIT"; }
 
           rollback() {
             step "ROLLBACK về commit ${PREV_COMMIT:0:12}, DEPLOY_SHA ${PREV_TAG:-(chưa có)}"
@@ -194,7 +227,7 @@ mainSteps:
 
           # ---------- 3. Checkout, kiểm biến môi trường ----------
           step "Checkout $SHA"
-          git checkout --quiet --detach "$SHA" || fail_before_up "checkout thất bại"
+          checkout_tree "$SHA" || fail_before_up "checkout hoặc sửa quyền thất bại"
           missing=""
           for key in $(grep -E '^[A-Z][A-Z0-9_]*=' .env.staging.example | cut -d= -f1); do
             grep -qE "^${key}=.+" .env.staging || missing="$missing $key"
@@ -213,7 +246,7 @@ mainSteps:
           # ---------- 5. Chạy bản mới ----------
           step "Up (migrate chạy trước api)"
           DEPLOY_SHA="$SHA" dc up -d --no-build --remove-orphans || rollback
-          step "Chờ api, web healthy"
+          step "Chờ $(health_services) healthy"
           wait_healthy || rollback
 
           # ---------- 6. Ghi nhận, dọn image ----------

@@ -1,6 +1,7 @@
-# Build từ thư mục backend/. Hai đích:
+# Build từ thư mục backend/. Ba đích:
 #   docker build --target api     -t lovespot-api .
 #   docker build --target migrate -t lovespot-migrate .
+#   docker build --target tools   -t lovespot-tools .   (Lovespot.Tools: nạp quán; compose staging profile tools, chạy tay)
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY . .
@@ -23,6 +24,16 @@ COPY db/sql/001_audit_logs.sql db/sql/002_enable_audit.sql db/sql/staging_seed.s
 COPY db/migrate.sh ./migrate.sh
 RUN chmod +x ./migrate.sh ./efbundle
 ENTRYPOINT ["./migrate.sh"]
+
+# Lovespot.Tools (import-places, BR-PLC-17, 18, 23). Cần ASP.NET runtime (Tools tham chiếu Microsoft.AspNetCore.App).
+# Môi trường chọn bằng DOTNET_ENVIRONMENT (appsettings.{môi trường}.json được publish cùng).
+FROM build AS tools-build
+RUN dotnet publish src/Lovespot.Tools/Lovespot.Tools.csproj -c Release -o /tools
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS tools
+WORKDIR /tools
+COPY --from=tools-build /tools .
+ENTRYPOINT ["dotnet", "Lovespot.Tools.dll"]
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS api
 WORKDIR /app

@@ -24,6 +24,11 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
   thiếu khóa thì hoàn tất hồ sơ, tạo tài khoản Shop trả lỗi cấu hình (BR-ACC-19). Đổi khóa làm mất tác dụng các bản băm đã lưu.
 - [ ] Đặt `accounts.policy_version` trên môi trường thật bằng `PUT /api/admin/settings/accounts.policy_version` (chưa có dòng thì tạo mới);
   trước khi đặt, hoàn tất hồ sơ trả `SYS_SETTING_MISSING`.
+  Staging chạy thật (23/11/2026): đặt bằng `deploy/staging-real/01-settings.sql` (`staging-1`, URL trang `#chinh-sach` của web),
+  `docs/deploy-staging.md` mục 12 bước 7. Admin, Staff đầu tiên của staging: `03-staff-account.sql` + `scripts/link-cognito-user.sh`.
+- [ ] Web quản trị `admin/` trên staging (nhánh riêng, làm SAU khi staging chạy thật ổn định; chưa bắt đầu, 23/11/2026): đăng nhập
+  bằng Cognito (như `web/`: hỏi `GET /api/auth/config`, Amplify) thay cho `POST /api/dev/token`; build `admin/` thành image, phục vụ
+  `/admin` qua Caddy (`deploy/Caddyfile`, compose staging). Hiện Admin, Staff staging chỉ dùng được API.
 
 ## AI trong backend (module AiPlans)
 
