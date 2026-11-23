@@ -47,7 +47,9 @@ export const DetailModal: React.FC<DetailModalProps> = ({
             alt={restaurant.image_is_placeholder ? placeholderAlt(restaurant.name, restaurant.category) : restaurant.name}
             className="w-full h-full object-cover filter brightness-85"
           />
-          {restaurant.image_is_placeholder && <IllustrationBadge className="top-3.5 bottom-auto left-3.5" />}
+          {restaurant.image_is_placeholder && (
+            <IllustrationBadge credit={restaurant.image_credit} className="top-3.5 bottom-auto left-3.5 max-w-[70%]" />
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-obsidian via-transparent to-black/30" />
 
           {/* Thumbnail Strip */}

@@ -4,7 +4,7 @@
  */
 import type { components } from '../api/schema';
 import type { Restaurant, ReviewItem } from '../types';
-import { placeholderImage } from './placeholders';
+import { placeholderFor } from './placeholders';
 
 type PlaceSummary = components['schemas']['PlaceSummaryDto'];
 type PlaceDetail = components['schemas']['PlaceDetailDto'];
@@ -58,7 +58,7 @@ export function toRestaurant(p: PlaceLike, extra: Partial<Restaurant> = {}): Res
   const images = p.images && p.images.length > 0 ? p.images : p.imageUrl ? [p.imageUrl] : [];
   const district = districtOf(p.address);
   // Ảnh thật (place_images) luôn ưu tiên; chưa có thì ảnh minh họa theo danh mục, cố định theo id quán.
-  const placeholder = images.length === 0 ? placeholderImage(p.id, p.category) : null;
+  const placeholder = images.length === 0 ? placeholderFor(p.id, p.category) : null;
   return {
     id: p.id,
     name: p.name,
@@ -71,9 +71,10 @@ export function toRestaurant(p: PlaceLike, extra: Partial<Restaurant> = {}): Res
     opening_hours: openHoursText(p.openHours),
     latitude: Number(p.lat),
     longitude: Number(p.lng),
-    image_url: placeholder ?? images[0],
-    gallery: placeholder ? [placeholder] : images,
+    image_url: placeholder ? placeholder.src : images[0],
+    gallery: placeholder ? [placeholder.src] : images,
     image_is_placeholder: placeholder !== null,
+    image_credit: placeholder?.credit,
     food_score: 0,
     date_score: 0,
     couple_score: 0,

@@ -26,6 +26,8 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
   trước khi đặt, hoàn tất hồ sơ trả `SYS_SETTING_MISSING`.
   Staging chạy thật (23/11/2026): đặt bằng `deploy/staging-real/01-settings.sql` (`staging-1`, URL trang `#chinh-sach` của web),
   `docs/deploy-staging.md` mục 12 bước 7. Admin, Staff đầu tiên của staging: `03-staff-account.sql` + `scripts/link-cognito-user.sh`.
+- [ ] Chính sách bản sau (sau `staging-1`): ghi Unsplash là nơi tải ảnh minh họa (trình duyệt gửi IP tới Unsplash khi xem ảnh;
+  ảnh hotlink từ `images.unsplash.com`, `web/src/data/placeholder-photos.json`). Đổi nội dung thì tăng `accounts.policy_version`.
 - [ ] Web quản trị `admin/` trên staging (nhánh riêng, làm SAU khi staging chạy thật ổn định; chưa bắt đầu, 23/11/2026): đăng nhập
   bằng Cognito (như `web/`: hỏi `GET /api/auth/config`, Amplify) thay cho `POST /api/dev/token`; build `admin/` thành image, phục vụ
   `/admin` qua Caddy (`deploy/Caddyfile`, compose staging). Hiện Admin, Staff staging chỉ dùng được API.

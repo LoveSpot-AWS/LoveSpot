@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Star, MapPin, DollarSign, Check, Plus, ChevronDown, ChevronUp, Compass, Heart } from 'lucide-react';
 import { Restaurant, ReviewItem } from '../../types';
-import { PLACEHOLDER_NOTE, isPlaceholderImage, placeholderAlt, placeholderImage } from '../../services/placeholders';
+import { creditOf, isPlaceholderImage, placeholderAlt, placeholderImage } from '../../services/placeholders';
+import { IllustrationBadge } from '../common/IllustrationBadge';
 
 export interface RestaurantCardProps {
   restaurant: Restaurant;
@@ -150,6 +151,8 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({
   onAddToItinerary
 }) => {
   const illustration = restaurant.image_is_placeholder ?? isPlaceholderImage(restaurant.image_url);
+  const imageSrc = illustration ? restaurant.image_url || placeholderImage(restaurant.id, restaurant.category) : restaurant.image_url;
+  const imageCredit = illustration ? restaurant.image_credit ?? creditOf(imageSrc) : undefined;
   const [isExpanded, setIsExpanded] = useState(false);
 
   const formattedRank = rank < 10 ? `0${rank}` : `${rank}`;
@@ -214,21 +217,14 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({
       {/* ========================================================= */}
       <div className="relative w-full lg:w-56 xl:w-64 aspect-[16/9] lg:aspect-[4/3] rounded-xl overflow-hidden shrink-0 border border-[#EBDAD7] shadow-xs bg-[#F9EEEB]">
         <img
-          src={illustration ? restaurant.image_url || placeholderImage(restaurant.id, restaurant.category) : restaurant.image_url}
+          src={imageSrc}
           alt={illustration ? placeholderAlt(restaurant.name, restaurant.category) : restaurant.name}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
         />
         <div className="lg:hidden absolute top-2 left-2 bg-[#B83E4D] text-white text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full shadow-xs">
           #{formattedRank}
         </div>
-        {illustration && (
-          <span
-            data-testid="illustration-badge"
-            className="absolute top-2 right-2 bg-white/90 backdrop-blur-xs text-[#4D1F22] text-[9px] font-mono tracking-wider uppercase px-2 py-0.5 rounded border border-[#EBDAD7] shadow-2xs"
-          >
-            {PLACEHOLDER_NOTE}
-          </span>
-        )}
+        {illustration && <IllustrationBadge credit={imageCredit} className="text-[9px]" />}
       </div>
 
       {/* ========================================================= */}

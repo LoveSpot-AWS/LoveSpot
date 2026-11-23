@@ -106,7 +106,7 @@ export const PlaceDetailPage: React.FC<PlaceDetailPageProps> = ({ placeId, onBac
               alt={p.image_is_placeholder ? placeholderAlt(p.name, p.category) : p.name}
               className="w-full h-full object-cover"
             />
-            {p.image_is_placeholder && <IllustrationBadge className="bottom-3 left-3 text-[11px] px-2" />}
+            {p.image_is_placeholder && <IllustrationBadge credit={p.image_credit} className="bottom-3 left-3 text-[11px] px-2" />}
           </div>
           {p.gallery.length > 1 && (
             <div className="flex gap-2 mt-2 overflow-x-auto scrollbar-none">

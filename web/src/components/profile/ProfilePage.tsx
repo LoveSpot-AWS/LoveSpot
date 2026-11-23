@@ -48,7 +48,8 @@ import {
   SavedItinerarySummary,
   SavedItineraryDetail
 } from '../../services/itineraryApi';
-import { PLACEHOLDER_NOTE, placeholderAlt, placeholderImage } from '../../services/placeholders';
+import { PLACEHOLDER_NOTE, creditOf, placeholderAlt, placeholderImage } from '../../services/placeholders';
+import { IllustrationBadge } from '../common/IllustrationBadge';
 
 interface ProfilePageProps {
   onNavigateHome: () => void;
@@ -621,6 +622,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
+                      {!fav.image_url && (
+                        <IllustrationBadge
+                          variant="inline"
+                          credit={creditOf(placeholderImage(fav.restaurant_id, fav.category))}
+                          className="mb-1 truncate"
+                        />
+                      )}
                       <h4 className="font-playfair font-bold text-base text-[#2D2321] dark:text-[#FAF2F0] truncate mb-1">
                         {fav.restaurant_name}
                       </h4>

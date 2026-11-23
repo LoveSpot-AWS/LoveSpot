@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUpRight, MapPin } from 'lucide-react';
 import { Restaurant } from '../../types';
-import { isPlaceholderImage, placeholderAlt, placeholderImage } from '../../services/placeholders';
+import { creditOf, isPlaceholderImage, placeholderAlt, placeholderImage, type PhotoCredit } from '../../services/placeholders';
 import { IllustrationBadge } from '../common/IllustrationBadge';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -14,6 +14,7 @@ interface FeaturedLocation {
   image: string;
   /** Ảnh minh họa theo danh mục (quán chưa có ảnh thật). */
   illustration: boolean;
+  credit?: PhotoCredit;
   alt: string;
   objectPosition: string;
 }
@@ -22,11 +23,13 @@ interface FeaturedLocation {
 function toFeaturedLocations(restaurants: Restaurant[]): FeaturedLocation[] {
   return restaurants.slice(0, 4).map((r) => {
     const illustration = r.image_is_placeholder ?? isPlaceholderImage(r.image_url);
+    const image = illustration ? r.image_url || placeholderImage(r.id, r.category) : r.image_url;
     return {
       id: r.id,
       name: r.name,
-      image: illustration ? r.image_url || placeholderImage(r.id, r.category) : r.image_url,
+      image,
       illustration,
+      credit: illustration ? r.image_credit ?? creditOf(image) : undefined,
       alt: illustration ? placeholderAlt(r.name, r.category) : r.name,
       objectPosition: 'center'
     };
@@ -238,7 +241,7 @@ export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
                   className="w-full h-full object-cover will-change-transform"
                   style={{ objectPosition: loc.objectPosition }}
                 />
-                {loc.illustration && <IllustrationBadge className="bottom-2.5 left-2.5" />}
+                {loc.illustration && <IllustrationBadge credit={loc.credit} className="bottom-2.5 left-2.5" />}
               </div>
 
               {/* Card Bottom Bar (Chiếm 22% diện tích, chỉ chứa Tên địa điểm + Mũi tên vi tế) */}

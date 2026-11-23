@@ -403,13 +403,18 @@ CSP chặn script lạ và chặn gửi dữ liệu ra địa chỉ ngoài danh 
 | `style-src` | `'self'`, `fonts.googleapis.com` | CSS của bản build (Tailwind, Leaflet); Google Fonts trong `index.html` |
 | `style-src-attr` | `'unsafe-inline'` | Marker và popup bản đồ (`ItineraryMap.tsx`, `ManualRouteMapView.tsx`) dựng HTML có thuộc tính `style="..."`. Chỉ áp dụng cho thuộc tính style; thẻ `<style>` inline vẫn bị cấm. `style={{...}}` của React gán qua JS nên không tính |
 | `font-src` | `'self'`, `fonts.gstatic.com` | File font của Google Fonts |
-| `img-src` | `'self'`, `data:`, `blob:`, `https:` | Ảnh bài viết, ảnh đại diện là URL https bất kỳ do người dùng nhập (chưa có S3); ảnh Unsplash ở trang chủ; ô bản đồ `*.tile.openstreetmap.fr`, `server.arcgisonline.com`; poster video; favicon `data:` |
+| `img-src` | `'self'`, `data:`, `blob:`, `images.unsplash.com`, `https:` | Ảnh bài viết, ảnh đại diện là URL https bất kỳ do người dùng nhập (chưa có S3); ảnh Unsplash ở trang chủ; ảnh minh họa theo danh mục cho quán chưa có ảnh (hotlink `images.unsplash.com`, `web/src/data/placeholder-photos.json`; ghi riêng để còn khi thu hẹp `https:`); ô bản đồ `*.tile.openstreetmap.fr`, `server.arcgisonline.com`; poster video; favicon `data:` |
 | `media-src` | `'self'`, `assets.mixkit.co` | Video nền trang chủ (`HeroSection.tsx`) |
 | `connect-src` | `'self'`, `cognito-idp.<region>.amazonaws.com` | API và SignalR cùng origin; Amplify gọi Cognito user pool. Region ghi cứng `ap-southeast-1` trong Caddyfile (đổi pool sang region khác thì sửa). Không có `cognito-identity`: web không dùng identity pool |
 | `frame-ancestors`, `frame-src`, `object-src` | `'none'` | Không cho trang khác nhúng web, web không nhúng trang nào |
 | `base-uri`, `form-action`, `worker-src`, `default-src` | `'self'` | |
 
 Link mở Google Maps là chuyển trang, CSP không quản. Ảnh `http://` bị trình duyệt chặn sẵn vì trang chạy HTTPS (mixed content).
+
+> **Thêm `https://images.unsplash.com` vào `img-src` (23/11/2026, ảnh minh họa theo danh mục):** auto-deploy **không** áp Caddyfile
+> mới. Sau khi bản có thay đổi này lên staging, áp tay theo mục "Áp dụng thay đổi của Caddyfile" bên dưới (kiểm cú pháp bằng container
+> tạm, rồi `dc restart caddy`). Đến lúc đó Caddy vẫn chạy header cũ; vì header cũ đã có `https:` nên ảnh Unsplash vẫn hiện, không có vi
+> phạm.
 
 ### Đọc vi phạm
 

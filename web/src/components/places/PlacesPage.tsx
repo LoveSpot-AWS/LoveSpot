@@ -177,7 +177,6 @@ export const PlacesPage: React.FC<PlacesPageProps> = ({ onOpenPlace }) => {
                       loading="lazy"
                       className="w-full h-full object-cover rounded-lg bg-[#F6EFE8]"
                     />
-                    {p.image_is_placeholder && <IllustrationBadge className="bottom-1 left-1 text-[9px] px-1" />}
                   </div>
                   <div className="min-w-0 flex-1">
                     <h2 className="text-sm font-bold text-[#2B1E1E] leading-snug">
@@ -187,6 +186,7 @@ export const PlacesPage: React.FC<PlacesPageProps> = ({ onOpenPlace }) => {
                     </h2>
                     <p className="text-[11px] text-[#7A5E61] mt-0.5 truncate">{p.category} · {p.district}</p>
                     <p className="text-[11px] text-[#7A5E61] truncate">{p.address}</p>
+                    {p.image_is_placeholder && <IllustrationBadge variant="inline" credit={p.image_credit} className="mt-0.5" />}
                     <div className="flex items-center gap-3 mt-1.5 text-[11px]">
                       <span className="text-[#4D1F22] font-semibold">{p.price_text}</span>
                       {p.community_stars ? (

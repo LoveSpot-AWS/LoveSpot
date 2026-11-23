@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
 import { X, Trash2, Heart, ArrowRight, Compass, Star } from 'lucide-react';
 import { Restaurant } from '../../types';
-import { DEFAULT_PLACEHOLDER, PLACEHOLDER_NOTE, placeholderAlt, placeholderImage } from '../../services/placeholders';
+import { DEFAULT_PLACEHOLDER, PLACEHOLDER_NOTE, creditOf, placeholderAlt, placeholderImage } from '../../services/placeholders';
+import { IllustrationBadge } from '../common/IllustrationBadge';
 
 interface SelectionCartDrawerProps {
   isOpen: boolean;
@@ -148,9 +149,18 @@ export const SelectionCartDrawer: React.FC<SelectionCartDrawerProps> = ({
                   {/* Thông tin quán */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-1.5">
-                      <h3 className="font-playfair text-sm sm:text-[15px] font-bold text-[#4D1F22] truncate leading-tight">
-                        {venue.name}
-                      </h3>
+                      <div className="min-w-0">
+                        <h3 className="font-playfair text-sm sm:text-[15px] font-bold text-[#4D1F22] truncate leading-tight">
+                          {venue.name}
+                        </h3>
+                        {(venue.image_is_placeholder || !venue.image_url) && (
+                          <IllustrationBadge
+                            variant="inline"
+                            credit={venue.image_credit ?? creditOf(venue.image_url || placeholderImage(venue.id, venue.category))}
+                            className="truncate"
+                          />
+                        )}
+                      </div>
                       <button
                         type="button"
                         onClick={() => onRemoveVenue(venue.id)}
