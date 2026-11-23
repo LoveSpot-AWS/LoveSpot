@@ -49,7 +49,7 @@ if [ "$1" = compose ]; then
   fi
   case "$1" in
     config) [ "${2:-}" = --images ] && { for s in migrate api web; do ref $s; done; echo postgres:16; echo caddy:2; }
-            [ "${2:-}" = --services ] && { echo db; echo migrate; echo api; echo web; grep -q ai-service docker-compose.staging.yml && echo ai-service; echo caddy; }
+            [ "${2:-}" = --services ] && { echo db; echo migrate; echo api; echo web; grep -q ai-service docker-compose.staging.yml && echo ai-service; grep -q admin docker-compose.staging.yml && echo admin; echo caddy; }
             exit 0;;
     build) [ -n "${FAIL_BUILD:-}" ] && { echo "build lỗi giả"; exit 1; }
            for s in migrate api web; do echo "lovespot-staging-$s:$tag" >> "$S/images"; done; exit 0;;
@@ -198,7 +198,7 @@ cd "$T/seed"; git checkout -q main
 mkdir -p web/public/picture/moi AI_service
 printf 'x' > web/public/picture/moi/anh.jpg; printf 'print(1)\n' > AI_service/main.py
 printf '#!/bin/sh\n' > run.sh; chmod +x run.sh; ln -s ver.txt lien-ket.txt
-echo "services: {} # image: lovespot-staging-x:\${DEPLOY_SHA:-manual} ai-service" > docker-compose.staging.yml
+echo "services: {} # image: lovespot-staging-x:\${DEPLOY_SHA:-manual} ai-service admin" > docker-compose.staging.yml
 git add -A; git commit -qm G; G=$(git rev-parse HEAD); git push -q origin main; cd "$T"
 echo "KEY2=v" >> "$T/home/lovespot/.env.staging"   # G nằm sau F (cần KEY2)
 chmod 600 "$T/home/lovespot/.env.staging"
@@ -206,7 +206,7 @@ rc=$(run "$G")
 check "Deploy G: file mới a+r (644), thư mục mới a+rx (755), file thực thi giữ 755" '[ "$rc" = 0 ] && head_is "$G" && mode_is 644 "$T/home/lovespot/web/public/picture/moi/anh.jpg" && mode_is 755 "$T/home/lovespot/web/public/picture/moi" && mode_is 755 "$T/home/lovespot/web/public/picture" && mode_is 644 "$T/home/lovespot/AI_service/main.py" && mode_is 755 "$T/home/lovespot/run.sh"'
 check "Không đụng file ngoài git: .env.staging vẫn 600; sao lưu, nhật ký vẫn 700" 'mode_is 600 "$T/home/lovespot/.env.staging" && mode_is 700 "$T/home/backups" && mode_is 700 "$T/home/deploy-logs" && for f in "$T"/home/backups/*.dump; do mode_is 600 "$f" || exit 1; done'
 check "In số file, thư mục đã sửa quyền; bỏ qua symlink" 'grep -qE "Quyền: [0-9]+ file a\+r, [0-9]+ thư mục a\+rx" "$T/out.txt" && { case "$(uname -s)" in MINGW*|MSYS*) true;; *) [ -L "$T/home/lovespot/lien-ket.txt" ];; esac; }'
-check "Compose có ai-service thì chờ cả ai-service healthy" 'grep -q "Chờ api web ai-service healthy" "$T/out.txt"'
+check "Compose có ai-service, admin thì chờ cả hai healthy" 'grep -q "Chờ api web ai-service admin healthy" "$T/out.txt"'
 if [ "$(uname -s | cut -c1-5)" != MINGW ] && [ "$(uname -s | cut -c1-4)" != MSYS ]; then
   chmod 600 "$T/home/lovespot/web/public/picture/moi/anh.jpg"; chmod 700 "$T/home/lovespot/web/public/picture/moi"
   rc=$(run "$G")
