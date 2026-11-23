@@ -48,7 +48,9 @@ if [ "$1" = compose ]; then
     tag=latest; ref() { echo "lovespot-staging-$1"; }
   fi
   case "$1" in
-    config) [ "${2:-}" = --images ] && { for s in migrate api web; do ref $s; done; echo postgres:16; echo caddy:2; }; exit 0;;
+    config) [ "${2:-}" = --images ] && { for s in migrate api web; do ref $s; done; echo postgres:16; echo caddy:2; }
+            [ "${2:-}" = --services ] && { echo db; echo migrate; echo api; echo web; grep -q ai-service docker-compose.staging.yml && echo ai-service; echo caddy; }
+            exit 0;;
     build) [ -n "${FAIL_BUILD:-}" ] && { echo "build lỗi giả"; exit 1; }
            for s in migrate api web; do echo "lovespot-staging-$s:$tag" >> "$S/images"; done; exit 0;;
     up) if [[ " $* " == *" --build "* ]]; then
@@ -188,6 +190,30 @@ rc=$(run "$E")
 check "Deploy E → giữ E B D, xóa C ở cả 3 service, bỏ qua <none>" '[ "$rc" = 0 ] && [ "$(imgs)" = "$(printf "%s\n" "$B" "$D" "$E" "<none>" | sort | tr "\n" " ")" ] && ! grep -q ":$C$" "$STATE/images" && [ "$(grep -c "Xóa image .*:$C" "$T/out.txt")" = 3 ] && ! grep -q "<none>" "$T/out.txt"'
 rc=$(run "$D")
 check "Deploy lại D (image còn, không build) → giữ D E B, không xóa gì" '[ "$rc" = 0 ] && [ "$(imgs)" = "$(printf "%s\n" "$B" "$D" "$E" "<none>" | sort | tr "\n" " ")" ] && ! grep -q "Xóa image" "$T/out.txt" && ! built'
+
+echo "--- Quyền file sau checkout (umask 022 chỉ cho checkout; lỗi ảnh 403 ngày 23/11/2026) ---"
+setup B manual
+# Commit G: thêm ảnh trong thư mục mới, file thực thi, symlink; compose có ai-service.
+cd "$T/seed"; git checkout -q main
+mkdir -p web/public/picture/moi AI_service
+printf 'x' > web/public/picture/moi/anh.jpg; printf 'print(1)\n' > AI_service/main.py
+printf '#!/bin/sh\n' > run.sh; chmod +x run.sh; ln -s ver.txt lien-ket.txt
+echo "services: {} # image: lovespot-staging-x:\${DEPLOY_SHA:-manual} ai-service" > docker-compose.staging.yml
+git add -A; git commit -qm G; G=$(git rev-parse HEAD); git push -q origin main; cd "$T"
+echo "KEY2=v" >> "$T/home/lovespot/.env.staging"   # G nằm sau F (cần KEY2)
+chmod 600 "$T/home/lovespot/.env.staging"
+rc=$(run "$G")
+check "Deploy G: file mới a+r (644), thư mục mới a+rx (755), file thực thi giữ 755" '[ "$rc" = 0 ] && head_is "$G" && mode_is 644 "$T/home/lovespot/web/public/picture/moi/anh.jpg" && mode_is 755 "$T/home/lovespot/web/public/picture/moi" && mode_is 755 "$T/home/lovespot/web/public/picture" && mode_is 644 "$T/home/lovespot/AI_service/main.py" && mode_is 755 "$T/home/lovespot/run.sh"'
+check "Không đụng file ngoài git: .env.staging vẫn 600; sao lưu, nhật ký vẫn 700" 'mode_is 600 "$T/home/lovespot/.env.staging" && mode_is 700 "$T/home/backups" && mode_is 700 "$T/home/deploy-logs" && for f in "$T"/home/backups/*.dump; do mode_is 600 "$f" || exit 1; done'
+check "In số file, thư mục đã sửa quyền; bỏ qua symlink" 'grep -qE "Quyền: [0-9]+ file a\+r, [0-9]+ thư mục a\+rx" "$T/out.txt" && { case "$(uname -s)" in MINGW*|MSYS*) true;; *) [ -L "$T/home/lovespot/lien-ket.txt" ];; esac; }'
+check "Compose có ai-service thì chờ cả ai-service healthy" 'grep -q "Chờ api web ai-service healthy" "$T/out.txt"'
+if [ "$(uname -s | cut -c1-5)" != MINGW ] && [ "$(uname -s | cut -c1-4)" != MSYS ]; then
+  chmod 600 "$T/home/lovespot/web/public/picture/moi/anh.jpg"; chmod 700 "$T/home/lovespot/web/public/picture/moi"
+  rc=$(run "$G")
+  check "Deploy lại cùng commit sửa lại quyền sai (chạy lại được)" '[ "$rc" = 0 ] && mode_is 644 "$T/home/lovespot/web/public/picture/moi/anh.jpg" && mode_is 755 "$T/home/lovespot/web/public/picture/moi"'
+fi
+rc=$(run "$B" UNHEALTHY_TAG="$B")
+check "Rollback từ G về B (compose cũ không có ai-service) chỉ chờ api, web" '[ "$rc" = 1 ] && head_is "$G" && grep -q "Rollback xong" "$T/out.txt" && grep -q "Chờ api web healthy" "$T/out.txt"'
 
 echo "--- Lần chạy tay đầu theo docs mục 4 (compose mới, image :manual) ---"
 setup B manual

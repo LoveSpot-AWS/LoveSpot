@@ -65,6 +65,22 @@ jobs:
           dotnet test tests/Lovespot.IntegrationTests/Lovespot.IntegrationTests.csproj -c Release --no-build \
             --logger "console;verbosity=normal"
 
+  # Test giả lập SSM document (không cần AWS, Docker); trên Linux mới kiểm thật quyền file (644/755 sau checkout, 600/700 của
+  # sao lưu). shellcheck có sẵn trên ubuntu-latest: chỉ chặn mức lỗi.
+  deploy-scripts:
+    name: Test script deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test giả lập SSM document
+        run: bash deploy/tests/ssm-deploy-staging.test.sh
+      - name: shellcheck (mức lỗi)
+        run: |
+          awk '/bash -s <<.LOVESPOT_DEPLOY./{on=1; next} /^ *LOVESPOT_DEPLOY *$/{on=0} on' deploy/ssm-deploy-staging.yml \
+            | sed 's/^          //' > "$RUNNER_TEMP/ssm-deploy-body.sh"
+          shellcheck -S error -s bash "$RUNNER_TEMP/ssm-deploy-body.sh" scripts/link-cognito-user.sh deploy/ai-service/start.sh
+
   frontend:
     name: Build web và admin
     runs-on: ubuntu-latest
