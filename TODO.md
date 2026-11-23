@@ -192,3 +192,7 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
 - [ ] Màn lịch trình AI trên web (`ItineraryPlanner`, sau khi bấm "Lập lịch trình từ quán này", trước khi lưu) chưa hiện lý do từng
   chặng (`note` của `POST /api/ai/plans`); lý do chỉ thấy ở ô "Ghi chú" của màn plan sau khi lưu. Chặng 1 (quán neo) web ghi
   "Quán bạn đã chọn" thay cho lý do AI. Phát hiện ở F4 (18/11/2026); chưa sửa.
+- [ ] Dark mode các trang còn lại (quyết định 20/11/2026: để sau): thanh menu, Bản đồ, Lịch trình, Hồ sơ và các trang khác của web.
+  Hiện chỉ Góc Tình Yêu và chân trang có kiểu tối.
+- [ ] Nguồn ảnh Tarot (`web/public/picture/tarot/`) và `web/public/picture/love-corner/Cover.jpg`: chờ nhóm AI xác nhận nguồn bản scan
+  và giấy phép. Web đã ghi "Tranh Rider-Waite-Smith (1909) của Pamela Colman Smith"; bổ sung nguồn bản scan trước khi deploy.

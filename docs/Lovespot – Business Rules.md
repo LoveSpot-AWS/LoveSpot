@@ -166,33 +166,33 @@ Mạng xã hội theo hướng LinkedIn, chuyên về giới thiệu và recomme
 
 ## AI gợi ý và gói dịch vụ
 
-Mọi người dùng đều thuộc một gói, và gói quyết định số lượt AI mỗi ngày; Payment Gateway chỉ tham gia luồng mua gói.
+Mọi người dùng đều thuộc một gói; từ 20/11/2026 Lovespot không giới hạn số lượt dùng AI (BR-AI-02); Payment Gateway chỉ tham gia luồng mua gói.
 
 | Mã | Quy tắc | Trạng thái |
 | --- | --- | --- |
 | BR-AI-01 | AI gợi ý địa điểm và tạo plan hẹn hò dùng được cả khi chưa đăng nhập, theo giới hạn ở BR-AI-19. Lưu, sửa, chia sẻ plan và đặt chỗ từ plan thì phải đăng nhập. | Chốt |
-| BR-AI-02 | Hạn mức AI tính theo tài khoản, theo ngày: đếm số lần gọi từ 0 giờ theo giờ Việt Nam, so với số lượt mỗi ngày của gói đang dùng. Lượt không dùng hết không cộng dồn. | Chốt |
-| BR-AI-03 | Người dùng mới đăng ký được tự động gán gói Free (giá 0). Gói trả phí hết hạn thì hết quyền lợi và quay về gói Free. Gói Free mặc định 3 lượt AI mỗi ngày; Admin chỉnh được (BR-AI-10). | Chốt |
-| BR-AI-04 | Hết lượt thì hệ thống thông báo và đề nghị nâng cấp gói. | Chốt |
-| BR-AI-05 | Mỗi lần gọi AI được lưu lại để đếm lượt và làm dữ liệu phân tích người dùng. | Chốt |
+| BR-AI-02 | Từ 20/11/2026 Lovespot không giới hạn số lượt dùng AI gợi ý địa điểm và tạo plan; người dùng không thấy khái niệm lượt hay credit. Để chống spam, hệ thống chỉ giới hạn tốc độ: tối đa 5 yêu cầu mỗi phút cho mỗi tài khoản, Guest tính theo địa chỉ IP; Admin chỉnh được con số này (BR-ADM-12). | Chốt |
+| BR-AI-03 | Người dùng mới đăng ký được tự động gán gói Free (giá 0). Gói trả phí hết hạn thì hết quyền lợi và quay về gói Free. Gói không còn quyết định số lượt AI (BR-AI-02). | Chốt |
+| BR-AI-04 | Bỏ từ 20/11/2026: không còn trường hợp hết lượt (BR-AI-02). Vượt giới hạn tốc độ thì báo người dùng thử lại sau ít phút. | Chốt |
+| BR-AI-05 | Mỗi lần gọi AI được lưu lại để giới hạn tốc độ (BR-AI-02), thống kê và làm dữ liệu phân tích người dùng. | Chốt |
 | BR-AI-06 | Plan cho cặp đôi dùng sở thích của cả hai người; plan do AI tạo được chỉnh sửa, lưu và chia sẻ lên tường. | Chốt |
 | BR-AI-07 | Gói dùng chung cho người dùng và Shop; giá 0 là miễn phí. Admin cấu hình gói và mức phí. Gói không bị xóa, chỉ ngừng bán. | Chốt |
 | BR-AI-08 | Mua gói thanh toán qua cổng thanh toán; thanh toán thất bại thì được thanh toán lại. Mỗi giao dịch từ cổng chỉ được ghi nhận một lần. | Chốt |
 | BR-AI-09 | Không có hoàn tiền một phần. | Chốt |
-| BR-AI-10 | Admin sửa số lượt AI của gói thì áp dụng ngay cho mọi người đang dùng gói đó, không giữ quyền lợi cũ đến hết kỳ. | Chốt |
+| BR-AI-10 | Tạm không áp dụng vì không giới hạn lượt AI (BR-AI-02). Khi có lại: Admin sửa số lượt AI của gói thì áp dụng ngay cho mọi người đang dùng gói đó, không giữ quyền lợi cũ đến hết kỳ. | Chốt |
 | BR-AI-11 | Tài khoản Shop không được gán gói và không dùng AI gợi ý hay tạo plan; gán gói cho Shop khi có gói thu phí Shop. | Chốt |
 | BR-AI-12 | Mua lại gói đang dùng thì thời hạn được cộng dồn. Mua gói khác thì gói mới có hiệu lực ngay, gói cũ bị hủy, phần còn lại không hoàn (BR-AI-09). Không tự gia hạn; người dùng tự mua lại. | Chốt |
 | BR-AI-13 | Admin được hoàn toàn bộ một giao dịch: hoàn tiền ngoài hệ thống rồi xác nhận trên web quản trị. Giao dịch chuyển sang đã hoàn, gói bị hủy và người dùng về gói Free. Gói đã được gia hạn (BR-AI-12) thì hoàn lần mua nào cũng chỉ trừ số ngày của lần mua đó; người dùng giữ các phần đã trả khác. Gói chỉ có một lần mua thì bị hủy và người dùng về gói Free. | Chốt |
 | BR-AI-14 | Thanh toán đang chờ quá 30 phút thì hệ thống kiểm tra với cổng; cổng không báo thành công thì giao dịch chuyển thất bại. Người dùng thanh toán lại theo BR-AI-08. | Chốt |
-| BR-AI-15 | Chỉ lần gọi AI trả được kết quả mới bị tính vào lượt mỗi ngày; AI lỗi thì không mất lượt. Mọi lần gọi vẫn được lưu (BR-AI-05). | Chốt |
+| BR-AI-15 | AI service lỗi hoặc quá thời gian thì báo lỗi để người dùng thử lại. Khi mô hình ngôn ngữ quá tải hoặc hết hạn mức của nhà cung cấp, hệ thống vẫn trả gợi ý dự phòng (xếp hạng theo điểm, không qua mô hình ngôn ngữ) kèm thông báo cho người dùng. Mọi lần gọi vẫn được lưu (BR-AI-05). | Chốt |
 | BR-AI-16 | Chia sẻ plan lên tường (BR-AI-06) là hiện plan ở trang cá nhân của người tạo: người đã đăng nhập xem được, chỉ đọc; không hiện với người đã chặn nhau. Plan không lên bảng tin. | Chốt |
 | BR-AI-17 | Plan chung của Couple do cả hai người cùng xem và cùng sửa; Couple kết thúc thì cả hai chỉ còn xem (BR-MAT-15). | Chốt |
-| BR-AI-18 | Giai đoạn hiện tại Lovespot miễn phí: không bán gói, mọi Member dùng gói Free với giới hạn lượt AI mỗi ngày (BR-AI-02, BR-AI-03). Việc bán gói bật lại bằng tham số vận hành do Admin chỉnh (BR-ADM-12); khi đó các quy tắc BR-AI-07 đến BR-AI-14 áp dụng trở lại. | Chốt |
-| BR-AI-19 | Người chưa đăng nhập được dùng AI gợi ý và tạo plan tối đa 3 lượt mỗi ngày cho mỗi địa chỉ IP, tính từ 0 giờ theo giờ Việt Nam; Admin chỉnh được con số này (BR-ADM-12). Chỉ lượt trả được kết quả mới bị tính (BR-AI-15). AI dùng sở thích người dùng nhập tay; kết quả chỉ để xem, không được lưu. | Chốt |
-| BR-AI-20 | Trợ lý chat AI: Guest và Member dùng được; Shop không dùng (như BR-AI-11). Tin chat không trừ lượt AI gợi ý địa điểm và tạo plan (BR-AI-03, BR-AI-19). | Chốt |
+| BR-AI-18 | Giai đoạn hiện tại Lovespot miễn phí: không bán gói, mọi Member dùng gói Free và không giới hạn lượt AI (BR-AI-02). Việc bán gói bật lại bằng tham số vận hành do Admin chỉnh (BR-ADM-12); khi đó các quy tắc BR-AI-07 đến BR-AI-14 áp dụng trở lại và quyền lợi của gói trả phí phải chốt lại. | Chốt |
+| BR-AI-19 | Người chưa đăng nhập được dùng AI gợi ý và tạo plan, không giới hạn lượt; chỉ áp dụng giới hạn tốc độ theo địa chỉ IP (BR-AI-02). AI dùng sở thích người dùng nhập tay; kết quả chỉ để xem, không được lưu. | Chốt |
+| BR-AI-20 | Trợ lý chat AI: Guest và Member dùng được; Shop không dùng (như BR-AI-11). Tin chat có giới hạn riêng (BR-AI-21), tách khỏi giới hạn tốc độ của gợi ý địa điểm và tạo plan (BR-AI-02). | Chốt |
 | BR-AI-21 | Guest chat tối đa 10 tin mỗi ngày (giờ Việt Nam) cho mỗi IP, tính theo client\_ip\_hash như BR-AI-19; chỉ đếm lần AI trả lời được. Tham số ai.guest\_chat\_daily\_limit, Admin chỉnh. Guest không có lịch sử chat trên server. | Chốt |
 | BR-AI-22 | Member chat không giới hạn theo ngày, nhưng tối đa 20 tin mỗi phút cho mỗi người để chặn spam. Tham số ai.member\_chat\_per\_minute\_limit, Admin chỉnh. | Chốt |
-| BR-AI-23 | Member có lịch sử chat, xem và xóa được từng cuộc trò chuyện. Khi xóa tài khoản (BR-ACC-09), mọi cuộc trò chuyện và tin chat bị xóa hẳn; ai\_requests vẫn giữ để đếm lượt (BR-AI-05). | Chốt |
+| BR-AI-23 | Member có lịch sử chat, xem và xóa được từng cuộc trò chuyện. Khi xóa tài khoản (BR-ACC-09), mọi cuộc trò chuyện và tin chat bị xóa hẳn; ai\_requests vẫn giữ để thống kê (BR-AI-05). | Chốt |
 
 ## Đặt chỗ
 
@@ -252,7 +252,7 @@ Góc Tình Yêu gồm Tarot (rút 1 hoặc 3 lá) và Thần số học (cá nh�
 
 | Mã | Quy tắc | Trạng thái |
 | --- | --- | --- |
-| BR-LOV-01 | Guest và Member dùng được Góc Tình Yêu; Shop không dùng. Không tính vào lượt AI và không gọi AI service. | Chốt |
+| BR-LOV-01 | Guest và Member dùng được Góc Tình Yêu; Shop không dùng. Không gọi AI service. | Chốt |
 | BR-LOV-02 | Mọi kết quả Tarot và Thần số học ghi rõ "Chỉ mang tính giải trí"; không đưa lời khuyên về sức khỏe, tài chính, pháp lý hay quyết định chia tay, kết hôn. | Chốt |
 | BR-LOV-03 | Tính toán chạy trên trình duyệt. Tên, ngày sinh nhập vào (của mình hoặc của người kia) không gửi lên server, không lưu vào database; kết quả không được lưu. | Chốt |
 | BR-LOV-04 | Thần số học cặp đôi không tự lấy thông tin của Couple hay người dùng khác; người dùng tự nhập. | Chốt |
@@ -274,9 +274,9 @@ Mọi thay đổi dữ liệu quan trọng được ghi vào một nhật ký ch
 | BR-ADM-09 | Không bật ghi nhật ký cho dữ liệu vốn đã là dạng nhật ký: lượt quẹt, reaction, tin nhắn, lần gọi AI, thông báo. | Chốt |
 | BR-ADM-10 | Dữ liệu trong nhật ký không bị xóa hay ẩn danh, kể cả khi người dùng xóa tài khoản (thống nhất với BR-ADM-04). Thời hạn lưu nhật ký là tham số chưa chốt. | Chốt |
 | BR-ADM-11 | Thay đổi trạng thái Couple chỉ được ghi nhật ký, không được khôi phục qua nhật ký. Nếu Couple bị kết thúc do lỗi hệ thống, hai người tự mời lại (BR-MAT-17). | Chốt |
-| BR-ADM-12 | Các tham số vận hành (giá và số lượt AI của gói, thời hạn thùng rác, ngưỡng no\_show, ngưỡng Shop hủy đơn, bậc xử phạt…) được lưu trong hệ thống và do Admin chỉnh trên web quản trị, không cần triển khai lại. Mọi lần chỉnh được ghi nhật ký. | Chốt |
+| BR-ADM-12 | Các tham số vận hành (giá gói, giới hạn tốc độ gọi AI, thời hạn thùng rác, ngưỡng no\_show, ngưỡng Shop hủy đơn, bậc xử phạt…) được lưu trong hệ thống và do Admin chỉnh trên web quản trị, không cần triển khai lại. Mọi lần chỉnh được ghi nhật ký. | Chốt |
 | BR-ADM-13 | Admin tạo Staff: hệ thống tạo tài khoản đăng nhập và gửi mật khẩu tạm, Staff đổi mật khẩu ở lần đầu. Admin vô hiệu hoặc mở lại Staff; Staff bị vô hiệu không tự mở bằng cách đăng nhập (khác BR-ACC-08). Admin không tạo, sửa, vô hiệu Admin khác và không tự vô hiệu mình; Admin mới do đội vận hành tạo trực tiếp. | Chốt |
-| BR-ADM-14 | Thống kê của Admin gồm: người dùng mới theo vai trò và trạng thái; Couple mới; bài mới; đơn đặt chỗ theo trạng thái; báo cáo; doanh thu gói (thanh toán thành công trừ hoàn tiền); số gói đang hiệu lực theo từng gói; lượt AI thành công. | Chốt |
+| BR-ADM-14 | Thống kê của Admin gồm: người dùng mới theo vai trò và trạng thái; Couple mới; bài mới; đơn đặt chỗ theo trạng thái; báo cáo; doanh thu gói (thanh toán thành công trừ hoàn tiền); số gói đang hiệu lực theo từng gói; số lần gọi AI thành công và số lần trả gợi ý dự phòng. | Chốt |
 | BR-ADM-15 | Mỗi lần chỉnh tham số vận hành bắt buộc nhập lý do. Đổi phiên bản chính sách thì mọi người dùng phải đồng ý lại ở lần đăng nhập kế tiếp; chưa đồng ý thì chỉ vào được màn hình đồng ý (BR-ACC-02). | Chốt |
 | BR-ADM-16 | Khôi phục từ nhật ký chỉ đưa dữ liệu đã sửa hoặc đã xóa về lại, không hoàn tác việc thêm mới. Khôi phục được: hồ sơ người dùng (không gồm trạng thái, vai trò), sở thích, giới tính muốn tìm, danh mục, tag, giới tính, địa điểm cùng ảnh và tag, Shop (không gồm trạng thái duyệt), bài, ảnh bài, bình luận, nhắc tên, bài và địa điểm đã lưu, follow, plan và chặng, gói, loại lỗi, loại reaction, tham số, đơn đặt chỗ (không gồm trạng thái). Không khôi phục: chặn, match, kết nối, báo cáo, xử phạt, kháng nghị, cuộc trò chuyện, cùng các phần ở BR-ADM-07 và BR-ADM-11. | Chốt |
 
@@ -312,7 +312,7 @@ Còn 13 điểm cần quyết trước khi viết SRS, cùng với việc duyệ
 
 **AI và gói**
 
-- [ ] Giá và số lượt AI mỗi ngày của từng gói.
+- [ ] Giá và quyền lợi của từng gói trả phí (khi bật lại bán gói).
 - [x] Admin sửa số lượt của gói thì người đang dùng bị ảnh hưởng ngay, hay giữ quyền lợi cũ đến hết kỳ.
 
 **Đặt chỗ**

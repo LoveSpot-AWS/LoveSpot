@@ -17,7 +17,7 @@ Lovespot là nền tảng web giúp cặp đôi tìm chỗ ăn uống, nghỉ ng
 | Nhắn tin | Tin nhắn 1-1 giữa người dùng, và giữa khách với Shop |
 | Địa điểm và Shop | Bản đồ, địa điểm thu thập sẵn, đề xuất địa điểm, Shop nhận quản lý quán |
 | Mạng xã hội | Bài review, recommend, giới thiệu quán, repost; reaction, bình luận, nhắc tên |
-| AI và gói | AI gợi ý địa điểm, tạo plan hẹn hò; gói dịch vụ quyết định số lượt AI mỗi ngày |
+| AI và gói | AI gợi ý địa điểm, tạo plan hẹn hò; không giới hạn lượt dùng AI, chỉ giới hạn tốc độ chống spam |
 | Đặt chỗ | Đặt chỗ tại quán có Shop; cọc do khách và quán tự chuyển khoản |
 | Kiểm duyệt | Báo cáo, cảnh cáo, khóa có thời hạn, ban, kháng nghị |
 | Quản trị | Quản lý tài khoản, thống kê, nhật ký và khôi phục dữ liệu |
@@ -100,7 +100,7 @@ Báo cáo tin nhắn đi qua UC-MOD-01. Cách Staff xem tin bị báo cáo (ch�
 
 | Mã | Use case | Actor | Luồng chính | Ràng buộc, ngoại lệ | Quy tắc |
 | --- | --- | --- | --- | --- | --- |
-| UC-PLC-01 | Xem bản đồ và địa điểm | Guest | Xem bản đồ, lọc theo danh mục, tag, giá → xem chi tiết quán (ảnh, giờ mở, review) | Chỉ hiện địa điểm `active` | BR-ACC-01 |
+| UC-PLC-01 | Xem bản đồ và địa điểm | Guest | Xem bản đồ → xem chi tiết quán (ảnh, giờ mở, review) | Chỉ hiện địa điểm `active`; chưa có bộ lọc trên bản đồ (bỏ từ 20/11/2026 theo giao diện đã chốt) | BR-ACC-01 |
 | UC-PLC-02 | Chỉ đường | Guest | Chọn "chỉ đường" → Map Service trả lộ trình |  | BR-PLC-05 |
 | UC-PLC-03 | Lưu địa điểm | Member | Lưu hoặc bỏ lưu một địa điểm |  |  |
 | UC-PLC-04 | Đề xuất địa điểm | Member, Shop | Nhập thông tin quán mới → địa điểm ở trạng thái `pending` | Chỉ hiển thị sau khi Staff duyệt. Shop không tìm thấy quán của mình thì đề xuất theo cách này | BR-PLC-02, BR-PLC-08 |
@@ -132,16 +132,16 @@ Bài đăng hiển thị ngay, không cần duyệt trước; chỉ bài `review
 
 ## 8. Use case nhóm 6 – AI và gói dịch vụ
 
-Mọi tài khoản luôn thuộc một gói; gói quyết định số lượt AI mỗi ngày, tính từ 0 giờ theo giờ Việt Nam, không cộng dồn.
+Mọi tài khoản luôn thuộc một gói. Từ 20/11/2026 không giới hạn số lượt dùng AI; hệ thống chỉ giới hạn tốc độ để chống spam (BR-AI-02).
 
 | Mã | Use case | Actor | Luồng chính | Ràng buộc, ngoại lệ | Quy tắc |
 | --- | --- | --- | --- | --- | --- |
-| UC-AI-01 | AI gợi ý địa điểm | Guest, Member | Nhập nhu cầu (khu vực, ngân sách, kiểu buổi hẹn) → hệ thống kiểm tra lượt còn lại → AI trả danh sách địa điểm | Guest dùng được, tối đa 3 lượt/ngày mỗi IP, sở thích nhập tay, không lưu kết quả; Member theo lượt của gói Free; hết lượt thì báo (chưa bán gói nên không đề nghị nâng cấp); mỗi lần gọi được lưu lại | BR-AI-01, BR-AI-02, BR-AI-04, BR-AI-05, BR-AI-18, BR-AI-19 |
-| UC-AI-02 | AI tạo plan hẹn hò | Guest, Member | Chọn ngày, khu vực → AI tạo plan nhiều chặng → người dùng xem và lưu | Plan cho Couple dùng sở thích của cả hai; tính lượt như UC-AI-01; Guest chỉ xem, muốn lưu phải đăng nhập | BR-AI-02, BR-AI-06 |
+| UC-AI-01 | AI gợi ý địa điểm | Guest, Member | Nhập nhu cầu (khu vực, ngân sách, kiểu buổi hẹn) → hệ thống kiểm tra giới hạn tốc độ → AI trả danh sách địa điểm | Guest dùng được, sở thích nhập tay, không lưu kết quả; không giới hạn lượt, chỉ giới hạn tốc độ (Member theo tài khoản, Guest theo IP), vượt thì báo thử lại sau; AI lỗi thì báo lỗi; mô hình ngôn ngữ quá tải thì trả gợi ý dự phòng kèm thông báo; mỗi lần gọi được lưu lại | BR-AI-01, BR-AI-02, BR-AI-04, BR-AI-05, BR-AI-15, BR-AI-18, BR-AI-19 |
+| UC-AI-02 | AI tạo plan hẹn hò | Guest, Member | Chọn ngày, khu vực → AI tạo plan nhiều chặng → người dùng xem và lưu | Plan cho Couple dùng sở thích của cả hai; giới hạn tốc độ như UC-AI-01; Guest chỉ xem, muốn lưu phải đăng nhập | BR-AI-02, BR-AI-06 |
 | UC-AI-03 | Quản lý plan | Member | Sửa chặng, giờ, ghi chú; lưu; chia sẻ lên tường; đặt chỗ từ một chặng (UC-BKG-01) | Couple kết thúc thì plan chung chỉ còn xem | BR-AI-06, BR-MAT-15 |
 | UC-AI-04 | Mua, nâng cấp gói | Member (Shop chưa dùng gói, BR-AI-11) | Chọn gói → chuyển sang Payment Gateway → cổng báo kết quả → thành công thì kích hoạt gói | Mỗi giao dịch từ cổng chỉ ghi nhận một lần; không hoàn tiền một phần | BR-AI-07, BR-AI-08, BR-AI-09, BR-AI-11, BR-AI-12 |
 | UC-AI-05 | Thanh toán lại | Member | Giao dịch thất bại → chọn thanh toán lại |  | BR-AI-08 |
-| UC-AI-06 | Cấu hình gói | Admin | Tạo gói, sửa giá, số lượt AI mỗi ngày, thời hạn; ngừng bán gói | Gói không bị xóa, chỉ ngừng bán; sửa số lượt áp dụng ngay cho người đang dùng; luồng chi tiết chưa chốt | BR-AI-07, BR-AI-10 |
+| UC-AI-06 | Cấu hình gói | Admin | Tạo gói, sửa giá, quyền lợi, thời hạn; ngừng bán gói | Gói không bị xóa, chỉ ngừng bán; luồng chi tiết chưa chốt | BR-AI-07, BR-AI-10 |
 | UC-AI-07 | Gói hết hạn | Hệ thống định kỳ | Đến hạn → đăng ký chuyển `expired` → tài khoản về gói Free |  | BR-AI-03 |
 | UC-AI-08 | Trợ lý chat AI | Guest, Member | Mở khung chat → hỏi về địa điểm, buổi hẹn → hệ thống kiểm tra giới hạn, lấy địa điểm phù hợp từ Lovespot → AI trả lời kèm địa điểm gợi ý; Member xem lại và xóa từng cuộc trò chuyện | Shop không dùng; Guest tối đa 10 tin/ngày mỗi IP, không lưu lịch sử trên server; Member tối đa 20 tin/phút; chỉ đếm lần AI trả lời được; không trừ lượt của UC-AI-01, UC-AI-02; không có địa điểm phù hợp thì trả lời từ chối, không bịa; xóa tài khoản thì xóa hẳn lịch sử chat | BR-AI-20, BR-AI-21, BR-AI-22, BR-AI-23 |
 | UC-LOV-01 | Góc Tình Yêu: Tarot và Thần số học | Guest, Member | Mở Góc Tình Yêu → rút 1 hoặc 3 lá Tarot, hoặc nhập tên và ngày sinh (một người hoặc cặp đôi) → web tính và hiện kết quả kèm ghi chú "Chỉ mang tính giải trí" | Tính trên trình duyệt, không gửi tên/ngày sinh lên server, không lưu kết quả; không dùng AI, không trừ lượt AI; không tự lấy thông tin Couple hay người khác | BR-LOV-01, BR-LOV-02, BR-LOV-03, BR-LOV-04 |
@@ -185,7 +185,7 @@ Chỉ Admin xem nhật ký và khôi phục dữ liệu; nhật ký chỉ ghi th
 | Mã | Use case | Actor | Luồng chính | Ràng buộc, ngoại lệ | Quy tắc |
 | --- | --- | --- | --- | --- | --- |
 | UC-ADM-01 | Quản lý tài khoản và Staff | Admin | Tìm tài khoản, xem chi tiết; tạo, sửa, vô hiệu tài khoản Staff | Trạng thái và vai trò tài khoản không đổi qua nhật ký mà qua quy trình nghiệp vụ | BR-ADM-01, BR-ADM-07 |
-| UC-ADM-02 | Xem thống kê | Admin | Xem số liệu người dùng, bài đăng, đặt chỗ, doanh thu gói, lượt AI | Danh sách chỉ số cụ thể chưa chốt | BR-ADM-01, BR-AI-05 |
+| UC-ADM-02 | Xem thống kê | Admin | Xem số liệu người dùng, bài đăng, đặt chỗ, doanh thu gói, số lần gọi AI | Danh sách chỉ số cụ thể chưa chốt | BR-ADM-01, BR-AI-05 |
 | UC-ADM-03 | Xem nhật ký | Admin | Lọc theo bảng, bản ghi, người thực hiện, thời gian → xem dữ liệu trước và sau | Mật khẩu không bao giờ có trong nhật ký | BR-ADM-02, BR-ADM-03, BR-ADM-04, BR-ADM-05 |
 | UC-ADM-04 | Khôi phục dữ liệu từ nhật ký | Admin | Chọn dòng nhật ký → xem bản so sánh → xử lý từng xung đột → nhập lý do → khôi phục trọn vẹn hoặc hủy toàn bộ | Không khôi phục: thanh toán, đăng ký gói, trạng thái và vai trò tài khoản, sự đồng ý chính sách, trạng thái đơn đặt chỗ, trạng thái Couple. Lần khôi phục cũng được ghi nhật ký | BR-ADM-06, BR-ADM-07, BR-ADM-11 |
 
@@ -193,14 +193,14 @@ Chỉ Admin xem nhật ký và khôi phục dữ liệu; nhật ký chỉ ghi th
 
 ## 12. Tham số cấu hình
 
-Các tham số dưới đây được lưu trong bảng `SYSTEM_SETTINGS` và do Admin chỉnh trên web quản trị, không cần triển khai lại; mọi lần chỉnh được ghi nhật ký (BR-ADM-12). Giá và số lượt AI của gói nằm ở bảng `PACKAGES`.
+Các tham số dưới đây được lưu trong bảng `SYSTEM_SETTINGS` và do Admin chỉnh trên web quản trị, không cần triển khai lại; mọi lần chỉnh được ghi nhật ký (BR-ADM-12). Giá gói nằm ở bảng `PACKAGES`.
 
 Các con số dưới đây không viết cứng trong code mà để Admin chỉnh; giá trị mặc định đều là **đề xuất, chưa chốt**, team duyệt trước khi ra mắt.
 
 | Tham số | Mặc định đề xuất | Ai chỉnh | Quy tắc liên quan |
 | --- | --- | --- | --- |
-| Gói Free: số lượt AI mỗi ngày | 3 lượt | Admin | BR-AI-02, BR-AI-03 |
-| Gói trả phí: giá, thời hạn, số lượt AI mỗi ngày | Chưa đề xuất, cần khảo sát giá | Admin | BR-AI-07 |
+| Giới hạn tốc độ gọi AI gợi ý và tạo plan | 5 lần mỗi phút (Member theo tài khoản, Guest theo IP) | Admin | BR-AI-02, BR-AI-03 |
+| Gói trả phí: giá, thời hạn, quyền lợi | Chưa đề xuất, cần khảo sát giá | Admin | BR-AI-07 |
 | Thời hạn giữ bài trong thùng rác | 30 ngày | Admin | BR-SOC-07 |
 | Danh sách loại reaction | Thích, Yêu thích, Ngon, Muốn thử, Haha | Admin | BR-SOC-03 |
 | Ngưỡng gắn cờ khách `no_show` | 3 lần trong 90 ngày | Admin | BR-BKG-11, BR-MOD-04 |
