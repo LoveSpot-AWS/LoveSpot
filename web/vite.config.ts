@@ -15,7 +15,8 @@ const apiProxy = {
 function stagingCsp(): string | undefined {
   try {
     const caddy = readFileSync(new URL('../deploy/Caddyfile', import.meta.url), 'utf8');
-    return /Content-Security-Policy(?:-Report-Only)?\s+"([^"]+)"/.exec(caddy)?.[1];
+    // Placeholder biến môi trường của Caddy ({$MEDIA_BASE_URL}, {$MEDIA_UPLOAD_ORIGIN}) để trống khi chạy local (kho ảnh giả cùng origin).
+    return /Content-Security-Policy(?:-Report-Only)?\s+"([^"]+)"/.exec(caddy)?.[1]?.replace(/\{\$[A-Z_]+\}/g, '').replace(/ {2,}/g, ' ');
   } catch {
     return undefined;
   }
