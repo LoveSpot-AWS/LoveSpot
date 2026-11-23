@@ -195,6 +195,10 @@ Chấp nhận cho staging (một máy, chỉ nhóm truy cập); production tách
 
 ### E1. API: thêm vào `.env.staging` trên máy EC2
 
+> **Từ 23/11/2026** (staging chạy thật, `docs/deploy-staging.md` mục 12): compose staging cố định `Auth__Mode=Cognito`,
+> `Identity__Admin=Cognito` và tắt Demo; chỉ cần ba biến `COGNITO_REGION`, `COGNITO_USER_POOL_ID`, `COGNITO_APP_CLIENT_ID` (bắt buộc).
+> `AUTH_MODE`, `IDENTITY_ADMIN`, `AUTH_SIGNING_KEY`, `DEMO_ACCESS_CODE` không còn dùng. Phần dưới đây là cách bật Cognito lúc còn Demo.
+
 Năm biến, không bí mật. **Chưa có các biến này thì staging chạy đăng nhập Demo như cũ**; thêm đủ 5 biến rồi deploy (hoặc khởi
 động lại API) là bật Cognito:
 

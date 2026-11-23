@@ -4,6 +4,10 @@ Staging chạy toàn bộ trên một máy EC2 (đang chạy: https://18.138.17.
 đăng nhập bằng email + mã truy cập chung, các dịch vụ ngoài (Cognito, cổng thanh toán, AI) dùng bản giả. **Chỉ dữ liệu thử.**
 Gắn Cognito thật ngay sau lần staging đầu (tài liệu kiến trúc, mục 7).
 
+> **Từ 23/11/2026 staging chạy thật** (mục 12): tắt Demo, đăng nhập Cognito, thêm `ai-service` (AI_service + OpenRouter), dữ liệu
+> quán v5 đầy đủ. Các mục 3, 4, 9 dưới đây mô tả lần dựng đầu ở chế độ Demo; biến môi trường hiện hành theo `.env.staging.example`
+> và mục 12.
+
 ```text
 Internet ──443/80──► Caddy ──/api, /hubs, /health──► api:8080 (ASP.NET Core, Staging + Demo)
                          └──────── / ────────────► web:80 (nginx, bản build Vite)
@@ -241,9 +245,11 @@ Mỗi lúc chỉ một lần deploy; lần sau xếp hàng. Chưa đặt biến 
    nếu chưa có (thay dòng cũ trỏ vào `scripts/backup-staging.sh`, không tạo dòng trùng), rồi sao lưu database
    (`backups/lovespot-*-predeploy.dump`, tính chung 7 bản). Không gọi file nào trong repo: lúc này repo trên máy còn là commit cũ.
    Không sao lưu được (db không chạy, `pg_dump` lỗi) thì dừng, không đổi gì.
-4. `git checkout --detach <sha>`; `.env.staging` phải có đủ các biến của `.env.staging.example` (thiếu thì dừng, in tên biến).
+4. `git checkout --detach <sha>` trong subshell `umask 077` → `022`, rồi sửa quyền file git theo dõi (`a+r`) và thư mục chứa chúng
+   (`a+rx`), để nginx, AI_service đọc được file mới (mục 12, bước 1); `.env.staging` phải có đủ các biến của `.env.staging.example`
+   (thiếu thì dừng, in tên biến).
 5. Build image tag SHA trong khi bản cũ vẫn chạy (bỏ qua nếu image tag đó đã có, ví dụ khi rollback).
-6. `up -d --no-build` (migrate chạy trước api), chờ `api`, `web` healthy tối đa 180 giây.
+6. `up -d --no-build` (migrate chạy trước api), chờ `api`, `web` (và `ai-service` nếu compose của commit có) healthy tối đa 180 giây.
 7. Thành công: ghi `DEPLOY_SHA=<sha>` vào `.env.staging`, giữ image của 3 lần deploy gần nhất, xóa mọi tag khác của
    `lovespot-staging-*` (kể cả `latest` của compose cũ, `manual`), in dòng `Xóa image ...` cho từng image. Tag đọc bằng
    `docker image ls --format json`, không đọc bảng (Docker 29 đổi bảng của `docker image ls`).
@@ -349,6 +355,9 @@ docker compose -f docker-compose.staging.yml --env-file .env.staging exec -T db 
 
 ## 9. An toàn của chế độ Demo
 
+> Từ 23/11/2026 staging tắt Demo (mục 12): `Demo__Enabled=false`, không còn `/api/demo/token`, mã truy cập chung, bản giả. Mục này
+> giữ lại cho trường hợp bật Demo ở môi trường thử khác.
+
 - API chỉ bật Demo khi `ASPNETCORE_ENVIRONMENT=Staging` và `Demo__Enabled=true`; bật ở Production thì API **từ chối khởi động**
   (có unit test). Đăng nhập dev (`/api/dev/token`) và trang Scalar chỉ có ở Development.
 - Ai có mã truy cập đều đăng nhập được với bất kỳ email nào: không nhập dữ liệu thật, đổi `DEMO_ACCESS_CODE` khi nghi bị lộ
@@ -444,3 +453,323 @@ Lưu ý: máy khởi động lại hoặc `dc down`/`dc up` cũng nạp Caddyfil
 4. Có màn hình hỏng: đổi lại tên header về `-Report-Only`, kiểm cú pháp, restart Caddy (quay lại ngay, không cần rollback bản), sửa
    chính sách, thử lại.
 5. Sau khi có S3: thu `img-src` từ `https:` về đúng bucket/CDN của nhóm cùng các host bản đồ, Unsplash.
+
+## 12. Staging chạy thật (23/11/2026)
+
+Quyết định 23/11/2026 (tài liệu kiến trúc mục 7, bàn giao mục quyết định): staging chạy thật trước, production sau. Vẫn một máy EC2 +
+Docker Compose; **tắt Demo**, đăng nhập Cognito thật (pool `lovespot-staging`), **AI_service + OpenRouter thật**, dữ liệu quán **v5
+đầy đủ** (BR-PLC-23 cho phép nguồn độc quyền ở staging). Production dựng sau, chỉ dữ liệu OSM.
+
+```text
+Internet ──443/80──► Caddy ──/api, /hubs, /health──► api:8080 (Staging, Demo tắt, Cognito) ──X-Api-Key──► ai-service:8000
+                         └──────── / ────────────► web:80                                                  │ (không publish cổng)
+                                                     api ──► db:5432                                         └──► OpenRouter (HTTPS)
+ai-service, tools đọc dữ liệu v5 chỉ đọc từ ~/lovespot-data/v5 (ngoài repo)
+```
+
+Tắt Demo thì API **từ chối khởi động** nếu còn một bản giả (`Auth:Mode=Dev`, `Payments:Gateway=Fake`, `Identity:Admin=Fake`,
+`Ai:Client=Fake`), nên compose staging cố định Cognito, AI Http và không đặt cổng thanh toán (bản báo lỗi; Shop đang ẩn trên web).
+Web không cần build lại: web hỏi `GET /api/auth/config` lúc mở trang, nhận `mode: "cognito"`, `demo: false` (không còn dải DEMO).
+
+Không cần SSH: mọi lệnh trên máy chạy trong **SSM Session Manager**. Không cấp quyền AWS cho Actions ngoài phần đã có (mục 6).
+
+### Thứ tự (làm đúng thứ tự, mỗi bước có lệnh kiểm)
+
+| Bước | Ở đâu | Việc | Khi nào |
+| --- | --- | --- | --- |
+| 1 | Máy của bạn (AWS CLI) | Tạo phiên bản mới của SSM document, đặt mặc định | Trước khi merge |
+| 2 | EC2 (Session Manager) | Đưa `lovespot-data-v5.zip` lên, kiểm sha256, giải nén vào `~/lovespot-data/v5` | Trước khi merge |
+| 3 | EC2 | Thêm biến mới vào `.env.staging` (khóa nội bộ sinh trên máy, khóa OpenRouter dán tay) | Trước khi merge |
+| 4 | GitHub | Merge PR; Actions: CI xanh rồi Deploy staging xanh | |
+| 5 | EC2 | Kiểm bản mới: ai-service healthy, Cognito, ảnh 200 | Sau deploy |
+| 6 | EC2 | Sao lưu rồi làm sạch database (drop, tạo lại, migrate) | Sau bước 5 |
+| 7 | EC2 | Tham số chính sách, sở thích (`deploy/staging-real/01-settings.sql`) | |
+| 8 | EC2 | Nạp v5 bằng Lovespot.Tools (`DOTNET_ENVIRONMENT=Staging`), ẩn 4 quán sai tọa độ (`02-hide-places.sql`) | |
+| 9 | EC2 | Tạo Admin, Staff thật (`03-staff-account.sql` + `scripts/link-cognito-user.sh`) | |
+| 10 | Trình duyệt | Kiểm vai Guest, Member | |
+| 11 | EC2 | Xóa các biến Demo không còn dùng khỏi `.env.staging` | Khi bước 10 đạt |
+
+Bước 1–3 không đổi gì bản đang chạy: document mới chạy được cả commit cũ (chỉ chờ `ai-service` khi compose của commit có service này),
+biến mới thừa thì compose cũ bỏ qua. **Chưa xóa** `AUTH_SIGNING_KEY`, `DEMO_ACCESS_CODE`, `FAKE_PAYMENT_SECRET` trước bước 11: deploy
+lỗi thì document rollback về commit cũ, compose cũ còn cần ba biến đó.
+
+### Bước 1. SSM document mới (umask 022 chỉ cho git checkout)
+
+Document `Lovespot-DeployStaging` (`deploy/ssm-deploy-staging.yml`) đổi ở bản này:
+
+- Cả document vẫn chạy với `umask 077` (sao lưu, `.env.staging`, nhật ký chỉ `ubuntu` đọc được). Riêng `git checkout` chạy trong
+  subshell `umask 022`, sau đó sửa quyền: mọi file git theo dõi `a+r`, mọi thư mục chứa chúng `a+rx` (chạy lại không đổi gì; bỏ qua
+  symlink; không đụng `.env.staging`, `~/backups`, `~/bin`, file không thuộc git). `git fetch` vẫn 077: chỉ ghi vào `.git`.
+  Lý do: file mới tạo với umask 077 có quyền 600, Docker chép nguyên quyền vào image, nginx (và AI_service, chạy bằng user
+  `aiservice`) không đọc được: ảnh Tarot, Góc Tình Yêu, `profile-*.png` trả 403 (kiểm ngày 23/11/2026: 32 ảnh).
+- Chờ `ai-service` healthy cùng `api`, `web` khi compose của commit có service này; dọn image cũ của `ai-service`, `tools`.
+
+Kiểm trước (máy dev, không cần AWS): `bash deploy/tests/ssm-deploy-staging.test.sh` phải in `... đạt, 0 sai`.
+
+Chạy ở **thư mục repo trên máy của bạn** (nhánh có bản document mới), AWS CLI đăng nhập bằng tài khoản có quyền
+`ssm:UpdateDocument`, `ssm:UpdateDocumentDefaultVersion`, `ssm:DescribeDocument`, `ssm:GetDocument` (hoặc AWS CloudShell: Actions →
+Upload file `deploy/ssm-deploy-staging.yml`, bỏ `deploy/` trong đường dẫn bên dưới):
+
+```bash
+aws ssm update-document --region ap-southeast-1 --name Lovespot-DeployStaging \
+  --content file://deploy/ssm-deploy-staging.yml --document-format YAML --document-version '$LATEST' \
+  --query 'DocumentDescription.[DocumentVersion,Status]' --output text
+# In ra: <N>  Creating (hoặc Active). Ghi lại số N.
+aws ssm update-document-default-version --region ap-southeast-1 --name Lovespot-DeployStaging --document-version <N>
+```
+
+Kiểm:
+
+```bash
+aws ssm describe-document --region ap-southeast-1 --name Lovespot-DeployStaging \
+  --query 'Document.[DocumentVersion,DefaultVersion,LatestVersion,Status]' --output text   # <N> <N> <N> Active
+aws ssm get-document --region ap-southeast-1 --name Lovespot-DeployStaging --document-version '$DEFAULT' \
+  --query Content --output text | grep -c 'checkout_tree'                                   # 3 (bản cũ: 0)
+```
+
+PowerShell: giữ nguyên dấu nháy đơn quanh `'$LATEST'`, `'$DEFAULT'`; thay `\` cuối dòng bằng dấu backtick hoặc viết một dòng.
+Báo lỗi `DuplicateDocumentContent`: phiên bản này đã có, chỉ cần đặt mặc định. Làm trên Console: `deploy/aws-setup.md` mục E.
+
+### Mở phiên trên máy (Session Manager, không SSH)
+
+AWS Console → **EC2 → Instances** → chọn máy staging → **Connect** → tab **Session Manager** → **Connect** (hoặc
+`aws ssm start-session --region ap-southeast-1 --target <instance-id>` nếu đã cài session-manager-plugin). Phiên mở bằng user
+`ssm-user`; chuyển sang `ubuntu` rồi đặt hàm tắt cho các bước sau:
+
+```bash
+sudo -iu ubuntu
+cd ~/lovespot
+dc() { docker compose -f docker-compose.staging.yml --env-file .env.staging "$@"; }
+```
+
+### Bước 2. Dữ liệu v5 lên máy
+
+Zip không có trong git (quyết định 17/11/2026). Chọn **một** trong hai cách, rồi kiểm và giải nén.
+
+**Cách A: tải từ S3 riêng tư bằng role của máy.** Thêm cho role `lovespot-staging-ec2` đúng một quyền (IAM → Roles →
+`lovespot-staging-ec2` → Add permissions → Create inline policy → JSON), thay `<BUCKET>`:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LovespotDataV5",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::<BUCKET>/lovespot-data-v5.zip"
+    }
+  ]
+}
+```
+
+Bucket mã hóa bằng KMS key riêng (SSE-KMS, không phải mặc định SSE-S3) thì thêm `kms:Decrypt` trên đúng key đó. Không cần
+`s3:ListBucket`. Trên máy (cần AWS CLI: `deploy/cognito-setup.md` mục F1):
+
+```bash
+mkdir -p ~/lovespot-data && cd ~/lovespot-data
+aws s3 cp s3://<BUCKET>/lovespot-data-v5.zip ./lovespot-data-v5.zip
+```
+
+**Cách B: bạn tự chép, không thêm quyền cho máy.** Trên máy của bạn tạo link tải tạm (10 phút):
+`aws s3 presign s3://<BUCKET>/lovespot-data-v5.zip --expires-in 600 --region ap-southeast-1`, rồi trên máy staging (link có chữ
+ký, không lưu vào lịch sử lệnh: `read -rs` không hiện khi dán):
+
+```bash
+mkdir -p ~/lovespot-data && cd ~/lovespot-data
+read -rs -p 'Dán link tải: ' URL; echo; curl -fsS -o lovespot-data-v5.zip "$URL"; unset URL
+```
+
+**Kiểm, giải nén** (Ubuntu có sẵn `python3`; không cần cài `unzip`):
+
+```bash
+cd ~/lovespot-data
+echo "62187c2e00af01283830cc3b89c85a02613f85a95ab81ce4514b9f5d0732f018  lovespot-data-v5.zip" | sha256sum -c -   # ...: OK
+rm -rf v5.tmp && mkdir v5.tmp && python3 -m zipfile -e lovespot-data-v5.zip v5.tmp
+( cd v5.tmp && sha256sum -c - <<'SUMS'
+c679da48837818e95dfbac1f987d46a96a51d1ee145221002553bdef10e02c73  venues_master.csv
+c19eeb51fb0ca4764babe002ed250a8182cd0e7a744e5fd4aed4028a5c807280  reviews.csv
+ce9faa2b49578288878b9498779f9560d850dbd784534b428168f484ee53ba54  postgres_import/places_seed_valid_3030.csv
+SUMS
+)                                                          # 3 dòng OK (giá trị lấy từ data/manifest.json)
+rm -rf v5 && mv v5.tmp v5
+find v5 -type d -exec chmod 755 {} + && find v5 -type f -exec chmod 644 {} +
+ls -lR v5                                                  # 3 file, -rw-r--r--
+```
+
+Sai sha256 ở bất kỳ dòng nào: dừng, xóa `v5.tmp` và zip, tải lại. Quyền 644/755 để container chạy bằng user khác root (`aiservice`)
+đọc được; thư mục `~` của `ubuntu` vẫn chặn user khác trên máy. Có thể xóa zip sau khi giải nén.
+
+### Bước 3. Biến mới trong `.env.staging`
+
+Thêm hoặc thay từng dòng (không in giá trị bí mật ra màn hình). Khóa nội bộ `AI_SERVICE_API_KEY` sinh trên máy, ghi thẳng vào file;
+compose dùng cùng giá trị cho `Ai__ApiKey` của `api` và `AI_SERVICE_API_KEY` của `ai-service`. Khóa OpenRouter dán bằng `read -rs`
+(không hiện, không vào lịch sử lệnh).
+
+```bash
+cd ~/lovespot
+umask 077
+cp -p .env.staging ~/env.staging.bak-$(date -u +%Y%m%dT%H%M%SZ)       # bản sao để quay lại (600)
+set_env() { sed -i "/^$1=/d" .env.staging && printf '%s=%s\n' "$1" "$2" >> .env.staging; }
+
+# Khóa nội bộ: chỉ sinh khi chưa có (sinh lại thì phải up lại cả api và ai-service).
+grep -qE '^AI_SERVICE_API_KEY=.+' .env.staging || set_env AI_SERVICE_API_KEY "$(openssl rand -hex 32)"
+# Khóa OpenRouter
+read -rs -p 'Dán khóa OpenRouter: ' K; echo; set_env OPENROUTER_API_KEY "$K"; unset K
+set_env OPENROUTER_MODEL nvidia/nemotron-3.5-lightning:free             # hoặc model trả phí bạn chọn
+set_env AI_DATA_HOST_DIR /home/ubuntu/lovespot-data/v5
+set_env COGNITO_REGION ap-southeast-1
+set_env COGNITO_USER_POOL_ID ap-southeast-1_sVj4E2McQ
+set_env COGNITO_APP_CLIENT_ID 1r63o1p4v788v0i02kuq2lomkg
+set_env SEED_STAGING false
+chmod 600 .env.staging
+```
+
+Kiểm (chỉ in tên biến và độ dài, không in giá trị):
+
+```bash
+ls -l .env.staging                                                     # -rw-------
+awk -F= '/^(AI_SERVICE_API_KEY|OPENROUTER_API_KEY)=/{print $1, length($2), "ký tự"}' .env.staging   # 64; khóa OpenRouter > 0
+grep -cE '^(AI_SERVICE_API_KEY|OPENROUTER_API_KEY|OPENROUTER_MODEL|AI_DATA_HOST_DIR|COGNITO_REGION|COGNITO_USER_POOL_ID|COGNITO_APP_CLIENT_ID|SEED_STAGING)=' .env.staging   # 8
+# Sau khi PR đã merge (trước khi deploy chạy xong cũng được): đủ biến theo mẫu mới, in tên biến còn thiếu (không in gì là đủ).
+git fetch -q origin main && git show origin/main:.env.staging.example | grep -oE '^[A-Z][A-Z0-9_]*=' | tr -d = \
+  | while read -r k; do grep -qE "^$k=.+" .env.staging || echo "THIẾU $k"; done
+```
+
+### Bước 4. Merge, deploy
+
+Merge PR trên GitHub. Actions: **CI** xanh, rồi **Deploy staging** xanh (log job *Deploy qua SSM* có dòng `Quyền: … file a+r`,
+`Chờ api web ai-service healthy`, `XONG`). Lần này build thêm image `ai-service` (cài pandas, khoảng vài phút). Có dòng
+**CẢNH BÁO: RAM gần hết khi build**: chép dòng `RAM cao nhất…` gửi lại nhóm.
+
+Deploy dừng ở `thiếu biến trong .env.staging: …`: thêm biến đó (bước 3), chạy lại Deploy staging (Run workflow, ô `sha` để trống).
+
+### Bước 5. Kiểm bản mới
+
+```bash
+cd ~/lovespot; dc() { docker compose -f docker-compose.staging.yml --env-file .env.staging "$@"; }
+dc ps                                   # api, web, ai-service: (healthy); caddy, db: Up; migrate: Exited (0); không có cổng 8000 ra ngoài
+dc port ai-service 8000 || echo "không publish cổng (đúng)"
+dc exec -T ai-service python -c "import json,urllib.request as u;d=json.load(u.urlopen('http://127.0.0.1:8000/health'));print(d['status'],d['total_venues'],d['total_reviews'],d['openrouter_api_available'],d['model_configured'])"
+#   healthy 3024 20517 True nvidia/nemotron-3.5-lightning:free
+SITE=$(grep -E '^PUBLIC_URL=' .env.staging | cut -d= -f2)
+curl -fsS "$SITE/api/auth/config"; echo   # "mode":"cognito","demo":false
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$SITE/api/demo/token" -H 'Content-Type: application/json' -d '{}'   # 404
+for f in $(git ls-files web/public/picture | sed 's|^web/public||'); do
+  printf '%s %s\n' "$(curl -s -o /dev/null -I -w '%{http_code}' "$SITE$f")" "$f"
+done | awk '{c[$1]++} $1!=200{print} END{for(k in c) print k, c[k]}'   # chỉ một dòng: 200 44
+dc exec -T web sh -c 'find /usr/share/nginx/html -type f ! -perm -444 | head'  # không in gì
+```
+
+`total_venues` là 0: kiểm `AI_DATA_HOST_DIR` và bước 2, rồi `dc up -d --no-build ai-service`. `openrouter_api_available` là False:
+khóa OpenRouter chưa vào (bước 3), sửa rồi `dc up -d --no-build ai-service`.
+
+### Bước 6. Sao lưu, làm sạch database
+
+Xóa toàn bộ dữ liệu thử (tài khoản demo, quán mẫu, bài viết, plan…). Trang không dùng được trong vài phút. Bản sao lưu giữ lại để
+khôi phục nếu cần (mục 8).
+
+```bash
+cd ~/lovespot; dc() { docker compose -f docker-compose.staging.yml --env-file .env.staging "$@"; }
+~/bin/lovespot-backup.sh manual                 # "OK lovespot-...-manual.dump"
+ls -lt ~/backups | head -3                       # bản manual mới nhất, -rw-------
+dc stop api
+dc exec -T db dropdb -U lovespot --force lovespot
+dc exec -T db createdb -U lovespot lovespot
+dc up -d --no-build                              # migrate chạy lại (SEED_STAGING=false: không seed), rồi api
+dc logs migrate | tail -3                        # "== Xong", không có dòng "staging_seed.sql"
+dc exec -T db psql -U lovespot -d lovespot -tAc "SELECT count(*) FROM places; SELECT count(*) FROM users;"   # 0 và 0
+dc ps api                                        # (healthy)
+```
+
+### Bước 7. Tham số chính sách, sở thích
+
+Database sạch chưa có `accounts.policy_version`, `accounts.policy_url` (thiếu thì Member không hoàn tất hồ sơ được, BR-ACC-02) và các
+sở thích để chọn. **Bạn chọn** phiên bản và URL văn bản chính sách (ví dụ `staging-2` và link văn bản chính sách của nhóm):
+
+```bash
+dc exec -T db psql -U lovespot -d lovespot -v ON_ERROR_STOP=1 \
+  -v policy_version='<phiên bản>' -v policy_url='<URL>' < deploy/staging-real/01-settings.sql
+# In 2 dòng tham số và "số sở thích" = 4. Thiếu -v thì báo "LỖI: thiếu -v ..." và không ghi gì.
+```
+
+### Bước 8. Nạp quán v5, ẩn quán sai tọa độ
+
+Lovespot.Tools chạy trong container `tools` (profile `tools`, không chạy khi up hay deploy), `DOTNET_ENVIRONMENT=Staging`: chỉ nạp
+nguồn `osm`, `prod_r`, `pilot_p` (`backend/src/Lovespot.Tools/appsettings.Staging.json`, BR-PLC-23). File đọc từ `/data` (chính là
+`AI_DATA_HOST_DIR`, chỉ đọc).
+
+```bash
+dc --profile tools build tools                   # lần đầu vài phút (dùng lại cache build của api)
+dc --profile tools run --rm tools import-places /data/postgres_import/places_seed_valid_3030.csv --map scraped --dry-run
+#   == CHẠY THỬ (không ghi gì) ==  Dòng dữ liệu: 3024 (hợp lệ 3024, lỗi 0)  Địa điểm tạo mới: 3024
+dc --profile tools run --rm tools import-places /data/postgres_import/places_seed_valid_3030.csv --map scraped
+#   == ĐÃ NẠP ==  Địa điểm tạo mới: 3024; Danh mục tạo mới: 2; Tag tạo mới: 40
+dc exec -T db psql -U lovespot -d lovespot -v ON_ERROR_STOP=1 < deploy/staging-real/02-hide-places.sql
+#   4 dòng, đều hidden (prod_r_28c98843b807, prod_r_5355560380a0, prod_r_61c9171f634e, prod_r_757ecb714966)
+dc exec -T db psql -U lovespot -d lovespot -tAc "SELECT data_provider, status, count(*) FROM places GROUP BY 1, 2 ORDER BY 1, 2"
+#   osm|active|2149   pilot_p|active|70   prod_r|active|801   prod_r|hidden|4
+```
+
+Quán đã ẩn ở database dev: 10 quán. 6 quán (Foody HCM và 5 quán sai tọa độ trong `data/exclude-venues.json`) đã bị loại khỏi gói v5
+nên không được nạp; 4 quán Quận 2 có tọa độ ở Quận 1 (README mục dữ liệu) ẩn bằng `02-hide-places.sql`, lý do "Tọa độ sai: địa chỉ
+Quận 2, tọa độ ở Quận 1" (như Staff ẩn quán, BR-PLC-16; chưa có Shop nên không có thông báo). Nhật ký ghi người thực hiện `import`.
+Chạy lại hai lệnh nạp: "đã có, bỏ qua: 3024", không tạo trùng. AI_service đọc CSV, không cần khởi động lại.
+
+Diễn tập ngày 23/11/2026 trên database PostgreSQL local sạch (migration, 001, 002, Tools với `DOTNET_ENVIRONMENT=Staging`, ba file
+SQL): đúng các số ở trên; chạy lại không đổi gì.
+
+### Bước 9. Tài khoản Admin, Staff thật
+
+Web quản trị (`admin/`) chưa chạy trên staging và chưa đăng nhập bằng Cognito, nên Admin, Staff tạo bằng script. Với mỗi người:
+
+```bash
+dc exec -T db psql -U lovespot -d lovespot -v ON_ERROR_STOP=1 \
+  -v email='<email>' -v full_name='<Họ tên>' -v role=admin < deploy/staging-real/03-staff-account.sql   # role=staff cho Staff
+#   1 dòng: <email> | admin | active | pending:<email>
+bash scripts/link-cognito-user.sh '<email>'
+#   "Đã tạo tài khoản Cognito ..." (Cognito gửi mật khẩu tạm tới email) rồi "Đã ghi cognito_sub = ..."
+dc exec -T db psql -U lovespot -d lovespot -tAc "SELECT email, role, cognito_sub NOT LIKE 'pending:%' FROM users WHERE role IN ('admin','staff')"
+#   ... | t
+```
+
+Người đó đăng nhập web bằng email và mật khẩu tạm, đổi mật khẩu ở lần đầu. `link-cognito-user.sh` cần AWS CLI và quyền
+`AdminGetUser`, `AdminCreateUser` của role máy (`deploy/cognito-setup.md` mục D, F1).
+
+### Bước 10. Kiểm trên trình duyệt
+
+Vai **Guest** (cửa sổ ẩn danh, mở `PUBLIC_URL`):
+
+- Không còn dải "DEMO – dữ liệu thử" ở cuối trang.
+- Góc Tình Yêu: rút 1 lá, 3 lá, Thần số học; mọi ảnh hiện (DevTools → Network → Img: tất cả 200).
+- Lên lịch trình → "Tìm Quán Phù Hợp": có kết quả; DevTools → Network → `place-suggestions` → Response: `"fallback": false`, lý do
+  từng quán do model viết (không chép nguyên văn review, không lộ tên người viết review). Tạo plan 2–3 chặng từ một quán.
+- Bấm tìm 6 lần trong 1 phút: lần 6 hiện "Bạn thao tác quá nhanh, thử lại sau ít phút." (429 `AI_RATE_LIMITED`).
+
+Vai **Member**: đăng ký bằng email thật → nhập mã 6 số Cognito gửi → đăng nhập → hoàn tất hồ sơ, đồng ý chính sách (phiên bản ở bước
+7) → vào được trang hồ sơ.
+
+### Bước 11. Dọn biến Demo
+
+Khi bước 10 đạt, xóa các biến không còn dùng (compose mới không đọc):
+
+```bash
+cd ~/lovespot && umask 077
+sed -i -E '/^(AUTH_SIGNING_KEY|DEMO_ACCESS_CODE|FAKE_PAYMENT_SECRET|AUTH_MODE|IDENTITY_ADMIN)=/d' .env.staging && chmod 600 .env.staging
+grep -cE '^(AUTH_SIGNING_KEY|DEMO_ACCESS_CODE|FAKE_PAYMENT_SECRET|AUTH_MODE|IDENTITY_ADMIN)=' .env.staging   # 0
+```
+
+Từ lúc này không rollback được về commit trước bản này (compose cũ cần các biến Demo); muốn quay lại thì khôi phục
+`~/env.staging.bak-*` của bước 3 trước khi rollback.
+
+### Sự cố
+
+| Hiện tượng | Xử lý |
+| --- | --- |
+| `api` không lên, log `... chỉ dùng ở Development hoặc Staging bật chế độ Demo` | `.env.staging` hoặc compose còn bản giả; dùng compose của bản này |
+| `api` log `Ai:Client = Http cần Ai:ApiKey` | thiếu `AI_SERVICE_API_KEY` (bước 3) |
+| Gợi ý AI trả 503 `AI_UNAVAILABLE` | `dc ps ai-service`, `dc logs --tail 50 ai-service`; khóa nội bộ hai bên phải giống nhau (cùng một biến) |
+| `fallback: true`, `fallbackReason: "llm_unavailable"` | chưa có khóa hoặc model OpenRouter trong `ai-service` (bước 3, bước 5) |
+| `fallback: true`, `llm_rate_limited` | OpenRouter giới hạn (gói free khoảng 50 request/ngày); chờ, hoặc đổi model trả phí (`OPENROUTER_MODEL`) |
+| `ai-service` bị kill (`dc ps` báo `Exited (137)`) | vượt `mem_limit` 512 MB; báo lại nhóm kèm `docker stats --no-stream` |
+| Ảnh vẫn 403 sau deploy | document trên AWS chưa phải bản mới (bước 1, lệnh kiểm `checkout_tree`) |
