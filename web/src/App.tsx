@@ -9,6 +9,7 @@ import { DetailModal } from './components/restaurant-details/DetailModal';
 import { ItineraryPlanner } from './components/itinerary/ItineraryPlanner';
 import { RouteMapModal } from './components/itinerary/RouteMapModal';
 import { HeroMotionDemo } from './components/demo/HeroMotionDemo';
+import { PolicyPage } from './components/policy/PolicyPage';
 import { AuthPage } from './components/auth/AuthPage';
 import { ProfilePage } from './components/profile/ProfilePage';
 import { OnboardingPage } from './components/auth/OnboardingPage';
@@ -112,6 +113,18 @@ export function App() {
           window.history.pushState({}, '', '/');
         }}
       />
+    );
+  }
+
+  // Trang chính sách (#chinh-sach, BR-ACC-02): đọc được cả khi đang hoàn tất hồ sơ, đồng ý chính sách (link "Đọc toàn văn" mở tab
+  // mới) hoặc tài khoản bị khóa; các trường hợp đó không có thanh điều hướng.
+  const leavePolicy = () => (window.history.length > 1 ? window.history.back() : handleNavigate('home'));
+  if (currentView === 'policy' && (needsProfile || needsConsent || isRestricted)) {
+    return (
+      <>
+        {isDemo && <DemoBanner />}
+        <PolicyPage onBack={leavePolicy} />
+      </>
     );
   }
 
@@ -252,6 +265,8 @@ export function App() {
             onNavigateAuth={() => handleNavigate('auth')}
           />
         )}
+
+        {currentView === 'policy' && <PolicyPage onBack={leavePolicy} />}
 
         {currentView === 'plan' && route.id && (
           <PlanPage

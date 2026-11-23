@@ -1,9 +1,10 @@
 /**
  * Điều hướng của web người dùng theo hash (không dùng router). Một chỗ duy nhất đọc và ghi hash:
- * #home, #places, #place/<id>, #feed, #itinerary, #plan/<id>, #profile, #account, #auth (#login), #register.
+ * #home, #places, #place/<id>, #feed, #itinerary, #plan/<id>, #profile, #account, #auth (#login), #register,
+ * #chinh-sach (điều khoản và chính sách dữ liệu, BR-ACC-02; xem được khi chưa đăng nhập).
  * Hỗ trợ cả ?view=... cũ.
  */
-export type View = 'home' | 'places' | 'place' | 'feed' | 'itinerary' | 'plan' | 'profile' | 'account' | 'auth' | 'love-corner';
+export type View = 'home' | 'places' | 'place' | 'feed' | 'itinerary' | 'plan' | 'profile' | 'account' | 'auth' | 'love-corner' | 'policy';
 
 export interface Route {
   view: View;
@@ -47,6 +48,10 @@ export function parseRoute(): Route {
     case 'love':
     case 'lovecorner':
       return { view: 'love-corner' };
+    case 'chinh-sach':
+    case 'privacy':
+    case 'policy':
+      return { view: 'policy' };
     default:
       return { view: 'home' };
   }
@@ -56,6 +61,7 @@ export function routeHash(route: Route): string {
   if (route.view === 'home') return '';
   if (route.view === 'auth') return route.register ? '#register' : '#auth';
   if (route.view === 'love-corner') return '#love-corner';
+  if (route.view === 'policy') return '#chinh-sach';
   if ((route.view === 'place' || route.view === 'plan') && route.id) return `#${route.view}/${encodeURIComponent(route.id)}`;
   return `#${route.view}`;
 }

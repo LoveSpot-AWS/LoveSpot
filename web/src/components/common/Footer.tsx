@@ -16,7 +16,7 @@ export const Footer: React.FC = () => {
           <div className="flex flex-wrap items-center justify-center md:justify-end gap-x-6 gap-y-2 text-[#7A5E61] font-medium uppercase tracking-wider text-[11px]">
             <a href="#hero" className="hover:text-[#B83E4D] transition-colors py-1">Trang Chủ</a>
             <a href="#itinerary" className="hover:text-[#B83E4D] transition-colors py-1">Lịch Trình Hẹn Hò</a>
-            <a href="#privacy" className="hover:text-[#B83E4D] transition-colors py-1">Quyền Riêng Tư</a>
+            <a href="#chinh-sach" className="hover:text-[#B83E4D] transition-colors py-1">Điều Khoản và Chính Sách</a>
           </div>
           <p className="text-[#7A5E61]/80 text-[11px] tracking-wide mt-2 font-sans">
             © 2026 Lovespot
