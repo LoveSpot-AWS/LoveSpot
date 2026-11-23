@@ -1,35 +1,49 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api, type PageResult } from '../../api/client'
+import { PlaceImagesPanel } from './PlaceImagesPanel'
 
-type PlaceSummary = {
+/** GET /api/admin/places: mọi trạng thái (BR-PLC-15), kể cả quán đang ẩn. */
+type AdminPlace = {
   id: string
   name: string
   address: string
-  lat: number
-  lng: number
   categoryName: string | null
-  priceMin: number | null
-  priceMax: number | null
+  status: 'pending' | 'active' | 'hidden' | 'rejected'
+  images: string[]
 }
 
-// Mẫu gọi API đầu-cuối: GET /api/places (UC-PLC-01).
-// Hàng chờ duyệt địa điểm đề xuất (UC-PLC-05) sẽ thêm ở đây khi có API /api/admin/places.
+const STATUS: Record<AdminPlace['status'], string> = {
+  pending: 'Chờ duyệt',
+  active: 'Đang hiện',
+  hidden: 'Đã ẩn',
+  rejected: 'Bị từ chối',
+}
+
+// UC-PLC-10: tìm quán rồi quản lý ảnh (BR-PLC-24).
 export function PlacesPage() {
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
+  const [selected, setSelected] = useState<AdminPlace | null>(null)
 
   const places = useQuery({
-    queryKey: ['places', q, page],
+    queryKey: ['admin-places', q, page],
     queryFn: () =>
-      api<PageResult<PlaceSummary>>(`/api/places?${new URLSearchParams({ q, page: String(page), pageSize: '20' })}`),
+      api<PageResult<AdminPlace>>(
+        `/api/admin/places?${new URLSearchParams({ ...(q.trim() ? { q: q.trim() } : {}), page: String(page), pageSize: '20' })}`,
+      ),
   })
+
+  if (selected) {
+    return <PlaceImagesPanel place={selected} onBack={() => setSelected(null)} />
+  }
 
   return (
     <section>
       <h1>Địa điểm</h1>
       <input
-        placeholder="Tìm theo tên hoặc địa chỉ"
+        aria-label="Tìm quán"
+        placeholder="Tìm theo tên quán"
         value={q}
         onChange={(e) => {
           setQ(e.target.value)
@@ -46,7 +60,9 @@ export function PlacesPage() {
                 <th>Tên</th>
                 <th>Địa chỉ</th>
                 <th>Danh mục</th>
-                <th>Giá (đ)</th>
+                <th>Trạng thái</th>
+                <th>Ảnh</th>
+                <th />
               </tr>
             </thead>
             <tbody>
@@ -55,13 +71,19 @@ export function PlacesPage() {
                   <td>{p.name}</td>
                   <td>{p.address}</td>
                   <td>{p.categoryName ?? '—'}</td>
-                  <td>{p.priceMin != null ? `${p.priceMin.toLocaleString('vi-VN')}–${(p.priceMax ?? p.priceMin).toLocaleString('vi-VN')}` : '—'}</td>
+                  <td>{STATUS[p.status]}</td>
+                  <td>{p.images.length > 0 ? `${p.images.length} ảnh` : <span className="muted">Chưa có</span>}</td>
+                  <td>
+                    <button type="button" onClick={() => setSelected(p)} aria-label={`Quản lý ảnh ${p.name}`}>
+                      Quản lý ảnh
+                    </button>
+                  </td>
                 </tr>
               ))}
               {places.data.items.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="muted">
-                    Chưa có địa điểm nào.
+                  <td colSpan={6} className="muted">
+                    Không có quán nào.
                   </td>
                 </tr>
               )}

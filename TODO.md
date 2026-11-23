@@ -4,7 +4,7 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 
 ## Khi làm FE (sau khi xong 10 module backend)
 
-- [ ] `web/` và `admin/`: đăng nhập thử gửi `{sub, email}` tới `POST /api/dev/token` (ví dụ `dev-admin`, `dev-staff`, một member thử) thay cho `{userId, role}`.
+- [x] `web/` và `admin/`: đăng nhập thử gửi `{sub, email}` tới `POST /api/dev/token` (ví dụ `dev-admin`, `dev-staff`, một member thử) thay cho `{userId, role}`.
 - [ ] Vai trò và trạng thái đọc từ `GET /api/me` (web) và `GET /api/admin/me` (admin), không đọc từ token.
 - [ ] Web người dùng: sau mỗi lần đăng nhập gọi `POST /api/me/sign-in`; `profileCompleted: false` thì chuyển tới màn hình hoàn tất hồ sơ (`POST /api/me/profile`).
 - [ ] Xử lý mã lỗi 403 theo `code`: `ACC_PROFILE_REQUIRED` (hoàn tất hồ sơ), `ACC_DEACTIVATED` (đăng nhập lại để mở), `ACC_RESTRICTED` (màn hình giới hạn, BR-MOD-09),
@@ -28,9 +28,10 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
   `docs/deploy-staging.md` mục 12 bước 7. Admin, Staff đầu tiên của staging: `03-staff-account.sql` + `scripts/link-cognito-user.sh`.
 - [ ] Chính sách bản sau (sau `staging-1`): ghi Unsplash là nơi tải ảnh minh họa (trình duyệt gửi IP tới Unsplash khi xem ảnh;
   ảnh hotlink từ `images.unsplash.com`, `web/src/data/placeholder-photos.json`). Đổi nội dung thì tăng `accounts.policy_version`.
-- [ ] Web quản trị `admin/` trên staging (nhánh riêng, làm SAU khi staging chạy thật ổn định; chưa bắt đầu, 23/11/2026): đăng nhập
+- [x] Web quản trị `admin/` trên staging (nhánh riêng, làm SAU khi staging chạy thật ổn định; chưa bắt đầu, 23/11/2026): đăng nhập
   bằng Cognito (như `web/`: hỏi `GET /api/auth/config`, Amplify) thay cho `POST /api/dev/token`; build `admin/` thành image, phục vụ
-  `/admin` qua Caddy (`deploy/Caddyfile`, compose staging). Hiện Admin, Staff staging chỉ dùng được API.
+  `/admin` qua Caddy (`deploy/Caddyfile`, compose staging). Hiện Admin, Staff staging chỉ dùng được API. Xong ở nhánh
+  `feature/admin-staging-images` (`docs/deploy-staging.md` mục 13); các màn khác của web quản trị vẫn là trang giữ chỗ.
 
 ## AI trong backend (module AiPlans)
 
@@ -120,6 +121,15 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
 
 ## Khi chốt nơi lưu ảnh (S3)
 
+Ảnh quán đã dùng S3 + CloudFront, presigned PUT (BR-PLC-24, UC-PLC-10, 23/11/2026). Còn lại:
+
+- [ ] Cần chủ dự án chốt: Member đề xuất quán (`POST /api/place-proposals`) vẫn nhận `imageUrls` (URL bất kỳ, không xác nhận quyền sử dụng
+  ảnh), trái với BR-PLC-24 (chỉ Staff, Admin, Shop tải ảnh, lưu trong kho của Lovespot). Sửa quán (Staff, Shop) đã chặn `imageUrls`.
+- [ ] Dọn object mồ côi trong bucket ảnh: xin link tải lên mà không xác nhận, hoặc xóa object lỗi sau khi đã xóa dòng `place_images`.
+  Gợi ý: lifecycle rule hoặc việc định kỳ so `places/*` với `place_images`.
+- [ ] Màn quản lý ảnh cho Shop trên web người dùng (API `/api/shop/place/images` đã có).
+- [ ] Ảnh đã xóa còn trong cache CloudFront tới khi hết hạn; cần thì gọi invalidation khi xóa.
+- [ ] Kho ảnh giả của Development giữ ảnh trong bộ nhớ: khởi động lại API thì ảnh đã tải mất (dòng `place_images` vẫn còn).
 - [ ] BR-MSG-13: gửi ảnh trong tin nhắn (phase 1 chỉ có chữ).
 - [ ] Ảnh bài đăng: hiện nhận URL (tối đa 10), giống đề xuất địa điểm; đổi sang tải lên S3.
 

@@ -11,6 +11,7 @@ const pages: Record<string, ComponentType> = {
   '/places': PlacesPage,
 }
 
+// Phục vụ dưới /admin (Caddy chuyển /admin* sang image admin; vite base '/admin/').
 export const router = createBrowserRouter([
   { path: '/login', Component: LoginPage },
   {
@@ -24,4 +25,4 @@ export const router = createBrowserRouter([
       })),
     ],
   },
-])
+], { basename: '/admin' })

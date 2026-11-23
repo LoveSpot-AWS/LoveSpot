@@ -77,6 +77,12 @@ services:
       # Chỉ tin X-Forwarded-For từ Caddy (IP cố định bên dưới); header do người ngoài tự gửi bị bỏ qua.
       ForwardedHeaders__KnownProxies__0: 172.30.0.10
       Cors__AllowedOrigins__0: ${PUBLIC_URL}
+      # Kho ảnh quán (BR-PLC-24, docs/deploy-staging.md mục 13): S3 riêng tư, credential từ role của máy (chỉ PutObject,
+      # GetObject, DeleteObject trên places/*); người xem đọc ảnh qua CloudFront (MEDIA_BASE_URL).
+      Media__Storage: S3
+      Media__Bucket: ${MEDIA_BUCKET:?Đặt MEDIA_BUCKET (docs/deploy-staging.md mục 13)}
+      Media__Region: ${MEDIA_REGION:?Đặt MEDIA_REGION}
+      Media__BaseUrl: ${MEDIA_BASE_URL:?Đặt MEDIA_BASE_URL (https://<id>.cloudfront.net)}
     expose:
       - "8080"
 
@@ -131,12 +137,23 @@ services:
     expose:
       - "80"
 
+  # Web quản trị (Staff, Admin; UC-PLC-10 và các màn quản trị): image nginx riêng, Caddy chuyển /admin, /admin/… sang đây.
+  # Cùng origin với web người dùng nên dùng chung CSP, Cognito pool, API; không cần CORS.
+  admin:
+    image: lovespot-staging-admin:${DEPLOY_SHA:-manual}
+    build:
+      context: ./admin
+    restart: unless-stopped
+    expose:
+      - "80"
+
   caddy:
     image: caddy:2
     restart: unless-stopped
     depends_on:
       - api
       - web
+      - admin
     ports:
       - "80:80"
       - "443:443"
@@ -145,6 +162,9 @@ services:
         ipv4_address: 172.30.0.10
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      # CSP (deploy/Caddyfile): ảnh quán qua CloudFront, web quản trị PUT ảnh thẳng lên bucket.
+      MEDIA_BASE_URL: ${MEDIA_BASE_URL:?Đặt MEDIA_BASE_URL}
+      MEDIA_UPLOAD_ORIGIN: https://${MEDIA_BUCKET:?Đặt MEDIA_BUCKET}.s3.${MEDIA_REGION:?Đặt MEDIA_REGION}.amazonaws.com
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

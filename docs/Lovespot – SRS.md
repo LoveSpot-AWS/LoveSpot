@@ -109,6 +109,7 @@ Báo cáo tin nhắn đi qua UC-MOD-01. Cách Staff xem tin bị báo cáo (ch�
 | UC-PLC-07 | Duyệt Shop | Admin | Xem hồ sơ → duyệt (`approved`) hoặc từ chối (`rejected`) | Duyệt rồi quán mới nhận đặt chỗ và được nhắc tên | BR-PLC-03, BR-PLC-05, BR-SOC-05 |
 | UC-PLC-08 | Cấu hình cọc | Shop | Bật hoặc tắt cọc; chọn cố định mỗi đơn hoặc theo số người; nhập mức tiền | Bật là áp dụng mọi ngày; đổi cấu hình không ảnh hưởng đơn đã đặt | BR-BKG-02, BR-BKG-03 |
 | UC-PLC-09 | Nạp dữ liệu địa điểm | Admin | Chạy nạp bộ dữ liệu đã thu thập → thêm mới hoặc cập nhật theo mã gốc của nguồn | Nạp lại không tạo trùng; luồng chi tiết và danh sách trường dữ liệu chưa chốt | BR-PLC-01 |
+| UC-PLC-10 | Quản lý ảnh quán | Staff, Admin, Shop | Mở quán (Staff, Admin trên web quản trị; Shop với quán của mình) → tải ảnh lên, xác nhận có quyền sử dụng ảnh → sắp xếp, chọn ảnh đại diện, xóa ảnh → ảnh hiện ngay ở trang quán | Tối đa 10 ảnh mỗi quán, JPG/PNG/WebP ≤ 5 MB; không dùng ảnh có bản quyền của nguồn khác; quán chưa có ảnh hiện ảnh minh họa có ghi chú; quán có ảnh thật được ưu tiên ở quán nổi bật; có nhật ký | BR-PLC-15, BR-PLC-20, BR-PLC-24 |
 
 Báo cáo địa điểm sai thông tin đi qua UC-MOD-01; Staff sửa hoặc ẩn địa điểm, không xử phạt ai (BR-MOD-02).
 

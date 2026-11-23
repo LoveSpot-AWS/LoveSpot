@@ -1,4 +1,4 @@
-# Reverse proxy cho staging: một domain (hoặc IP), / → web, /api và /hubs → API.
+# Reverse proxy cho staging: một domain (hoặc IP), / → web, /admin → web quản trị, /api và /hubs → API.
 # SITE_ADDRESS:
 #   - Có domain hoặc dùng <ip>.sslip.io: Caddy tự lấy và gia hạn chứng chỉ HTTPS (Let's Encrypt), cần mở cổng 80 và 443.
 #   - Chỉ HTTP qua IP: đặt SITE_ADDRESS=:80.
@@ -15,6 +15,12 @@
 	# /health của API, để kiểm tra từ bên ngoài.
 	handle /health {
 		reverse_proxy api:8080
+	}
+
+	# Web quản trị (Staff, Admin; image admin riêng, build với base /admin/). Chỉ đúng /admin và /admin/…, không bắt /administrator.
+	@admin path /admin /admin/*
+	handle @admin {
+		reverse_proxy admin:80
 	}
 
 	# Web tĩnh.
@@ -36,10 +42,14 @@
 		#   Unsplash, ô bản đồ (tile.openstreetmap.fr, server.arcgisonline.com), ảnh poster video. Có S3 thì thu hẹp lại.
 		#   images.unsplash.com ghi riêng: ảnh minh họa theo danh mục cho quán chưa có ảnh (hotlink, web/src/data/placeholder-photos.json);
 		#   phải giữ khi bỏ https: chung.
+		#   {$MEDIA_BASE_URL}: CloudFront của kho ảnh quán (BR-PLC-24), lấy từ biến MEDIA_BASE_URL của compose; trống thì bỏ qua.
 		# - media-src: video nền trang chủ (assets.mixkit.co).
 		# - connect-src: API, SignalR cùng origin và Cognito user pool ap-southeast-1 (Amplify, SRP); đổi region của pool thì sửa
 		#   ở đây. Không có cognito-identity: web không dùng identity pool.
+		#   {$MEDIA_UPLOAD_ORIGIN}: bucket S3 của kho ảnh, web quản trị PUT ảnh thẳng lên bằng presigned URL (compose dựng từ
+		#   MEDIA_BUCKET, MEDIA_REGION).
+		# Biến {$...} được Caddy thay lúc đọc file; compose đổi giá trị thì container caddy được tạo lại và đọc lại file này.
 		# Deploy không tự khởi động lại Caddy: sau khi sửa file này phải kiểm cú pháp rồi restart (docs/deploy-staging.md mục 11).
-		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://images.unsplash.com https:; media-src 'self' https://assets.mixkit.co; connect-src 'self' https://cognito-idp.ap-southeast-1.amazonaws.com; worker-src 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://images.unsplash.com {$MEDIA_BASE_URL} https:; media-src 'self' https://assets.mixkit.co; connect-src 'self' https://cognito-idp.ap-southeast-1.amazonaws.com {$MEDIA_UPLOAD_ORIGIN}; worker-src 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
 	}
 }

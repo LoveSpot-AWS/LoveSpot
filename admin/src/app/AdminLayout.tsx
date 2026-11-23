@@ -34,7 +34,7 @@ export function AdminLayout() {
         </nav>
         <div className="sidebar-foot">
           <span>{me.role === 'admin' ? 'Admin' : 'Staff'}</span>
-          <button type="button" onClick={signOut}>
+          <button type="button" onClick={() => void signOut()}>
             Đăng xuất
           </button>
         </div>

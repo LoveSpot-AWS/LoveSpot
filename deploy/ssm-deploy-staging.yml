@@ -42,7 +42,7 @@ mainSteps:
           LOGDIR=/home/ubuntu/deploy-logs
           HISTORY=/home/ubuntu/deploy-history
           KEEP_IMAGES=3
-          SERVICES="migrate api web ai-service tools"
+          SERVICES="migrate api web ai-service tools admin"
 
           mkdir -p "$LOGDIR" && chmod 700 "$LOGDIR"
           LOG="$LOGDIR/deploy-$(date -u +%Y%m%dT%H%M%SZ)-${SHA:0:7}.log"
@@ -99,9 +99,10 @@ mainSteps:
             chmod 600 .env.staging
           }
 
-          health_services() { # api, web; thêm ai-service nếu compose của commit đang checkout có (commit cũ thì không)
-            local list="api web"
-            dc config --services 2>/dev/null | grep -qx ai-service && list="$list ai-service"
+          health_services() { # api, web; thêm ai-service, admin nếu compose của commit đang checkout có (commit cũ thì không)
+            local list="api web" all s
+            all="$(dc config --services 2>/dev/null)"
+            for s in ai-service admin; do grep -qx "$s" <<< "$all" && list="$list $s"; done
             echo "$list"
           }
 

@@ -49,7 +49,7 @@ if (DemoMode.Validate(builder.Environment.EnvironmentName, DemoMode.Enabled(buil
 }
 
 var fakesAllowed = DemoMode.FakesAllowed(builder.Environment, builder.Configuration);
-foreach (var (key, fake) in new[] { ("Ai:Client", "Fake"), ("Payments:Gateway", "Fake"), ("Identity:Admin", "Fake") })
+foreach (var (key, fake) in new[] { ("Ai:Client", "Fake"), ("Payments:Gateway", "Fake"), ("Identity:Admin", "Fake"), ("Media:Storage", "Fake") })
 {
     if (string.Equals(builder.Configuration[key], fake, StringComparison.OrdinalIgnoreCase) && !fakesAllowed)
     {

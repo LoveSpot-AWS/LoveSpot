@@ -12,16 +12,11 @@ export class ApiError extends Error {
   }
 }
 
-// Access token giữ trong bộ nhớ (không localStorage). Refresh token sẽ nằm trong cookie HttpOnly
-// khi module Accounts có luồng đăng nhập thật.
-let accessToken: string | null = null
+// Nơi lấy token: Cognito (Amplify giữ token, tự làm mới) hoặc token dev giữ trong bộ nhớ (không localStorage).
+let tokenProvider: (() => Promise<string | null>) | null = null
 
-export function setAccessToken(token: string | null) {
-  accessToken = token
-}
-
-export function getAccessToken() {
-  return accessToken
+export function setTokenProvider(provider: (() => Promise<string | null>) | null) {
+  tokenProvider = provider
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -30,11 +25,12 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
-  if (accessToken) {
-    headers.set('Authorization', `Bearer ${accessToken}`)
+  const token = tokenProvider ? await tokenProvider() : null
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`)
   }
 
-  const response = await fetch(path, { ...init, headers, credentials: 'include' })
+  const response = await fetch(path, { ...init, headers })
 
   if (!response.ok) {
     let code = `HTTP_${response.status}`
@@ -42,7 +38,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     try {
       const problem = await response.json()
       code = problem.code ?? code
-      message = problem.title ?? message
+      // Lỗi kiểm tra dữ liệu: câu báo nằm trong errors (theo trường); lỗi nghiệp vụ: title.
+      const firstError = problem.errors ? (Object.values(problem.errors) as string[][]).flat()[0] : undefined
+      message = firstError ?? problem.title ?? message
     } catch {
       // Phản hồi không phải JSON.
     }
@@ -52,7 +50,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (response.status === 204) {
     return undefined as T
   }
-  return (await response.json()) as T
+  const text = await response.text()
+  return (text ? JSON.parse(text) : undefined) as T
 }
 
 export type PageResult<T> = {

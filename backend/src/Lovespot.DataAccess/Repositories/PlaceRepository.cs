@@ -41,6 +41,14 @@ public interface IPlaceRepository
 
     Task<IReadOnlyList<PlaceImage>> GetImagesAsync(Guid placeId, CancellationToken ct);
 
+    /// <summary>Ảnh của địa điểm (có theo dõi thay đổi, để đổi thứ tự hoặc xóa), theo sort_order.</summary>
+    Task<List<PlaceImage>> GetImagesForUpdateAsync(Guid placeId, CancellationToken ct);
+
+    /// <summary>Đã có dòng place_images với url này (key ảnh đã xác nhận rồi).</summary>
+    Task<bool> ImageUrlExistsAsync(string url, CancellationToken ct);
+
+    void RemoveImage(PlaceImage image);
+
     Task<IReadOnlyList<Tag>> GetTagsAsync(Guid placeId, CancellationToken ct);
 
     /// <summary>Địa điểm do người dùng này đề xuất (không tính địa điểm nạp từ bộ dữ liệu), mới nhất trước.</summary>
@@ -96,12 +104,16 @@ public interface IPlaceRepository
 
     /// <summary>
     /// Địa điểm active có hoạt động từ <paramref name="since"/>: điểm = số lượt lưu + số review tốt (rating ≥ <paramref name="goodRating"/>,
-    /// đang hiển thị, tác giả hợp lệ). Chỉ địa điểm có điểm > 0, điểm cao trước, kèm Category.
+    /// đang hiển thị, tác giả hợp lệ). Chỉ địa điểm có điểm > 0; địa điểm có ảnh thật trước (BR-PLC-20, BR-PLC-24), rồi điểm cao
+    /// trước, kèm Category.
     /// </summary>
     Task<IReadOnlyList<(Place Place, int Score)>> GetMostActiveAsync(
         DateTime since, int goodRating, IReadOnlyCollection<UserStatus> authorStatuses, int take, CancellationToken ct);
 
-    /// <summary>Địa điểm active mới cập nhật nhất (updated_at, không có thì created_at), trừ các id cho trước, kèm Category.</summary>
+    /// <summary>
+    /// Địa điểm active, trừ các id cho trước, kèm Category: có ảnh thật trước (BR-PLC-20, BR-PLC-24), rồi mới cập nhật nhất
+    /// (updated_at, không có thì created_at).
+    /// </summary>
     Task<IReadOnlyList<Place>> GetRecentlyUpdatedAsync(IReadOnlyCollection<Guid> excludeIds, int take, CancellationToken ct);
 
     /// <summary>Ảnh đầu tiên (sort_order nhỏ nhất) của từng địa điểm có ảnh.</summary>
@@ -170,8 +182,15 @@ public sealed class PlaceRepository(AppDbContext db) : IPlaceRepository
     public async Task<IReadOnlyList<PlaceImage>> GetImagesAsync(Guid placeId, CancellationToken ct) =>
         await db.PlaceImages.AsNoTracking()
             .Where(i => i.PlaceId == placeId)
-            .OrderBy(i => i.SortOrder)
+            .OrderBy(i => i.SortOrder).ThenBy(i => i.Id)
             .ToListAsync(ct);
+
+    public Task<List<PlaceImage>> GetImagesForUpdateAsync(Guid placeId, CancellationToken ct) =>
+        db.PlaceImages.Where(i => i.PlaceId == placeId).OrderBy(i => i.SortOrder).ThenBy(i => i.Id).ToListAsync(ct);
+
+    public Task<bool> ImageUrlExistsAsync(string url, CancellationToken ct) => db.PlaceImages.AnyAsync(i => i.Url == url, ct);
+
+    public void RemoveImage(PlaceImage image) => db.PlaceImages.Remove(image);
 
     public async Task<IReadOnlyList<Tag>> GetTagsAsync(Guid placeId, CancellationToken ct) =>
         await db.PlaceTags.AsNoTracking()
@@ -303,7 +322,8 @@ public sealed class PlaceRepository(AppDbContext db) : IPlaceRepository
             .Select(g => new { PlaceId = g.Key, Score = g.Count() })
             .Join(db.Places.AsNoTracking().Include(p => p.Category).Where(p => p.Status == PlaceStatus.Active),
                 s => s.PlaceId, p => p.Id, (s, p) => new { Place = p, s.Score })
-            .OrderByDescending(x => x.Score).ThenBy(x => x.Place.Name)
+            .OrderByDescending(x => db.PlaceImages.Any(i => i.PlaceId == x.Place.Id))
+            .ThenByDescending(x => x.Score).ThenBy(x => x.Place.Name)
             .Take(take)
             .ToListAsync(ct);
         return scored.Select(x => (x.Place, x.Score)).ToList();
@@ -312,7 +332,8 @@ public sealed class PlaceRepository(AppDbContext db) : IPlaceRepository
     public async Task<IReadOnlyList<Place>> GetRecentlyUpdatedAsync(IReadOnlyCollection<Guid> excludeIds, int take, CancellationToken ct) =>
         await db.Places.AsNoTracking().Include(p => p.Category)
             .Where(p => p.Status == PlaceStatus.Active && !excludeIds.Contains(p.Id))
-            .OrderByDescending(p => p.UpdatedAt ?? p.CreatedAt).ThenBy(p => p.Id)
+            .OrderByDescending(p => db.PlaceImages.Any(i => i.PlaceId == p.Id))
+            .ThenByDescending(p => p.UpdatedAt ?? p.CreatedAt).ThenBy(p => p.Id)
             .Take(take)
             .ToListAsync(ct);
 

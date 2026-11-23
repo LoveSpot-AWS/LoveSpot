@@ -113,7 +113,8 @@ public sealed class PlaceService(
     IUnitOfWork unitOfWork,
     IValidator<ListPlacesQuery> validator,
     IValidator<PageQuery> pageValidator,
-    TimeProvider clock) : IPlaceService
+    TimeProvider clock,
+    MediaUrls urls) : IPlaceService
 {
     public async Task<PageResult<PlaceSummaryDto>> ListAsync(ListPlacesQuery query, CancellationToken ct)
     {
@@ -147,7 +148,7 @@ public sealed class PlaceService(
         return new PlaceDetailDto(
             place.Id, place.Name, place.Address, place.Lat, place.Lng, place.CategoryId,
             place.Category?.Name, place.PriceMin, place.PriceMax, place.Phone, Json.Parse(place.OpenHours),
-            images.Select(i => i.Url).ToList(),
+            images.Select(i => urls.Resolve(i.Url)).ToList(),
             tags.Select(t => new TagDto(t.Id, t.Name)).ToList(),
             shop is null ? null : new PlaceShopDto(shop.Id, shop.BusinessName),
             Bookable: shop is not null,
@@ -220,7 +221,8 @@ public sealed class PlaceService(
 
     /// <summary>
     /// BR-PLC-20: quán nổi bật ở trang chủ theo hoạt động 30 ngày gần nhất: điểm = số lượt lưu + số review tốt (từ 4 sao, đang
-    /// hiển thị); điểm cao trước. Chưa đủ số lượng thì thêm quán mới cập nhật. Chỉ địa điểm active.
+    /// hiển thị); điểm cao trước. Chưa đủ số lượng thì thêm quán mới cập nhật. Chỉ địa điểm active. Từ 23/11/2026: trong mỗi
+    /// nhóm (quán có hoạt động, rồi quán mới cập nhật), quán có ảnh thật (BR-PLC-24) xếp trước quán chỉ có ảnh minh họa.
     /// </summary>
     public async Task<IReadOnlyList<PlaceSummaryDto>> FeaturedAsync(int limit, CancellationToken ct)
     {
@@ -249,7 +251,7 @@ public sealed class PlaceService(
         return rows.Select(p => new PlaceSummaryDto(
             p.Id, p.Name, p.Address, p.Lat, p.Lng, p.Category?.Name, p.PriceMin, p.PriceMax,
             stats.TryGetValue(p.Id, out var s) ? s.Average : null, stats.TryGetValue(p.Id, out var c) ? c.Count : 0,
-            images.GetValueOrDefault(p.Id))).ToList();
+            urls.ResolveOrNull(images.GetValueOrDefault(p.Id)))).ToList();
     }
 
     internal static PlaceSummaryDto ToSummary(Place p) =>

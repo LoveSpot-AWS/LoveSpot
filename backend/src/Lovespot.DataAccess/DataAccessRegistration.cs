@@ -1,5 +1,6 @@
 using Amazon;
 using Amazon.CognitoIdentityProvider;
+using Amazon.S3;
 using Lovespot.DataAccess.External;
 using Lovespot.DataAccess.Locking;
 using Lovespot.DataAccess.Persistence;
@@ -108,6 +109,30 @@ public static class DataAccessRegistration
 
         services.AddScoped<IAdminRepository, AdminRepository>();
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
+
+        // Kho ảnh quán (BR-PLC-24): Media:Storage = S3 (Media:Bucket, Media:Region; credential từ role của máy qua IMDSv2) hoặc
+        // Fake (chỉ Development hoặc Staging bật Demo; lớp API kiểm tra môi trường). Chưa cấu hình thì tải ảnh báo lỗi.
+        var media = configuration.GetSection(MediaOptions.Section).Get<MediaOptions>() ?? new MediaOptions();
+        services.AddSingleton(media);
+        if (string.Equals(media.Storage, "S3", StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(media.Bucket) || string.IsNullOrWhiteSpace(media.Region))
+            {
+                throw new InvalidOperationException("Media:Storage = S3 cần Media:Bucket và Media:Region.");
+            }
+
+            services.AddSingleton<IAmazonS3>(_ => new AmazonS3Client(S3MediaStorage.ClientConfig(media.Region)));
+            services.AddSingleton<IMediaStorage, S3MediaStorage>();
+        }
+        else if (string.Equals(media.Storage, "Fake", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<FakeMediaStorage>();
+            services.AddSingleton<IMediaStorage>(sp => sp.GetRequiredService<FakeMediaStorage>());
+        }
+        else
+        {
+            services.AddSingleton<IMediaStorage, NotConfiguredMediaStorage>();
+        }
 
         return services;
     }
