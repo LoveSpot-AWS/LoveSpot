@@ -40,6 +40,7 @@ public sealed class MessagingService(
     IExclusiveLock locks,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
+    Lovespot.Business.Places.MediaUrls urls,
     IValidator<ListConversationsQuery> listConversationsValidator,
     IValidator<ListMessagesQuery> listMessagesValidator,
     IValidator<StartDirectConversationRequest> startDirectValidator,
@@ -567,7 +568,7 @@ public sealed class MessagingService(
     }
 
     /// <summary>BR-MSG-04: tin do tài khoản Shop gửi hiện dưới tên và ảnh của quán.</summary>
-    private static MessageDto ToMessageDto(Context context, Conversation c, Message m)
+    private MessageDto ToMessageDto(Context context, Conversation c, Message m)
     {
         var sender = c.Type == ConversationType.Shop && m.SenderId != c.User1Id
                      && context.Shops.TryGetValue(c.ShopId!.Value, out var card)
@@ -581,8 +582,8 @@ public sealed class MessagingService(
 
     private static ParticipantDto UserParticipant(User u) => new("user", u.Id, u.Id, u.FullName, u.AvatarUrl);
 
-    private static ParticipantDto ShopParticipant(ShopCard s) =>
-        new("shop", s.ShopId, s.OwnerUserId, s.BusinessName, s.ImageUrl);
+    private ParticipantDto ShopParticipant(ShopCard s) =>
+        new("shop", s.ShopId, s.OwnerUserId, s.BusinessName, urls.ResolveOrNull(s.ImageUrl));
 
     /// <summary>Tạo cuộc trò chuyện; hai request mở cùng lúc thì unique index chặn bản sau, trả cuộc trò chuyện đã có.</summary>
     private async Task<ConversationDto> CreateAsync(

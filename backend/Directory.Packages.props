@@ -2,6 +2,7 @@
   <!-- Phiên bản gói quản lý tập trung. Giữ nhánh 10.0.x; nâng bản vá khi có cảnh báo lỗ hổng. EF Core Relational ghim cùng bản với Design để mọi project dùng chung một phiên bản EF. -->
   <ItemGroup>
     <PackageVersion Include="AWSSDK.CognitoIdentityProvider" Version="4.1.1" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.14" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />

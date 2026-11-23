@@ -98,6 +98,10 @@ public static class BusinessRegistration
         services.AddScoped<IDevModerationTools, DevModerationTools>();
 
         services.AddScoped<IPlaceEditService, PlaceEditService>();
+        // UC-PLC-10, BR-PLC-24: ảnh quán trong kho ảnh (S3 + CloudFront), URL hiển thị ghép Media:BaseUrl.
+        services.AddScoped<IPlaceImageService, PlaceImageService>();
+        services.AddSingleton<MediaUrls>();
+        services.AddSingleton<IDevMediaStore, DevMediaStore>();
         services.AddScoped<IPlaceImportService, PlaceImportService>();
         services.AddScoped<SettingValidator>();
         services.AddScoped<ISettingsService, SettingsService>();

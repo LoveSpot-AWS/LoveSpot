@@ -34,7 +34,7 @@ public sealed record AdminPlacesQuery(string? Status, string? Q, int Page = 1, i
 
 /// <summary>
 /// Staff, Admin sửa địa điểm (BR-PLC-15). Trường để trống (null) thì giữ nguyên. Phone, OpenHours gửi chuỗi rỗng hoặc
-/// JSON null để xóa. TagIds, ImageUrls gửi thì thay toàn bộ danh sách.
+/// JSON null để xóa. TagIds gửi thì thay toàn bộ danh sách. ImageUrls phải để trống: ảnh đi qua chức năng quản lý ảnh (BR-PLC-24).
 /// </summary>
 /// <param name="Status">"active" (hiện) hoặc "hidden" (ẩn). Địa điểm đang chờ duyệt, bị từ chối đi qua luồng duyệt đề xuất.</param>
 /// <param name="HiddenReason">Bắt buộc khi Status = "hidden": Shop của quán nhận thông báo kèm lý do (BR-PLC-16).</param>
@@ -58,6 +58,12 @@ public sealed record UpdateShopPlaceRequest(JsonElement? OpenHours, string? Phon
 
 internal static class PlaceFieldRules
 {
+    /// <summary>
+    /// BR-PLC-24 (23/11/2026): ảnh quán chỉ thêm qua chức năng quản lý ảnh (tải lên kho ảnh, xác nhận quyền sử dụng ảnh); không
+    /// nhận danh sách URL trong yêu cầu sửa quán nữa.
+    /// </summary>
+    public const string ImagesViaUpload = "Ảnh quán tải lên qua chức năng quản lý ảnh (BR-PLC-24), không gửi kèm khi sửa quán.";
+
     public static bool IsHttpUrl(string? u) =>
         Uri.TryCreate(u, UriKind.Absolute, out var uri) && (uri.Scheme == "https" || uri.Scheme == "http");
 
@@ -94,9 +100,7 @@ public sealed class UpdatePlaceRequestValidator : AbstractValidator<UpdatePlaceR
         RuleFor(x => x.OpenHours).Must(PlaceFieldRules.IsObjectOrNull).WithMessage("Giờ mở cửa phải là một JSON object.");
         RuleFor(x => x.TagIds).Must(ids => ids!.Distinct().Count() == ids!.Count && ids!.Count <= 20)
             .When(x => x.TagIds is not null).WithMessage("Tag bị trùng hoặc quá 20 tag.");
-        RuleFor(x => x.ImageUrls!.Count).LessThanOrEqualTo(10).When(x => x.ImageUrls is not null);
-        RuleForEach(x => x.ImageUrls).NotEmpty().MaximumLength(500).Must(PlaceFieldRules.IsHttpUrl)
-            .WithMessage("Ảnh phải là URL http hoặc https.");
+        RuleFor(x => x.ImageUrls).Null().WithMessage(PlaceFieldRules.ImagesViaUpload);
         RuleFor(x => x.Status).Must(s => s is null or "active" or "hidden")
             .WithMessage("Chỉ đổi được giữa active (hiện) và hidden (ẩn).");
         RuleFor(x => x.HiddenReason).Must(r => !string.IsNullOrWhiteSpace(r)).When(x => x.Status == "hidden")
@@ -111,9 +115,7 @@ public sealed class UpdateShopPlaceRequestValidator : AbstractValidator<UpdateSh
     {
         RuleFor(x => x.Phone).MaximumLength(20);
         RuleFor(x => x.OpenHours).Must(PlaceFieldRules.IsObjectOrNull).WithMessage("Giờ mở cửa phải là một JSON object.");
-        RuleFor(x => x.ImageUrls!.Count).LessThanOrEqualTo(10).When(x => x.ImageUrls is not null);
-        RuleForEach(x => x.ImageUrls).NotEmpty().MaximumLength(500).Must(PlaceFieldRules.IsHttpUrl)
-            .WithMessage("Ảnh phải là URL http hoặc https.");
+        RuleFor(x => x.ImageUrls).Null().WithMessage(PlaceFieldRules.ImagesViaUpload);
     }
 }
 
@@ -140,7 +142,8 @@ public sealed class PlaceEditService(
     IUnitOfWork unitOfWork,
     IValidator<AdminPlacesQuery> queryValidator,
     IValidator<UpdatePlaceRequest> updateValidator,
-    IValidator<UpdateShopPlaceRequest> shopValidator) : IPlaceEditService
+    IValidator<UpdateShopPlaceRequest> shopValidator,
+    MediaUrls urls) : IPlaceEditService
 {
     public async Task<PageResult<AdminPlaceDto>> ListAsync(AdminPlacesQuery query, CancellationToken ct)
     {
@@ -202,7 +205,6 @@ public sealed class PlaceEditService(
 
         ApplyContact(place, request.OpenHours, request.Phone);
         if (request.TagIds is not null) await places.ReplaceTagsAsync(id, request.TagIds.ToList(), ct);
-        if (request.ImageUrls is not null) await places.ReplaceImagesAsync(id, request.ImageUrls, ct);
 
         await unitOfWork.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
@@ -219,7 +221,6 @@ public sealed class PlaceEditService(
 
         var place = await places.GetForUpdateAsync(shop.PlaceId, ct) ?? throw PlaceService.NotFound();
         ApplyContact(place, request.OpenHours, request.Phone);
-        if (request.ImageUrls is not null) await places.ReplaceImagesAsync(place.Id, request.ImageUrls, ct);
 
         await unitOfWork.SaveChangesAsync(ct);
         return await GetAsync(place.Id, ct);
@@ -280,7 +281,7 @@ public sealed class PlaceEditService(
         return new AdminPlaceDto(
             p.Id, p.Name, p.Address, p.Lat, p.Lng, p.CategoryId, p.Category?.Name, p.PriceMin, p.PriceMax, p.Phone,
             Json.Parse(p.OpenHours), Naming.ToSnakeCase(p.Status.ToString()), Naming.ToSnakeCase(p.Source.ToString()),
-            images.Select(i => i.Url).ToList(), tags.Select(t => new TagDto(t.Id, t.Name)).ToList(),
+            images.Select(i => urls.Resolve(i.Url)).ToList(), tags.Select(t => new TagDto(t.Id, t.Name)).ToList(),
             shop is null ? null : new PlaceShopDto(shop.Id, shop.BusinessName),
             p.Status is PlaceStatus.Hidden or PlaceStatus.Rejected ? p.RejectReason : null, p.UpdatedAt);
     }
