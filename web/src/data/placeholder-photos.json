@@ -1,0 +1,122 @@
+{
+  "source": "Unsplash API (scripts/fetch-placeholders.mjs). Hotlink từ images.unsplash.com; ghi công tác giả theo Unsplash Guidelines.",
+  "unsplash_url": "https://unsplash.com/?utm_source=lovespot&utm_medium=referral",
+  "categories": {
+    "Nhà hàng": [
+      {
+        "id": "YISEqk2Zbq4",
+        "url": "https://images.unsplash.com/photo-1771830916716-1e634c8f431d?crop=entropy&cs=tinysrgb&fit=max&fm=webp&ixid=M3wxMTQyMjAzfDB8MXxzZWFyY2h8NXx8dmlldG5hbWVzZSUyMHJlc3RhdXJhbnQlMjBpbnRlcmlvcnxlbnwxfDB8fHwxNzk1NDE5OTY2fDA&ixlib=rb-4.1.0&q=70&w=800",
+        "alt_description": "Rustic wooden table with overhead lamps in dimly lit room",
+        "blur_hash": "L996?m_NKkR+^hxtE*bb9FDjIVt6",
+        "author": "Elist Nguyen",
+        "author_url": "https://unsplash.com/@hieuanhcauam?utm_source=lovespot&utm_medium=referral",
+        "photo_url": "https://unsplash.com/photos/rustic-wooden-table-with-overhead-lamps-in-dimly-lit-room-YISEqk2Zbq4?utm_source=lovespot&utm_medium=referral"
+      },
+      {
+        "id": "iuOjmlOu88o",
+        "url": "https://images.unsplash.com/photo-1771830916812-28b912eac957?crop=entropy&cs=tinysrgb&fit=max&fm=webp&ixid=M3wxMTQyMjAzfDB8MXxzZWFyY2h8OXx8dmlldG5hbWVzZSUyMHJlc3RhdXJhbnQlMjBpbnRlcmlvcnxlbnwxfDB8fHwxNzk1NDE5OTY2fDA&ixlib=rb-4.1.0&q=70&w=800",
+        "alt_description": "Dimly lit cafe interior with tables and chairs",
+        "blur_hash": "L77dn7-TDN$*MdxZ?Hs.01f8%gR*",
+        "author": "Elist Nguyen",
+        "author_url": "https://unsplash.com/@hieuanhcauam?utm_source=lovespot&utm_medium=referral",
+        "photo_url": "https://unsplash.com/photos/dimly-lit-cafe-interior-with-tables-and-chairs-iuOjmlOu88o?utm_source=lovespot&utm_medium=referral"
+      },
+      {
+        "id": "DDIJ4D_GPpo",
+        "url": "https://images.unsplash.com/photo-1770462574368-f6058e9b7419?crop=entropy&cs=tinysrgb&fit=max&fm=webp&ixid=M3wxMTQyMjAzfDB8MXxzZWFyY2h8MTJ8fHZpZXRuYW1lc2UlMjByZXN0YXVyYW50JTIwaW50ZXJpb3J8ZW58MXwwfHx8MTc5NTQxOTk2Nnww&ixlib=rb-4.1.0&q=70&w=800",
+        "alt_description": "Empty restaurant tables with chairs in dim lighting",
+        "blur_hash": "LGA]{99aozM{0hxZxYR,-nR+R+s.",
+        "author": "Nhung Le",
+        "author_url": "https://unsplash.com/@nhunglee?utm_source=lovespot&utm_medium=referral",
+        "photo_url": "https://unsplash.com/photos/empty-restaurant-tables-with-chairs-in-dim-lighting-DDIJ4D_GPpo?utm_source=lovespot&utm_medium=referral"
+      }
+    ],
+    "Cà phê": [
+      {
+        "id": "yr9l_xQPDL0",
+        "url": "https://images.unsplash.com/photo-1565650839149-2c48a094196c?crop=entropy&cs=tinysrgb&fit=max&fm=webp&ixid=M3wxMTQyMjAzfDB8MXxzZWFyY2h8NXx8Y29mZmVlJTIwc2hvcCUyMGludGVyaW9yfGVufDF8MHx8fDE3OTU0MTk5NjZ8MA&ixlib=rb-4.1.0&q=70&w=800",
+        "alt_description": "round brown wooden tables beside black leather sofa",
+        "blur_hash": "LFDSE$8^Ot9Z-9={E2S$0Lx]xDxa",
+        "author": "99.films",
+        "author_url": "https://unsplash.com/@99films?utm_source=lovespot&utm_medium=referral",
+        "photo_url": "https://unsplash.com/photos/round-brown-wooden-tables-beside-black-leather-sofa-yr9l_xQPDL0?utm_source=lovespot&utm_medium=referral"
+      },
+      {
+        "id": "m5D5dHWHfSk",
+        "url": "https://images.unsplash.com/photo-1522126039546-182129aa0b93?crop=entropy&cs=tinysrgb&fit=max&fm=webp&ixid=M3wxMTQyMjAzfDB8MXxzZWFyY2h8OHx8Y29mZmVlJTIwc2hvcCUyMGludGVyaW9yfGVufDF8MHx8fDE3OTU0MTk5NjZ8MA&ixlib=rb-4.1.0&q=70&w=800",
+        "alt_description": "empty store",
+        "blur_hash": "LBGkOG4n;xx]9a0g%M-p4oNxV@V?",
+        "author": "Ian Valerio",
+        "author_url": "https://unsplash.com/@iangvalerio?utm_source=lovespot&utm_medium=referral",
+        "photo_url": "https://unsplash.com/photos/empty-store-m5D5dHWHfSk?utm_source=lovespot&utm_medium=referral"
+      },
+      {
+        "id": "8BilbJReBqc",
+        "url": "https://images.unsplash.com/photo-1650338031221-ba71d1178d43?crop=entropy&cs=tinysrgb&fit=max&fm=webp&ixid=M3wxMTQyMjAzfDB8MXxzZWFyY2h8OXx8Y29mZmVlJTIwc2hvcCUyMGludGVyaW9yfGVufDF8MHx8fDE3OTU0MTk5NjZ8MA&ixlib=rb-4.1.0&q=70&w=800",
+        "alt_description": "a restaurant with tables and chairs and a painting on the wall",
+        "blur_hash": "LLKKQL_Nx]R*?GITsU%2Ioj?M{M{",
+        "author": "Daniel",
+        "author_url": "https://unsplash.com/@unsplashbydan?utm_source=lovespot&utm_medium=referral",
+        "photo_url": "https://unsplash.com/photos/a-restaurant-with-tables-and-chairs-and-a-painting-on-the-wall-8BilbJReBqc?utm_source=lovespot&utm_medium=referral"
+      }
+    ],
+    "Bánh & tráng miệng": [
+      {
+        "id": "6iNHI8joSH0",
+        "url": "https://images.unsplash.com/photo-1768260731727-275f15ed2556?crop=entropy&cs=tinysrgb&fit=max&fm=webp&ixid=M3wxMTQyMjAzfDB8MXxzZWFyY2h8Mnx8ZGVzc2VydCUyMGNha2UlMjBjYWZlfGVufDF8MHx8fDE3OTU0MTk5Njd8MA&ixlib=rb-4.1.0&q=70&w=800",
+        "alt_description": "A slice of chocolate cake with whipped cream and cherry",
+        "blur_hash": "LFJ7~@Di0KS~xu4n?bRkI=9ZMwaL",
+        "author": "Hybrid Storytellers",
+        "author_url": "https://unsplash.com/@hybridstorytellers?utm_source=lovespot&utm_medium=referral",
+        "photo_url": "https://unsplash.com/photos/a-slice-of-chocolate-cake-with-whipped-cream-and-cherry-6iNHI8joSH0?utm_source=lovespot&utm_medium=referral"
+      },
+      {
+        "id": "395IoDgBxQI",
+        "url": "https://images.unsplash.com/photo-1615200961449-0d6d5a818f8e?crop=entropy&cs=tinysrgb&fit=max&fm=webp&ixid=M3wxMTQyMjAzfDB8MXxzZWFyY2h8Nnx8ZGVzc2VydCUyMGNha2UlMjBjYWZlfGVufDF8MHx8fDE3OTU0MTk5Njd8MA&ixlib=rb-4.1.0&q=70&w=800",
+        "alt_description": "brown and black sliced cake on white ceramic plate",
+        "blur_hash": "LSLM|rxDbInN8_RjRjoz0Laf%2tR",
+        "author": "Crazy Cake",
+        "author_url": "https://unsplash.com/@locrifa?utm_source=lovespot&utm_medium=referral",
+        "photo_url": "https://unsplash.com/photos/brown-and-black-sliced-cake-on-white-ceramic-plate-395IoDgBxQI?utm_source=lovespot&utm_medium=referral"
+      },
+      {
+        "id": "xuEvSJkCTtQ",
+        "url": "https://images.unsplash.com/photo-1778448528845-db6bb69c3298?crop=entropy&cs=tinysrgb&fit=max&fm=webp&ixid=M3wxMTQyMjAzfDB8MXxzZWFyY2h8MTV8fGRlc3NlcnQlMjBjYWtlJTIwY2FmZXxlbnwxfDB8fHwxNzk1NDE5OTY3fDA&ixlib=rb-4.1.0&q=70&w=800",
+        "alt_description": "Slice of pistachio cake with cream and nuts",
+        "blur_hash": "LKHUwvRi0Mxc0ht8oFk9IBWCxoad",
+        "author": "Shoeib Abolhassani",
+        "author_url": "https://unsplash.com/@shoeibabhn?utm_source=lovespot&utm_medium=referral",
+        "photo_url": "https://unsplash.com/photos/slice-of-pistachio-cake-with-cream-and-nuts-xuEvSJkCTtQ?utm_source=lovespot&utm_medium=referral"
+      }
+    ],
+    "Trà sữa": [
+      {
+        "id": "P_wPicZYoPI",
+        "url": "https://images.unsplash.com/photo-1525803377221-4f6ccdaa5133?crop=entropy&cs=tinysrgb&fit=max&fm=webp&ixid=M3wxMTQyMjAzfDB8MXxzZWFyY2h8M3x8YnViYmxlJTIwdGVhfGVufDF8MHx8fDE3OTU0MTk5Njd8MA&ixlib=rb-4.1.0&q=70&w=800",
+        "alt_description": "two clear glass jars with straws",
+        "blur_hash": "LDMiAx?b~V={=sMc0LRjW=WCE2Ip",
+        "author": "Rosalind Chang",
+        "author_url": "https://unsplash.com/@rosalindjchang?utm_source=lovespot&utm_medium=referral",
+        "photo_url": "https://unsplash.com/photos/two-clear-glass-jars-with-straws-P_wPicZYoPI?utm_source=lovespot&utm_medium=referral"
+      },
+      {
+        "id": "-UiQXrx9qnA",
+        "url": "https://images.unsplash.com/photo-1557454797-9f817f449cbf?crop=entropy&cs=tinysrgb&fit=max&fm=webp&ixid=M3wxMTQyMjAzfDB8MXxzZWFyY2h8Nnx8YnViYmxlJTIwdGVhfGVufDF8MHx8fDE3OTU0MTk5Njd8MA&ixlib=rb-4.1.0&q=70&w=800",
+        "alt_description": "clear plastic cup with straw",
+        "blur_hash": "LOHog{,m0eE2}hM{IV%2u6R5M{XA",
+        "author": "Jason Leung",
+        "author_url": "https://unsplash.com/@ninjason?utm_source=lovespot&utm_medium=referral",
+        "photo_url": "https://unsplash.com/photos/clear-plastic-cup-with-straw--UiQXrx9qnA?utm_source=lovespot&utm_medium=referral"
+      },
+      {
+        "id": "yda967ISkuI",
+        "url": "https://images.unsplash.com/photo-1722970312790-fa5418f9b932?crop=entropy&cs=tinysrgb&fit=max&fm=webp&ixid=M3wxMTQyMjAzfDB8MXxzZWFyY2h8MTB8fGJ1YmJsZSUyMHRlYXxlbnwxfDB8fHwxNzk1NDE5OTY3fDA&ixlib=rb-4.1.0&q=70&w=800",
+        "alt_description": "Two glasses of drink sitting on top of a table",
+        "blur_hash": "LDFYJo=f0$v~60X7$*W;1cJ*s,X8",
+        "author": "Createasea",
+        "author_url": "https://unsplash.com/@createasea?utm_source=lovespot&utm_medium=referral",
+        "photo_url": "https://unsplash.com/photos/two-glasses-of-drink-sitting-on-top-of-a-table-yda967ISkuI?utm_source=lovespot&utm_medium=referral"
+      }
+    ]
+  }
+}

@@ -32,6 +32,10 @@ export interface Restaurant {
   longitude: number;
   image_url: string;
   gallery: string[];
+  /** true: quán chưa có ảnh thật, image_url là ảnh minh họa theo danh mục (services/placeholders.ts). */
+  image_is_placeholder?: boolean;
+  /** Ghi công khi ảnh minh họa là ảnh Unsplash (tác giả, link hồ sơ, link Unsplash). */
+  image_credit?: import('../services/placeholders').PhotoCredit;
   food_score: number;       // 0 - 1.0 (chuẩn guide dating app)
   date_score: number;       // 0 - 1.0
   couple_score: number;     // food^0.5 * date^0.5

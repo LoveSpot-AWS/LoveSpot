@@ -4,12 +4,11 @@
  */
 import type { components } from '../api/schema';
 import type { Restaurant, ReviewItem } from '../types';
+import { placeholderFor } from './placeholders';
 
 type PlaceSummary = components['schemas']['PlaceSummaryDto'];
 type PlaceDetail = components['schemas']['PlaceDetailDto'];
 type AiPlace = components['schemas']['AiPlaceDto'];
-
-const PLACEHOLDER = '/picture/placeholder.png';
 
 const num = (v: number | string | null | undefined): number | null =>
   v === null || v === undefined || v === '' ? null : Number(v);
@@ -58,6 +57,8 @@ export function toRestaurant(p: PlaceLike, extra: Partial<Restaurant> = {}): Res
   const max = num(p.priceMax);
   const images = p.images && p.images.length > 0 ? p.images : p.imageUrl ? [p.imageUrl] : [];
   const district = districtOf(p.address);
+  // Ảnh thật (place_images) luôn ưu tiên; chưa có thì ảnh minh họa theo danh mục, cố định theo id quán.
+  const placeholder = images.length === 0 ? placeholderFor(p.id, p.category) : null;
   return {
     id: p.id,
     name: p.name,
@@ -70,8 +71,10 @@ export function toRestaurant(p: PlaceLike, extra: Partial<Restaurant> = {}): Res
     opening_hours: openHoursText(p.openHours),
     latitude: Number(p.lat),
     longitude: Number(p.lng),
-    image_url: images[0] ?? PLACEHOLDER,
-    gallery: images.length > 0 ? images : [PLACEHOLDER],
+    image_url: placeholder ? placeholder.src : images[0],
+    gallery: placeholder ? [placeholder.src] : images,
+    image_is_placeholder: placeholder !== null,
+    image_credit: placeholder?.credit,
     food_score: 0,
     date_score: 0,
     couple_score: 0,

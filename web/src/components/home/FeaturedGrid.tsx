@@ -3,6 +3,8 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUpRight, MapPin } from 'lucide-react';
 import { Restaurant } from '../../types';
+import { creditOf, isPlaceholderImage, placeholderAlt, placeholderImage, type PhotoCredit } from '../../services/placeholders';
+import { IllustrationBadge } from '../common/IllustrationBadge';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -10,16 +12,27 @@ interface FeaturedLocation {
   id: string;
   name: string;
   image: string;
+  /** Ảnh minh họa theo danh mục (quán chưa có ảnh thật). */
+  illustration: boolean;
+  credit?: PhotoCredit;
+  alt: string;
   objectPosition: string;
 }
 
-const PLACEHOLDER_IMAGE = '/picture/placeholder.png';
-
-/** 4 quán nổi bật lấy từ API (BR-PLC-20: hoạt động 30 ngày, thiếu thì quán mới cập nhật); chưa có ảnh thì dùng ảnh chờ. */
+/** 4 quán nổi bật lấy từ API (BR-PLC-20: hoạt động 30 ngày, thiếu thì quán mới cập nhật); chưa có ảnh thì dùng ảnh minh họa. */
 function toFeaturedLocations(restaurants: Restaurant[]): FeaturedLocation[] {
   return restaurants.slice(0, 4).map((r) => {
-    const hasImage = Boolean(r.image_url) && !r.image_url.includes('placeholder');
-    return { id: r.id, name: r.name, image: hasImage ? r.image_url : PLACEHOLDER_IMAGE, objectPosition: 'center' };
+    const illustration = r.image_is_placeholder ?? isPlaceholderImage(r.image_url);
+    const image = illustration ? r.image_url || placeholderImage(r.id, r.category) : r.image_url;
+    return {
+      id: r.id,
+      name: r.name,
+      image,
+      illustration,
+      credit: illustration ? r.image_credit ?? creditOf(image) : undefined,
+      alt: illustration ? placeholderAlt(r.name, r.category) : r.name,
+      objectPosition: 'center'
+    };
   });
 }
 
@@ -223,11 +236,12 @@ export const FeaturedGrid: React.FC<FeaturedGridProps> = ({
                     imageRefs.current[idx] = el;
                   }}
                   src={loc.image}
-                  alt={loc.name}
+                  alt={loc.alt}
                   loading="lazy"
                   className="w-full h-full object-cover will-change-transform"
                   style={{ objectPosition: loc.objectPosition }}
                 />
+                {loc.illustration && <IllustrationBadge credit={loc.credit} className="bottom-2.5 left-2.5" />}
               </div>
 
               {/* Card Bottom Bar (Chiếm 22% diện tích, chỉ chứa Tên địa điểm + Mũi tên vi tế) */}

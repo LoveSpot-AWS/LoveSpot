@@ -48,6 +48,8 @@ import {
   SavedItinerarySummary,
   SavedItineraryDetail
 } from '../../services/itineraryApi';
+import { PLACEHOLDER_NOTE, creditOf, placeholderAlt, placeholderImage } from '../../services/placeholders';
+import { IllustrationBadge } from '../common/IllustrationBadge';
 
 interface ProfilePageProps {
   onNavigateHome: () => void;
@@ -596,10 +598,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     key={fav.id}
                     className="bg-white dark:bg-[#1E1718] border border-[#EBDAD7] dark:border-[#38282B] hover:border-[#D9C4C0] rounded-2xl p-4 sm:p-5 flex gap-4 items-start shadow-xs transition-all relative group"
                   >
-                    <div className="w-20 h-20 rounded-xl overflow-hidden bg-[#FAF7F2] dark:bg-[#251C1E] shrink-0 border border-[#EBDAD7] dark:border-[#38282B]">
+                    <div
+                      className="w-20 h-20 rounded-xl overflow-hidden bg-[#FAF7F2] dark:bg-[#251C1E] shrink-0 border border-[#EBDAD7] dark:border-[#38282B]"
+                      title={fav.image_url ? undefined : PLACEHOLDER_NOTE}
+                    >
                       <img
-                        src={fav.image_url || '/picture/placeholder.png'}
-                        alt={fav.restaurant_name}
+                        src={fav.image_url || placeholderImage(fav.restaurant_id, fav.category)}
+                        alt={fav.image_url ? fav.restaurant_name : placeholderAlt(fav.restaurant_name, fav.category)}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
                     </div>
@@ -617,6 +622,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
+                      {!fav.image_url && (
+                        <IllustrationBadge
+                          variant="inline"
+                          credit={creditOf(placeholderImage(fav.restaurant_id, fav.category))}
+                          className="mb-1 truncate"
+                        />
+                      )}
                       <h4 className="font-playfair font-bold text-base text-[#2D2321] dark:text-[#FAF2F0] truncate mb-1">
                         {fav.restaurant_name}
                       </h4>

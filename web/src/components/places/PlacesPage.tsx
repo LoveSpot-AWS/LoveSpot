@@ -8,6 +8,8 @@ import {
 } from '../../services/placeApi';
 import { errorText } from '../../services/errorText';
 import type { Restaurant } from '../../types';
+import { PLACEHOLDER_NOTE, placeholderAlt } from '../../services/placeholders';
+import { IllustrationBadge } from '../common/IllustrationBadge';
 
 interface PlacesPageProps {
   onOpenPlace: (id: string) => void;
@@ -168,7 +170,14 @@ export const PlacesPage: React.FC<PlacesPageProps> = ({ onOpenPlace }) => {
                     selectedId === p.id ? 'border-[#B83E4D] shadow-sm' : 'border-[#EBDAD7] hover:border-[#D9C4C0]'
                   }`}
                 >
-                  <img src={p.image_url} alt="" loading="lazy" className="w-24 h-24 sm:w-28 sm:h-24 object-cover rounded-lg shrink-0 bg-[#F6EFE8]" />
+                  <div className="relative w-24 h-24 sm:w-28 sm:h-24 shrink-0" title={p.image_is_placeholder ? PLACEHOLDER_NOTE : undefined}>
+                    <img
+                      src={p.image_url}
+                      alt={p.image_is_placeholder ? placeholderAlt(p.name, p.category) : ''}
+                      loading="lazy"
+                      className="w-full h-full object-cover rounded-lg bg-[#F6EFE8]"
+                    />
+                  </div>
                   <div className="min-w-0 flex-1">
                     <h2 className="text-sm font-bold text-[#2B1E1E] leading-snug">
                       <button type="button" onClick={() => onOpenPlace(p.id)} className="text-left hover:text-[#B83E4D] cursor-pointer">
@@ -177,6 +186,7 @@ export const PlacesPage: React.FC<PlacesPageProps> = ({ onOpenPlace }) => {
                     </h2>
                     <p className="text-[11px] text-[#7A5E61] mt-0.5 truncate">{p.category} · {p.district}</p>
                     <p className="text-[11px] text-[#7A5E61] truncate">{p.address}</p>
+                    {p.image_is_placeholder && <IllustrationBadge variant="inline" credit={p.image_credit} className="mt-0.5" />}
                     <div className="flex items-center gap-3 mt-1.5 text-[11px]">
                       <span className="text-[#4D1F22] font-semibold">{p.price_text}</span>
                       {p.community_stars ? (

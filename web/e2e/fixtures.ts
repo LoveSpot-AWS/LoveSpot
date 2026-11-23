@@ -98,6 +98,8 @@ export interface NewPlace {
   lat?: number;
   lng?: number;
   openHours?: Record<string, string>;
+  /** URL ảnh http(s) đầy đủ (ProposePlaceRequest.ImageUrls). */
+  imageUrls?: string[];
 }
 
 /** Địa điểm active: Member đề xuất, Staff duyệt. Trả id. */

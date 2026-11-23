@@ -34,10 +34,12 @@
 		#   HTML có thuộc tính style; chỉ cho thuộc tính style, thẻ <style> inline vẫn bị cấm.
 		# - img-src https:: ảnh bài viết, ảnh đại diện đang là URL https bất kỳ do người dùng nhập (chưa có S3), cùng ảnh
 		#   Unsplash, ô bản đồ (tile.openstreetmap.fr, server.arcgisonline.com), ảnh poster video. Có S3 thì thu hẹp lại.
+		#   images.unsplash.com ghi riêng: ảnh minh họa theo danh mục cho quán chưa có ảnh (hotlink, web/src/data/placeholder-photos.json);
+		#   phải giữ khi bỏ https: chung.
 		# - media-src: video nền trang chủ (assets.mixkit.co).
 		# - connect-src: API, SignalR cùng origin và Cognito user pool ap-southeast-1 (Amplify, SRP); đổi region của pool thì sửa
 		#   ở đây. Không có cognito-identity: web không dùng identity pool.
 		# Deploy không tự khởi động lại Caddy: sau khi sửa file này phải kiểm cú pháp rồi restart (docs/deploy-staging.md mục 11).
-		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' https://assets.mixkit.co; connect-src 'self' https://cognito-idp.ap-southeast-1.amazonaws.com; worker-src 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://images.unsplash.com https:; media-src 'self' https://assets.mixkit.co; connect-src 'self' https://cognito-idp.ap-southeast-1.amazonaws.com; worker-src 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
 	}
 }
