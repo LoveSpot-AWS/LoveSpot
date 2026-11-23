@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { X, Star, MapPin, DollarSign, Clock, ShieldCheck, Heart, Plus, Check } from 'lucide-react';
 import { Restaurant } from '../../types';
+import { placeholderAlt } from '../../services/placeholders';
+import { IllustrationBadge } from '../common/IllustrationBadge';
 
 interface DetailModalProps {
   restaurant: Restaurant | null;
@@ -42,9 +44,10 @@ export const DetailModal: React.FC<DetailModalProps> = ({
         <div className="relative h-[250px] sm:h-[340px] md:h-[420px] bg-charcoal">
           <img
             src={galleryImages[activeImageIdx]}
-            alt={restaurant.name}
+            alt={restaurant.image_is_placeholder ? placeholderAlt(restaurant.name, restaurant.category) : restaurant.name}
             className="w-full h-full object-cover filter brightness-85"
           />
+          {restaurant.image_is_placeholder && <IllustrationBadge className="top-3.5 bottom-auto left-3.5" />}
           <div className="absolute inset-0 bg-gradient-to-t from-obsidian via-transparent to-black/30" />
 
           {/* Thumbnail Strip */}

@@ -8,6 +8,8 @@ import {
 } from '../../services/placeApi';
 import { errorText } from '../../services/errorText';
 import type { Restaurant } from '../../types';
+import { PLACEHOLDER_NOTE, placeholderAlt } from '../../services/placeholders';
+import { IllustrationBadge } from '../common/IllustrationBadge';
 
 interface PlacesPageProps {
   onOpenPlace: (id: string) => void;
@@ -168,7 +170,15 @@ export const PlacesPage: React.FC<PlacesPageProps> = ({ onOpenPlace }) => {
                     selectedId === p.id ? 'border-[#B83E4D] shadow-sm' : 'border-[#EBDAD7] hover:border-[#D9C4C0]'
                   }`}
                 >
-                  <img src={p.image_url} alt="" loading="lazy" className="w-24 h-24 sm:w-28 sm:h-24 object-cover rounded-lg shrink-0 bg-[#F6EFE8]" />
+                  <div className="relative w-24 h-24 sm:w-28 sm:h-24 shrink-0" title={p.image_is_placeholder ? PLACEHOLDER_NOTE : undefined}>
+                    <img
+                      src={p.image_url}
+                      alt={p.image_is_placeholder ? placeholderAlt(p.name, p.category) : ''}
+                      loading="lazy"
+                      className="w-full h-full object-cover rounded-lg bg-[#F6EFE8]"
+                    />
+                    {p.image_is_placeholder && <IllustrationBadge className="bottom-1 left-1 text-[9px] px-1" />}
+                  </div>
                   <div className="min-w-0 flex-1">
                     <h2 className="text-sm font-bold text-[#2B1E1E] leading-snug">
                       <button type="button" onClick={() => onOpenPlace(p.id)} className="text-left hover:text-[#B83E4D] cursor-pointer">

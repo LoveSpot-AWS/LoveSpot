@@ -6,6 +6,8 @@ import { getPlaceFull, type PlaceFull } from '../../services/placeApi';
 import { addFavorite, isPlaceSaved, removeFavorite } from '../../services/favoriteApi';
 import { errorText } from '../../services/errorText';
 import { useAuth } from '../../contexts/AuthContext';
+import { placeholderAlt } from '../../services/placeholders';
+import { IllustrationBadge } from '../common/IllustrationBadge';
 
 interface PlaceDetailPageProps {
   placeId: string;
@@ -98,8 +100,13 @@ export const PlaceDetailPage: React.FC<PlaceDetailPageProps> = ({ placeId, onBac
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-4">
         {/* Ảnh */}
         <div className="lg:col-span-7">
-          <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-[#F6EFE8] border border-[#EBDAD7]">
-            <img src={p.gallery[imageIndex] ?? p.image_url} alt={p.name} className="w-full h-full object-cover" />
+          <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-[#F6EFE8] border border-[#EBDAD7]">
+            <img
+              src={p.gallery[imageIndex] ?? p.image_url}
+              alt={p.image_is_placeholder ? placeholderAlt(p.name, p.category) : p.name}
+              className="w-full h-full object-cover"
+            />
+            {p.image_is_placeholder && <IllustrationBadge className="bottom-3 left-3 text-[11px] px-2" />}
           </div>
           {p.gallery.length > 1 && (
             <div className="flex gap-2 mt-2 overflow-x-auto scrollbar-none">

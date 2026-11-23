@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { X, Trash2, Heart, ArrowRight, Compass, Star } from 'lucide-react';
 import { Restaurant } from '../../types';
+import { DEFAULT_PLACEHOLDER, PLACEHOLDER_NOTE, placeholderAlt, placeholderImage } from '../../services/placeholders';
 
 interface SelectionCartDrawerProps {
   isOpen: boolean;
@@ -127,12 +128,15 @@ export const SelectionCartDrawer: React.FC<SelectionCartDrawerProps> = ({
                   className="bg-white border border-[#E5D0CB] hover:border-[#D9C2BD] rounded-xl p-3.5 flex items-center gap-3 transition-all duration-200 shadow-[0_2px_10px_rgba(77,31,34,0.04)] group"
                 >
                   {/* Thumbnail quán kèm số thứ tự */}
-                  <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-lg overflow-hidden shrink-0 bg-[#F9EEEB] border border-[#EBDAD7]">
+                  <div
+                    className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-lg overflow-hidden shrink-0 bg-[#F9EEEB] border border-[#EBDAD7]"
+                    title={venue.image_is_placeholder || !venue.image_url ? PLACEHOLDER_NOTE : undefined}
+                  >
                     <img
-                      src={venue.image_url || '/picture/placeholder.png'}
-                      alt={venue.name}
+                      src={venue.image_url || placeholderImage(venue.id, venue.category)}
+                      alt={venue.image_is_placeholder || !venue.image_url ? placeholderAlt(venue.name, venue.category) : venue.name}
                       onError={(e) => {
-                        (e.target as HTMLImageElement).src = '/picture/placeholder.png';
+                        (e.target as HTMLImageElement).src = DEFAULT_PLACEHOLDER;
                       }}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
