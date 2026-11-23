@@ -10,7 +10,7 @@ public enum PackageTarget
 
 /// <summary>
 /// Bảng packages: gói dùng chung cho người dùng và Shop; giá 0 là miễn phí; không xóa, chỉ ngừng bán (is_active)
-/// (BR-AI-07). ai_quota là số lượt AI mỗi ngày (BR-AI-02); sửa thì áp dụng ngay (BR-AI-10).
+/// (BR-AI-07). ai_quota giữ cột nhưng không đọc từ 20/11/2026 (không giới hạn lượt AI, BR-AI-02; BR-AI-10 tạm không áp dụng).
 /// </summary>
 public class Package : IHasUpdatedAt
 {

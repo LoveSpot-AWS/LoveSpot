@@ -27,16 +27,52 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 
 ## AI trong backend (module AiPlans)
 
-Không còn service `couple-ai-api` riêng (quyết định 15/11/2026): AiPlans tự lấy ứng viên, gọi model, bỏ `place_id` lạ. Prompt và
-JSON schema: `docs/ai-prompt-contract.md`. Development và staging dùng bản giả lập (`Ai:Client = Fake`).
+AI là service FastAPI riêng `AI_service` (quyết định 17/11/2026, thay quyết định 15/11): AiPlans kiểm giới hạn tốc độ (BR-AI-02, 20/11/2026), lấy ứng viên, gọi
+`AI_service` qua `HttpAiClient` (khóa `X-Api-Key`), bỏ `place_id` lạ. Contract: `docs/ai-prompt-contract.md` mục 2a. Development mặc
+định `Ai:Client = Fake`; chạy với `AI_service` theo README mục "Chạy trên máy mới".
+
+- [ ] Nhóm AI (`AI_service`, 20/11/2026): không có model ngôn ngữ (không đặt `OPENROUTER_API_KEY`) thì đang trả `fallback: true`,
+  `fallback_reason: "llm_unavailable"`. Web đã lọc (chỉ báo quá tải với `llm_rate_limited`, `llm_timeout`, `llm_http_error`), nhưng
+  nên cân nhắc trả `fallback: false` khi chưa cấu hình model để thống kê dự phòng (BR-ADM-14) không bị đếm sai.
+- [ ] Nhóm AI: `llm_client` dùng chung giữa các request chạy song song (endpoint `def`), `last_failure_reason` là thuộc tính của
+  client nên hai request cùng lúc có thể nhận lẫn lý do dự phòng; nên trả lý do theo từng lần gọi. Thêm: `service.py` gọi
+  `profile.finish` hai lần; `test_offline_performance_benchmark_scenarios` có ngưỡng 500 ms dễ fail tùy máy.
 
 - [ ] Ứng viên AI so sở thích với tag và danh mục của quán theo tên. Nếu kết quả kém thì cân nhắc thêm bảng ánh xạ sở thích sang tag quán.
 - [ ] Lọc ứng viên theo giờ mở cửa khi chốt cấu trúc `open_hours`.
-- [ ] `BedrockAiClient` cho production (`Ai:Client = Bedrock`): credential lấy từ IAM role của máy, quyền `bedrock:InvokeModel` trên
-  đúng model, không API key. Chọn model sau khi kiểm tra model có ở Singapore và giá.
-- [ ] Bỏ `HttpAiClient` (bản gọi `couple-ai-api` cũ, cấu hình `Ai:BaseUrl`, `Ai:ApiKey`, `Ai:TimeoutSeconds`). Chưa môi trường nào dùng. Làm sau khi merge PR `feature/ai-chat`, vì `OllamaAiClient` dùng
-  `HttpAiClient.Json`: chuyển tùy chọn JSON đó sang chỗ dùng chung rồi mới xóa.
+- [ ] Bedrock cho production: `AI_service` gọi (IAM role của task AI service, quyền `bedrock:InvokeModel`), backend không gọi trực
+  tiếp. Chọn model sau khi kiểm tra model có ở Singapore và giá.
+- [x] ~~Bỏ `HttpAiClient`~~: hủy (17/11/2026). `HttpAiClient` là client chính thức gọi `AI_service`.
+- [ ] Chờ PR của nhóm AI: `AI_service` kiểm `X-Api-Key` (`AI_SERVICE_API_KEY`), gỡ dữ liệu cào khỏi git, tắt `/demo`, giới hạn CORS
+  ngoài dev. PR tích hợp `feature/ai-service-integration` phụ thuộc PR này.
+- [ ] PR sau: thêm `district`, `anchor_venue_id` vào API gợi ý (quyết định 17/11/2026 để sau); `places` chưa có cột quận.
+- [ ] `AI_service`: câu lý do không trích review, điểm của nguồn ngoài (BR-PLC-19, BR-PLC-21); trao đổi với nhóm AI.
 - [ ] Bảng `profiles`, `ai_suggestion_results` chưa có trong ERD bản 12 (cấu trúc chưa chốt); làm khi chốt dữ liệu phân tích người dùng.
+
+## Dữ liệu quán (sau gói v5)
+
+Gói v5 (3.024 quán, 20.517 review) chốt cho giai đoạn test (18/11/2026): không lọc thêm, không đóng gói bản mới. Các quán dưới
+đây nghi sai tọa độ hoặc nằm ngoài TP.HCM; chờ nhóm AI kiểm rồi gom một lượt vào bản sau (thêm vào `data/exclude-venues.json` kèm lý
+do, hoặc sửa tọa độ ở nguồn). Máy đã nạp gói thì ẩn bằng chức năng Staff như 6 quán của v5.
+
+- [ ] 3 quán Thảo Điền (Quận 2, nay TP. Thủ Đức), tọa độ cách tọa độ dự phòng sát 244 Cống Quỳnh, Quận 1 khoảng 213–287 m:
+  `prod_r_757ecb714966` (Ngon Restaurant - Thảo Điền Village), `prod_r_28c98843b807` (Village Romaine - Thảo Điền Village),
+  `prod_r_5355560380a0` (Lubu Restaurant - Thảo Điền). Hai quán đầu đã hiện trong gợi ý khu vực Quận 1 khi chạy thử web (18/11/2026),
+  plan tính đường đi 0,1 km từ quán Quận 1 sang quán Quận 2. **Đã ẩn bằng Staff trên DB dev (18/11/2026)**; README ghi lệnh ẩn cho máy
+  khác. Vẫn còn trong gói v5: loại ở bản sau.
+- [ ] Phát hiện 18/11/2026, **đã ẩn bằng Staff trên DB dev (20/11/2026)**, README có lệnh ẩn: `prod_r_61c9171f634e` (Bánh Mì Ngon - Lẩu
+  Đuôi Bò), địa chỉ 3 Thái Thuận,
+  P. An Phú, Quận 2 nhưng tọa độ 10.7771, 106.7023 nằm ở Quận 1, cùng cụm tọa độ dự phòng. Đã hiện trong gợi ý Quận 1 trên web. Quét
+  toàn bộ v5 (địa chỉ Quận 2, 9, Thủ Đức, Bình Thạnh, Quận 3, 7 mà tọa độ trong cụm này): chỉ có quán này cùng 3 quán Thảo Điền.
+- [ ] 15 quán OSM ở thị trấn Dầu Tiếng, Bình Dương (tên có "TT.Dầu Tiếng-Bình Dương", gán nhầm Huyện Củ Chi, vĩ độ 11,16–11,18):
+  `osm_7404133785`, `osm_7404149485`, `osm_7404149785`, `osm_7404189985`, `osm_7404193685`, `osm_7404193785`, `osm_7404232085`,
+  `osm_7404282687`, `osm_7404282987`, `osm_7404282988`, `osm_7404283185`, `osm_7404329385`, `osm_7404329685`, `osm_7404329885`,
+  `osm_7404336185`.
+- [ ] 3 quán OSM nghi thuộc Bình Dương (vĩ độ 10,98–10,99, địa chỉ "Đại lộ Bình Dương" hoặc tên có "Bình Dương"):
+  `osm_11841770551` (gán Huyện Hóc Môn), `osm_4092040193`, `osm_5333193823` (gán Quận 12).
+- [ ] Khi đóng gói bản sau: `test_data_integrity.py`, `data_manifest.py` của nhóm AI (`e31d5de`) đọc `files` trong `manifest.json` như
+  object theo tên file, còn `data/manifest.json` là mảng `{path, ...}`: 4 bài kiểm dữ liệu lỗi `'list' object has no attribute 'get'`.
+  Thống nhất một định dạng với nhóm AI trước khi đóng gói.
 
 ## Khi chốt cấu trúc open_hours
 
@@ -106,7 +142,7 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
   báo cáo, bình luận.
 - [ ] Chuyển script e2e chạy tay của từng module thành integration test, tên test ghi mã BR. Đã có (15/11/2026): Bookings, Messaging,
   Social (follow, reaction), Moderation, AI Guest, Relationships (match, Couple, kết nối, follow, chặn, tìm người), Accounts, Places, Notifications, Admin (tham số, khôi phục). Còn: Billing (chờ mở bán gói).
-- [ ] Test đồng thời: đã có đặt cùng chặng plan, gửi tin (một thông báo chưa đọc), follow, reaction, lượt AI Guest, lượt AI Member,
+- [ ] Test đồng thời: đã có đặt cùng chặng plan, gửi tin (một thông báo chưa đọc), follow, reaction, giới hạn tốc độ AI Guest và Member,
   hai người thích nhau cùng lúc (một match), quẹt trùng, hai người mời Couple nhau cùng lúc. Còn: thanh toán (chờ mở bán gói).
 - [x] Lỗi nghiệp vụ do test lộ ra, đã sửa (15/11/2026): BR-MAT-12, chấp nhận hai lời mời Couple cùng lúc nay khóa theo cả hai người;
   BR-SOC-15, Shop repost được, review và recommend của Shop luôn 403 SOC_POST_TYPE_NOT_ALLOWED.
@@ -149,8 +185,13 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
   xóa tài khoản; toàn bộ web quản trị `admin/`.
 - [ ] Đổi mật khẩu, quên mật khẩu, tải ảnh lên: đang ẩn; làm khi gắn Cognito và S3 (ảnh đại diện tạm nhận URL).
 - [x] Đăng nhập thật bằng Cognito (Amplify v6); token sessionStorage chỉ còn cho dev/Demo.
+- [ ] Thống kê Admin (BR-ADM-14, 20/11/2026): thêm số lần trả gợi ý dự phòng (`ai_requests.response` có `"fallback": true`); hiện chỉ
+  có số lần gọi AI có kết quả (gồm cả dự phòng).
 - [ ] Sinh lại kiểu `web/src/api/schema.d.ts` (`npm run gen:api`, cần API chạy ở 5080) mỗi khi đổi API.
 - [ ] Thương hiệu trên giao diện vẫn là "Couple Assistant" (của frontend gốc): đổi khi nhóm chốt.
+- [ ] Màn lịch trình AI trên web (`ItineraryPlanner`, sau khi bấm "Lập lịch trình từ quán này", trước khi lưu) chưa hiện lý do từng
+  chặng (`note` của `POST /api/ai/plans`); lý do chỉ thấy ở ô "Ghi chú" của màn plan sau khi lưu. Chặng 1 (quán neo) web ghi
+  "Quán bạn đã chọn" thay cho lý do AI. Phát hiện ở F4 (18/11/2026); chưa sửa.
 - [ ] Dark mode các trang còn lại (quyết định 20/11/2026: để sau): thanh menu, Bản đồ, Lịch trình, Hồ sơ và các trang khác của web.
   Hiện chỉ Góc Tình Yêu và chân trang có kiểu tối.
 - [ ] Nguồn ảnh Tarot (`web/public/picture/tarot/`) và `web/public/picture/love-corner/Cover.jpg`: chờ nhóm AI xác nhận nguồn bản scan

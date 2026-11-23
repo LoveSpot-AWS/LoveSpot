@@ -34,21 +34,27 @@ public sealed class AdminTests(ApiFixture fixture)
     [Fact]
     public async Task BR_ADM_12_BR_ADM_15_settings_need_admin_reason_and_valid_value_and_apply_at_once()
     {
-        const string key = "ai.guest_daily_quota";
+        const string key = "ai.rate_limit_per_minute";
         var admin = await _api.Admin();
         var original = await ApiFixture.ScalarAsync<int>("select (value #>> '{}')::int from system_settings where key = @k", ("k", key));
 
         Assert.Equal(403, (await _api.Put($"/api/admin/settings/{key}", (await _api.Staff()).Token, new { value = 2, reason = "x" })).Status);
         Assert.Equal(400, (await _api.Put($"/api/admin/settings/{key}", admin.Token, new { value = 2, reason = " " })).Status);
         (await _api.Put($"/api/admin/settings/{key}", admin.Token, new { value = 1000, reason = "x" })).FailsWith("ADM_SETTING_INVALID");
+        (await _api.Put($"/api/admin/settings/{key}", admin.Token, new { value = 0, reason = "x" })).FailsWith("ADM_SETTING_INVALID");
+        (await _api.Put("/api/admin/settings/ai.guest_daily_quota", admin.Token, new { value = 3, reason = "x" })).FailsWith("ADM_SETTING_NOT_FOUND");
         (await _api.Put("/api/admin/settings/khong.co.key.nay", admin.Token, new { value = 1, reason = "x" })).FailsWith("ADM_SETTING_NOT_FOUND");
         (await _api.Put("/api/admin/settings/bookings.min_lead_minutes", admin.Token, new { value = 1440 * 400, reason = "x" })).FailsWith("ADM_SETTING_INVALID");
 
         try
         {
-            (await _api.Put($"/api/admin/settings/{key}", admin.Token, new { value = original + 1, reason = "Tăng lượt Guest" })).Ok();
-            var guest = new ApiClient(fixture) { ClientIp = "198.51.100.77" };
-            Assert.Equal(original + 1, (await guest.Get("/api/ai/quota")).Ok()["dailyQuota"].GetInt32());
+            // Hạ giới hạn xuống 1: lần gọi thứ hai trong cùng phút của một IP bị chặn ngay, không cần triển khai lại (BR-AI-02).
+            (await _api.Put($"/api/admin/settings/{key}", admin.Token, new { value = 1, reason = "Thử giới hạn tốc độ" })).Ok();
+            await _api.Place(await _api.Member("adm-rate"), "Quán adm-rate");
+            var guest = new ApiClient(fixture) { ClientIp = $"198.51.{Random.Shared.Next(1, 255)}.{Random.Shared.Next(1, 255)}" };
+            var area = new { minLat = 10.69, maxLat = 10.71, minLng = 106.69, maxLng = 106.71 };
+            (await guest.Post("/api/ai/place-suggestions", body: new { area })).Ok();
+            (await guest.Post("/api/ai/place-suggestions", body: new { area })).Fails(429, "AI_RATE_LIMITED");
         }
         finally
         {

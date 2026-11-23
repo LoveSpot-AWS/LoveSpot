@@ -212,13 +212,20 @@ public class FreeModeSettingTests
     public void Sales_enabled_is_boolean(string value, bool valid) =>
         Assert.Equal(valid, SettingRules.Check(SettingKeys.SalesEnabled, Json(value)) is null);
 
+    /// <summary>BR-AI-02: giới hạn tốc độ AI là số nguyên 1–100 lần mỗi phút; 0 sẽ chặn hẳn AI nên không cho đặt.</summary>
     [Theory]
-    [InlineData("3", true)]
-    [InlineData("0", true)]
+    [InlineData("5", true)]
+    [InlineData("1", true)]
     [InlineData("100", true)]
+    [InlineData("0", false)]
     [InlineData("101", false)]
     [InlineData("-1", false)]
     [InlineData("2.5", false)]
-    public void Guest_daily_quota_is_0_to_100(string value, bool valid) =>
-        Assert.Equal(valid, SettingRules.Check(SettingKeys.GuestDailyQuota, Json(value)) is null);
+    [InlineData("\"5\"", false)]
+    public void Ai_rate_limit_per_minute_is_1_to_100(string value, bool valid) =>
+        Assert.Equal(valid, SettingRules.Check(SettingKeys.AiRateLimitPerMinute, Json(value)) is null);
+
+    [Fact]
+    public void Guest_daily_quota_is_no_longer_editable() =>
+        Assert.False(SettingRules.IsEditable("ai.guest_daily_quota"));
 }

@@ -37,8 +37,11 @@ public static class SettingKeys
     /// <summary>BR-AI-18: có bán gói hay không; false (giai đoạn miễn phí) thì không có gói để mua. Seed bởi migration AiGuestAndFreeMode.</summary>
     public const string SalesEnabled = "billing.sales_enabled";
 
-    /// <summary>BR-AI-19: số lượt AI mỗi ngày của Guest cho mỗi IP. Seed bởi migration AiGuestAndFreeMode.</summary>
-    public const string GuestDailyQuota = "ai.guest_daily_quota";
+    /// <summary>
+    /// BR-AI-02: số yêu cầu gợi ý địa điểm và tạo plan tối đa mỗi phút (Member theo tài khoản, Guest theo IP), chống spam; không
+    /// còn giới hạn lượt theo ngày. Seed bởi migration AiRateLimitSetting (thay ai.guest_daily_quota).
+    /// </summary>
+    public const string AiRateLimitPerMinute = "ai.rate_limit_per_minute";
 }
 
 /// <summary>Đọc tham số vận hành và đổi từ JSON sang kiểu .NET.</summary>

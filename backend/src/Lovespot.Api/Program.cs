@@ -65,6 +65,14 @@ if (!builder.Environment.IsDevelopment()
     throw new InvalidOperationException("Auth:Mode = Cognito cần Identity:Admin = Cognito.");
 }
 
+// AI_service chỉ nhận request có khóa nội bộ: ngoài Development phải có Ai:ApiKey (Secrets Manager hoặc .env.staging).
+if (!builder.Environment.IsDevelopment()
+    && string.Equals(builder.Configuration["Ai:Client"], "Http", StringComparison.OrdinalIgnoreCase)
+    && string.IsNullOrWhiteSpace(builder.Configuration["Ai:ApiKey"]))
+{
+    throw new InvalidOperationException("Ai:Client = Http cần Ai:ApiKey (khóa nội bộ của AI_service).");
+}
+
 var app = builder.Build();
 
 // IP thật của người gọi (BR-AI-19): chỉ tin X-Forwarded-For từ proxy đã khai báo. Xem Auth/ClientNetwork.cs.

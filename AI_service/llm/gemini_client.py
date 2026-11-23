@@ -8,7 +8,7 @@ import logging
 import warnings
 from typing import Optional, Callable, Union
 
-from llm.openrouter_client import OpenRouterClient
+from llm.openrouter_client import OpenRouterClient, LLMResult
 
 logger = logging.getLogger("lovespot.ai.gemini_deprecated")
 
@@ -43,6 +43,16 @@ class GeminiClient:
 
     def set_mock_response(self, response_or_callable: Union[str, Callable[[str], str]]) -> None:
         self._delegate.set_mock_response(response_or_callable)
+
+    def generate_result(
+        self,
+        prompt: str,
+        system_instruction: Optional[str] = None,
+        timeout: float = 12.0
+    ) -> LLMResult:
+        if self._delegate.mock_mode:
+            return self._delegate.generate_result(prompt, system_instruction, timeout)
+        return LLMResult(text=None, failure_reason="llm_unavailable")
 
     def generate_text(
         self,

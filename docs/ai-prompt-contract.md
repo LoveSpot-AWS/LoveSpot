@@ -1,20 +1,24 @@
 # Prompt và JSON schema của AI (module AiPlans)
 
-Bản 2, ngày 15/11/2026. Tài liệu nội bộ của backend, thay cho "Hợp đồng couple-ai-api" bản 1 (09/11/2026).
+Bản 3, ngày 17/11/2026. Tài liệu nội bộ của backend.
 
-**Không còn service AI riêng.** Từ 15/11/2026 (Kiến trúc FE và BE, mục 7) bỏ `couple-ai-api`: module `AiPlans` trong backend tự
-chọn địa điểm ứng viên, gọi model và kiểm kết quả. Tài liệu này mô tả dữ liệu backend đưa cho model và dữ liệu model phải trả.
-Không fine-tune: chất lượng dựa vào prompt, schema và danh sách ứng viên.
+**AI là service FastAPI riêng `AI_service`** (quyết định 17/11/2026, thay quyết định 15/11 "AI gộp vào backend"; Kiến trúc FE và
+BE, mục 7). Module `AiPlans` kiểm giới hạn tốc độ, chọn địa điểm ứng viên từ database, gọi `AI_service` qua HTTP nội bộ (`HttpAiClient`, khóa
+`X-Api-Key`) rồi loại `place_id` ngoài danh sách. `AI_service` xếp hạng bằng TOPSIS và có thể gọi model ngôn ngữ (OpenRouter chỉ
+cho dev/demo, Bedrock ở production); không có model thì dùng TOPSIS thuần. Review cào chỉ nằm ở phía `AI_service`, làm tín hiệu
+nội bộ (BR-PLC-21). Không fine-tune.
 
 ## 1. Luồng xử lý
 
-1. **Kiểm lượt** (BR-AI-02, BR-AI-04, BR-AI-19): dưới khóa theo người dùng hoặc theo `client_ip_hash`, hết lượt thì 429, không gọi model.
+1. **Kiểm giới hạn tốc độ** (BR-AI-02, BR-AI-19; từ 20/11/2026 không giới hạn lượt trong ngày): dưới khóa theo người dùng hoặc theo
+   `client_ip_hash`, đếm mọi lần gọi trong 1 phút gần nhất; đủ `ai.rate_limit_per_minute` (mặc định 5, Admin chỉnh được) thì 429
+   `AI_RATE_LIMITED` "Bạn thao tác quá nhanh, thử lại sau ít phút.", không gọi model, không lưu lần bị chặn.
 2. **Lấy địa điểm ứng viên từ database**: chỉ địa điểm active, trong khung bản đồ, giá khởi điểm không quá ngân sách, theo danh mục
    và tag lọc; tối đa 50, xếp theo `CandidateRanking` (tag trùng sở thích, gần tâm khung bản đồ, mới cập nhật). Lọc theo giờ mở
    cửa chưa làm, chờ chốt cấu trúc `open_hours`.
 3. **Gọi model** qua `IAiClient` với prompt chỉ cho phép chọn trong danh sách ứng viên, đầu ra JSON theo schema ở mục 3 và 4.
 4. **Kiểm kết quả**: bỏ mọi `place_id` không có trong danh sách ứng viên; không còn id hợp lệ nào thì coi là AI lỗi (mục 5).
-   Lưu mọi lần gọi vào `ai_requests` (BR-AI-05), chỉ lần có kết quả mới tính lượt (BR-AI-15).
+   Lưu mọi lần gọi vào `ai_requests` (BR-AI-05), kể cả lần lỗi và lần dự phòng; các lần này đều tính vào giới hạn tốc độ.
 
 Bước 1, 2, 4 nằm ở lớp Business (`AiService`); bước 3 nằm ở lớp DataAccess (`External/AiClient.cs`).
 
@@ -24,10 +28,44 @@ Chọn bằng cấu hình `Ai:Client`:
 
 | Giá trị | Dùng ở | Ghi chú |
 | --- | --- | --- |
-| `Fake` | Development, staging (đang bật Demo) | Giả lập, không gọi model (mục 6). Môi trường khác thì backend từ chối khởi động |
+| `Fake` | Mặc định ở Development; staging (đang bật Demo) | Giả lập, không gọi `AI_service` (mục 7). Môi trường khác thì backend từ chối khởi động |
+| `Http` | Gọi `AI_service` (local, staging, production) | `Ai:BaseUrl`, `Ai:ApiKey` (bắt buộc ngoài Development), `Ai:TimeoutSeconds` (mặc định 30). Contract ở mục 2a |
 | `Ollama` | Chỉ chạy thử trên máy local | Đang ở PR `feature/ai-chat`, chưa có trên main |
-| `Bedrock` | Production | Chưa làm. Xác thực bằng IAM role của máy (quyền `bedrock:InvokeModel`), không API key; chọn model sau khi kiểm tra có ở Singapore và giá |
-| `Http` | Không dùng nữa | Bản gọi `couple-ai-api` cũ (`Ai:BaseUrl`, `Ai:ApiKey`), chờ bỏ (xem `TODO.md`) |
+
+Model ngôn ngữ (OpenRouter, Bedrock) do `AI_service` gọi, backend không gọi trực tiếp.
+
+## 2a. Contract HTTP với `AI_service`
+
+Đối chiếu với `AI_service` commit 110f21d (`schemas.py`, `service.py`). JSON snake_case. Backend **luôn** gửi `candidates`; khi có
+`candidates`, `AI_service` chỉ trả `place_id` nằm trong danh sách đó.
+
+| | Backend gửi | `AI_service` trả |
+| --- | --- | --- |
+| `POST v1/place-suggestions` | `user_interests`, `partner_interests`, `budget_max`, `note`, `limit`, `candidates[]` (`id`, `name`, `category`, `price_min`, `price_max`, `lat`, `lng`, `tags`) | `places[]` (`place_id`, `rank`, `reason`, kèm trường thêm backend bỏ qua), `tokens_used`, `fallback`, `fallback_reason` |
+| `POST v1/date-plans` | `plan_date` (`yyyy-MM-dd`), `start_time` (`HH:mm:ss`), `stops`, sở thích, `budget_max`, `note`, `candidates[]` | `title`, `stops[]` (`order`, `place_id`, `start_time` dạng `HH:mm`, `reason`), `tokens_used`, `fallback`, `fallback_reason` |
+| `GET health` | | Trạng thái, số quán; dùng làm healthcheck của container |
+
+- **Id ứng viên:** `id` là `Place.Id`. Địa điểm nạp từ seed của `AI_service` có `Place.Id` = UUID v5 của `external_id`
+  (`PlaceIds`, namespace `uuid5(NAMESPACE_DNS, "lovespot.app")`), trùng cột `uuid` của `venues_master.csv`, nên `AI_service` lấy
+  được điểm, review nội bộ của quán. Quán tạo trong Lovespot (đề xuất, Shop) có id UUID v7: `AI_service` xếp hạng bằng giá trị trung tính.
+- **Khóa:** header `X-Api-Key` = `Ai:ApiKey`; phía `AI_service` là biến `AI_SERVICE_API_KEY`. Ngoài Development thiếu khóa thì
+  backend từ chối khởi động.
+- **Lỗi:** mã HTTP khác 2xx (422, 401, 500…), hết thời gian, mất kết nối, JSON sai đều là `AiServiceException` (mục 6).
+- **Gợi ý dự phòng (BR-AI-15, 20/11/2026):** khi model ngôn ngữ quá tải hoặc hết hạn mức (OpenRouter 429, hết thời gian, lỗi) mà
+  `AI_service` vẫn trả kết quả xếp hạng theo điểm (TOPSIS), response ghi thêm:
+  - `fallback` (bool, tùy chọn, mặc định `false`): `true` khi kết quả là dự phòng;
+  - `fallback_reason` (string, tùy chọn): lý do ngắn, ví dụ `llm_rate_limited`, `llm_timeout`, `llm_unavailable`, `llm_invalid_plan`.
+    Không ghi khóa, không ghi nội dung prompt hay câu trả lời của model.
+
+  Backend (`HttpAiClient`) đọc hai trường này. `fallback = true`: vẫn trả 200 kèm kết quả, `fallback: true` và `fallbackReason`
+  cho web, lưu `ai_requests` (BR-AI-05) với `response` có `"fallback": true` và `"fallback_reason"` để thống kê (không thêm cột).
+  Thiếu trường thì coi là `false` (tương thích bản `AI_service` cũ).
+- **Câu báo trên web (quyết định 20/11/2026):** chỉ hiện "Gợi ý cơ bản do AI đang quá tải." khi `fallbackReason` là
+  `llm_rate_limited` (OpenRouter 429), `llm_timeout` hoặc `llm_http_error` (`showsFallbackNotice` trong
+  `web/src/services/recommendationApi.ts`). Lý do khác thì vẫn hiện kết quả TOPSIS, không báo gì; đặc biệt `llm_unavailable`
+  (chưa có model ngôn ngữ, không đặt `OPENROUTER_API_KEY`, chế độ TOPSIS cố định khi test): `AI_service` từ `04ce8b2` vẫn trả
+  `fallback = true` với lý do này. Lý do khác của `AI_service`: `llm_invalid_json`, `llm_invalid_plan`.
+- **Trường chưa dùng:** `district`, `anchor_venue_id`, `couple_budget`, `for_couple` (để PR sau).
 | (trống) | | Mọi lần gọi báo lỗi, người dùng nhận 503 `AI_UNAVAILABLE` |
 
 ## 3. Quy ước dữ liệu
@@ -134,12 +172,15 @@ Chọn bằng cấu hình `Ai:Client`:
 
 ## 6. Lỗi
 
-Model không trả lời, hết thời gian, JSON sai schema, hoặc không còn kết quả hợp lệ sau bước 4: `IAiClient` ném
-`AiServiceException`, người dùng nhận 503 `AI_UNAVAILABLE` và không bị trừ lượt (BR-AI-15). Không ghi nội dung prompt hay câu
-trả lời vào log.
+`AI_service` không trả lời, hết thời gian (`Ai:TimeoutSeconds`), trả mã lỗi, JSON sai schema, hoặc không còn kết quả hợp lệ sau
+bước 4: `IAiClient` ném `AiServiceException`, người dùng nhận 503 `AI_UNAVAILABLE` "Dịch vụ AI đang gặp sự cố. Thử lại sau."
+(BR-AI-15). `AI_service` trả gợi ý dự phòng (`fallback = true`, mục 2a) không phải lỗi: người dùng nhận kết quả kèm thông báo. Không
+ghi nội dung prompt hay câu trả lời vào log.
 
 ## 7. Bản giả lập
 
 `Ai:Client = Fake` không gọi model. Bản này chấm điểm theo số tag và danh mục trùng sở thích, rồi theo mức giá so với ngân sách;
-lý do theo mẫu câu; các chặng cách nhau 90 phút. Ghi chú có chứa `[ai-fail]` thì giả lập AI lỗi. Chỉ chạy ở Development, hoặc
+lý do theo mẫu câu; các chặng cách nhau 90 phút. Ghi chú có chứa `[ai-fail]` thì giả lập AI lỗi; có `[ai-fallback]` thì giả lập
+gợi ý dự phòng do quá tải (`fallback = true`, `fallback_reason = "llm_rate_limited"`, BR-AI-15); có `[ai-no-llm]` thì giả lập dự
+phòng vì chưa có model (`llm_unavailable`, web không báo). Chỉ chạy ở Development, hoặc
 Staging đang bật chế độ Demo; môi trường khác thì backend từ chối khởi động.
