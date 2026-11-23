@@ -301,6 +301,7 @@ public static partial class PlaceImportParser
 }
 
 /// <param name="SkippedExisting">external_id đã có trong hệ thống (kể cả đã xóa mềm): bỏ qua, không sửa.</param>
+/// <param name="DroppedTags">Khi nạp với ánh xạ <see cref="ScrapedPlaceMapping"/>: tag nguồn không nhập, kèm số lần gặp.</param>
 public sealed record PlaceImportReport(
     bool DryRun,
     int TotalRows,
@@ -310,11 +311,13 @@ public sealed record PlaceImportReport(
     IReadOnlyList<string> CategoriesCreated,
     IReadOnlyList<string> TagsCreated,
     int ImagesCreated,
-    IReadOnlyList<PlaceImportError> Errors);
+    IReadOnlyList<PlaceImportError> Errors,
+    IReadOnlyDictionary<string, int>? DroppedTags = null);
 
 public interface IPlaceImportService
 {
-    Task<PlaceImportReport> ImportAsync(string csvText, bool dryRun, CancellationToken ct);
+    /// <param name="scrapedMapping">Áp dụng <see cref="ScrapedPlaceMapping"/> (file seed của AI_service) trước khi nạp.</param>
+    Task<PlaceImportReport> ImportAsync(string csvText, bool dryRun, CancellationToken ct, bool scrapedMapping = false);
 }
 
 /// <summary>
@@ -347,10 +350,20 @@ public sealed class PlaceImportService(
         return (rows.Where(r => policy.IsAllowed(r.DataProvider)).ToList(), errors.Concat(rejected).OrderBy(e => e.Line).ToList());
     }
 
-    public async Task<PlaceImportReport> ImportAsync(string csvText, bool dryRun, CancellationToken ct)
+    public async Task<PlaceImportReport> ImportAsync(string csvText, bool dryRun, CancellationToken ct, bool scrapedMapping = false)
     {
         var (parsed, parseErrors) = PlaceImportParser.Parse(csvText);
-        var (rows, errors) = ApplyProviderPolicy(parsed, parseErrors, providers);
+        var rows = parsed;
+        var errors = parseErrors;
+        Dictionary<string, int>? dropped = null;
+        if (scrapedMapping)
+        {
+            (rows, errors, dropped) = ApplyMapping(parsed, parseErrors);
+        }
+
+        // BR-PLC-23: kiểm nguồn sau ánh xạ, ngay trước khi ghi.
+        (rows, errors) = ApplyProviderPolicy(rows, errors, providers);
+
         auditActor.ActAsImport();
         PlaceImportReport? report = null;
 
@@ -394,6 +407,8 @@ public sealed class PlaceImportService(
             {
                 var place = new Place
                 {
+                    // Id cố định theo external_id (UUID v5, cùng công thức AI_service): xem PlaceIds.
+                    Id = PlaceIds.FromExternalId(row.ExternalId),
                     ExternalId = row.ExternalId,
                     Name = row.Name,
                     Address = row.Address,
@@ -418,7 +433,7 @@ public sealed class PlaceImportService(
 
             report = new PlaceImportReport(
                 dryRun, rows.Count + errors.Count, rows.Count, toCreate.Count, rows.Count - toCreate.Count,
-                newCategories, newTags, images, errors);
+                newCategories, newTags, images, errors, dropped);
         }
 
         if (dryRun)
@@ -431,5 +446,33 @@ public sealed class PlaceImportService(
         }
 
         return report!;
+    }
+
+    /// <summary>Ánh xạ danh mục, tag (quyết định 17/11/2026); dòng có danh mục nguồn chưa ánh xạ thành lỗi, không nạp.</summary>
+    private static (IReadOnlyList<PlaceImportRow> Rows, IReadOnlyList<PlaceImportError> Errors, Dictionary<string, int> Dropped)
+        ApplyMapping(IReadOnlyList<PlaceImportRow> rows, IReadOnlyList<PlaceImportError> errors)
+    {
+        var mapped = new List<PlaceImportRow>();
+        var allErrors = errors.ToList();
+        var dropped = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in rows)
+        {
+            var result = ScrapedPlaceMapping.Apply(row);
+            foreach (var tag in result.DroppedTags)
+            {
+                dropped[tag] = dropped.GetValueOrDefault(tag) + 1;
+            }
+
+            if (result.Row is { } ok)
+            {
+                mapped.Add(ok);
+            }
+            else
+            {
+                allErrors.Add(new PlaceImportError(row.Line, row.ExternalId, [result.Error!]));
+            }
+        }
+
+        return (mapped, allErrors.OrderBy(e => e.Line).ToList(), dropped);
     }
 }

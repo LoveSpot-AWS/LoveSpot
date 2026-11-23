@@ -77,6 +77,26 @@ public class FakeAiClientTests
     }
 
     [Fact]
+    public async Task BR_AI_15_simulates_fallback_on_keyword()
+    {
+        var normal = await Client.SuggestPlacesAsync(
+            new AiPlaceSuggestionRequest([], [], null, "bình thường", 1, [Place("A", "Cà phê", 1)]), CancellationToken.None);
+        var fallback = await Client.SuggestPlacesAsync(
+            new AiPlaceSuggestionRequest([], [], null, "thử [ai-fallback]", 1, [Place("A", "Cà phê", 1)]), CancellationToken.None);
+
+        Assert.False(normal.Fallback);
+        Assert.Null(normal.FallbackReason);
+        Assert.True(fallback.Fallback);
+        Assert.Equal("llm_rate_limited", fallback.FallbackReason);
+        Assert.Single(fallback.Places);
+
+        var noLlm = await Client.SuggestPlacesAsync(
+            new AiPlaceSuggestionRequest([], [], null, "thử [ai-no-llm]", 1, [Place("A", "Cà phê", 1)]), CancellationToken.None);
+        Assert.True(noLlm.Fallback);
+        Assert.Equal("llm_unavailable", noLlm.FallbackReason);
+    }
+
+    [Fact]
     public async Task BR_AI_15_simulates_failure_on_keyword() =>
         await Assert.ThrowsAsync<AiServiceException>(() => Client.SuggestPlacesAsync(
             new AiPlaceSuggestionRequest([], [], null, "thử [ai-fail]", 1, [Place("A", "Cà phê", 1)]), CancellationToken.None));

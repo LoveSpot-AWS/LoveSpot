@@ -1,0 +1,10 @@
+{
+  "version": "v5",
+  "zip": { "name": "lovespot-data-v5.zip", "sha256": "62187c2e00af01283830cc3b89c85a02613f85a95ab81ce4514b9f5d0732f018", "bytes": 3957396 },
+  "excluded_venues": ["prod_r_721119cc3541", "prod_r_11e530115ea7", "prod_r_36952e7df204", "prod_r_6bb59fe83ef1", "prod_r_a94e452424e0", "prod_r_b82885efa999"],
+  "files": [
+    { "path": "venues_master.csv", "sha256": "c679da48837818e95dfbac1f987d46a96a51d1ee145221002553bdef10e02c73", "bytes": 1109311, "rows": 3024, "excluded": 6, "sanitized": false, "description": "Quán cho AI_service (TOPSIS, gợi ý): venue_id, uuid, tọa độ, giá, điểm ABSA, nguồn và giấy phép" },
+    { "path": "reviews.csv", "sha256": "c19eeb51fb0ca4764babe002ed250a8182cd0e7a744e5fd4aed4028a5c807280", "bytes": 12256921, "rows": 20517, "excluded": 25, "sanitized": true, "description": "Review quán cho AI_service, đã làm sạch: bỏ cột author; số điện thoại, email, URL, tên Instagram, số tài khoản ngân hàng trong review_text thay bằng [đã ẩn]. Chỉ đưa vào prompt khi có model ngôn ngữ; TOPSIS không cần" },
+    { "path": "postgres_import/places_seed_valid_3030.csv", "sha256": "ce9faa2b49578288878b9498779f9560d850dbd784534b428168f484ee53ba54", "bytes": 432465, "rows": 3024, "excluded": 6, "sanitized": false, "description": "File nhập PostgreSQL: Lovespot.Tools import-places --map scraped. Tên file giữ như bản xuất của nhóm AI; số dòng thật ở rows" }
+  ]
+}

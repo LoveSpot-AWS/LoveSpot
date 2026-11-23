@@ -25,7 +25,7 @@ public sealed class AiAccess(
     IUserRepository users)
 {
     /// <summary>
-    /// BR-AI-01: chưa đăng nhập là Guest, đếm lượt theo IP (BR-AI-19). Đã đăng nhập thì phải là Member (Shop:
+    /// BR-AI-01: chưa đăng nhập là Guest, giới hạn tốc độ theo IP (BR-AI-02, BR-AI-19). Đã đăng nhập thì phải là Member (Shop:
     /// AI_SHOP_NOT_ALLOWED, BR-AI-11). Lớp API bảo đảm người có token đều đã có tài khoản active (policy AiCaller), nên
     /// không có dòng users ở đây nghĩa là Guest.
     /// </summary>
@@ -41,7 +41,7 @@ public sealed class AiAccess(
         return new AiCaller(RequireMember(), null);
     }
 
-    /// <summary>BR-AI-11: tài khoản Shop không dùng AI, không có plan; kiểm tra trước bước hạn mức (BR-AI-02).</summary>
+    /// <summary>BR-AI-11: tài khoản Shop không dùng AI, không có plan; kiểm tra trước bước giới hạn tốc độ (BR-AI-02).</summary>
     public Guid RequireMember() => currentUser.Role switch
     {
         Roles.Member => currentUser.UserId!.Value,
@@ -92,19 +92,17 @@ public sealed class AiAccess(
 
 public interface IAiService
 {
-    Task<AiQuotaDto> GetQuotaAsync(CancellationToken ct);
     Task<PlaceSuggestionsDto> SuggestPlacesAsync(PlaceSuggestionRequest request, CancellationToken ct);
     Task<PlanDraftDto> GeneratePlanAsync(PlanGenerationRequest request, CancellationToken ct);
 }
 
 /// <summary>
 /// UC-AI-01 Gợi ý địa điểm, UC-AI-02 Tạo plan. Backend lọc sẵn tối đa 50 địa điểm active rồi gửi cho model AI
-/// (docs/ai-prompt-contract.md). Hạn mức kiểm tra trước khi gọi, dưới khóa theo người dùng.
+/// (docs/ai-prompt-contract.md). Không giới hạn lượt; giới hạn tốc độ kiểm tra trước khi gọi, dưới khóa theo người dùng (BR-AI-02).
 /// </summary>
 public sealed class AiService(
     AiAccess access,
     IAiPlansRepository aiPlans,
-    IBillingRepository billing,
     ISystemSettings settings,
     IAiClient ai,
     IExclusiveLock locks,
@@ -121,13 +119,10 @@ public sealed class AiService(
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
     };
 
-    public const string GuestPackageName = "Guest";
+    /// <summary>Cửa sổ đếm của giới hạn tốc độ (BR-AI-02).</summary>
+    public static readonly TimeSpan RateLimitWindow = TimeSpan.FromMinutes(1);
 
-    /// <summary>Lượt của Member theo gói (BR-AI-02), của Guest theo IP (BR-AI-19).</summary>
-    public async Task<AiQuotaDto> GetQuotaAsync(CancellationToken ct) =>
-        await QuotaAsync(access.ResolveCaller(), ct);
-
-    /// <summary>UC-AI-01. BR-AI-02, BR-AI-04: hết lượt thì 429 AI_QUOTA_EXCEEDED. BR-AI-05, BR-AI-15: lưu mọi lần gọi, chỉ tính lượt khi có kết quả.</summary>
+    /// <summary>UC-AI-01. BR-AI-02: không giới hạn lượt, quá ai.rate_limit_per_minute thì 429 AI_RATE_LIMITED. BR-AI-05: lưu mọi lần gọi.</summary>
     public async Task<PlaceSuggestionsDto> SuggestPlacesAsync(PlaceSuggestionRequest request, CancellationToken ct)
     {
         await suggestionValidator.ValidateAndThrowAsync(request, ct);
@@ -153,13 +148,14 @@ public sealed class AiService(
 
         var byId = candidates.ToDictionary(c => c.Place.Id);
         var places = result.Places
-            .Select((p, i) => new SuggestedPlaceDto(PlanMapper.ToPlaceDto(byId[p.PlaceId]), i + 1, p.Reason))
+            .Select((p, i) => new SuggestedPlaceDto(
+                PlanMapper.ToPlaceDto(byId[p.PlaceId]), i + 1, AiReasonFallback.Resolve(p.Reason, byId[p.PlaceId], request.Area)))
             .ToList();
-        return new PlaceSuggestionsDto(row.Id, places, await QuotaAsync(caller, ct));
+        return new PlaceSuggestionsDto(row.Id, places, result.Fallback, result.Fallback ? result.FallbackReason : null);
     }
 
     /// <summary>
-    /// UC-AI-02: bản nháp plan (BR-AI-06); Member lưu bằng POST /api/plans kèm requestId. Tính lượt như UC-AI-01.
+    /// UC-AI-02: bản nháp plan (BR-AI-06); Member lưu bằng POST /api/plans kèm requestId. Giới hạn tốc độ như UC-AI-01.
     /// Guest chỉ xem, không lưu được (BR-AI-19): lần gọi không có user_id nên PlanService từ chối requestId đó.
     /// </summary>
     public async Task<PlanDraftDto> GeneratePlanAsync(PlanGenerationRequest request, CancellationToken ct)
@@ -195,15 +191,20 @@ public sealed class AiService(
 
         var byId = candidates.ToDictionary(c => c.Place.Id);
         var items = result.Stops
-            .Select(s => new DraftItemDto(PlanMapper.ToPlaceDto(byId[s.PlaceId]), s.StartTime, s.Reason))
+            .Select(s => new DraftItemDto(
+                PlanMapper.ToPlaceDto(byId[s.PlaceId]), s.StartTime, AiReasonFallback.Resolve(s.Reason, byId[s.PlaceId], request.Area)))
             .ToList();
-        return new PlanDraftDto(row.Id, result.Title, request.PlanDate, request.ForCouple, items, await QuotaAsync(caller, ct));
+        return new PlanDraftDto(
+            row.Id, result.Title, request.PlanDate, request.ForCouple, items, result.Fallback,
+            result.Fallback ? result.FallbackReason : null);
     }
 
     /// <summary>
-    /// Dưới khóa theo người dùng, hoặc theo IP đã băm với Guest (BR-AI-15, BR-AI-19): đếm lượt, gọi AI, lưu lần gọi;
-    /// hai request đồng thời không vượt hạn mức. AI lỗi thì vẫn lưu với response trống (không tính lượt, BR-AI-05)
-    /// rồi trả 503 AI_UNAVAILABLE sau khi đã commit.
+    /// Dưới khóa theo người dùng, hoặc theo IP đã băm với Guest (BR-AI-02, BR-AI-19): đếm lần gọi trong 1 phút, gọi AI, lưu
+    /// lần gọi; request đồng thời không vượt giới hạn tốc độ. Mọi lần gọi đều được lưu và đều tính vào giới hạn tốc độ
+    /// (BR-AI-05). AI lỗi hoặc quá thời gian thì lưu với response trống rồi trả 503 AI_UNAVAILABLE sau khi đã commit (BR-AI-15).
+    /// AI trả gợi ý dự phòng (Fallback = true trong kết quả) thì response lưu kèm "fallback": true để thống kê, kết quả trả
+    /// bình thường kèm cờ fallback để web hiện thông báo (BR-AI-15).
     /// </summary>
     private async Task<(AiRequest Row, TResult Result)> CallAsync<TRequest, TResult>(
         AiCaller caller,
@@ -218,11 +219,7 @@ public sealed class AiService(
 
         await locks.RunAsync(LockKey(caller), async c =>
         {
-            var quota = await QuotaAsync(caller, c);
-            if (quota.Remaining <= 0)
-            {
-                throw await QuotaExceededAsync(caller, quota, c);
-            }
+            await EnsureRateLimitAsync(caller, c);
 
             row = new AiRequest
             {
@@ -238,6 +235,11 @@ public sealed class AiService(
                 result = answer;
                 row.Response = JsonSerializer.Serialize(answer, Json);
                 row.TokensUsed = tokens;
+                if (row.Response.Contains("\"fallback\":true", StringComparison.Ordinal))
+                {
+                    logger.LogInformation("AI trả gợi ý dự phòng cho {Caller} (BR-AI-15).",
+                        caller.UserId?.ToString() ?? "Guest");
+                }
             }
             catch (AiServiceException ex)
             {
@@ -250,7 +252,7 @@ public sealed class AiService(
 
         if (failed)
         {
-            throw new AppException("AI_UNAVAILABLE", "Dịch vụ AI đang gặp sự cố, bạn không bị trừ lượt. Thử lại sau.", 503,
+            throw new AppException("AI_UNAVAILABLE", "Dịch vụ AI đang gặp sự cố. Thử lại sau.", 503,
                 new Dictionary<string, object?> { ["requestId"] = row.Id });
         }
 
@@ -264,68 +266,21 @@ public sealed class AiService(
             System.Text.Encoding.ASCII.GetBytes($"ai-guest:{caller.ClientIpHash}")), 0);
 
     /// <summary>
-    /// 429 kèm dailyQuota, used, resetsAt. Guest: AI_GUEST_QUOTA_EXCEEDED (BR-AI-19). Member: AI_QUOTA_EXCEEDED; chỉ nhắc
-    /// nâng cấp gói khi đang bán gói (BR-AI-18).
+    /// BR-AI-02: tối đa ai.rate_limit_per_minute lần gọi trong 1 phút gần nhất, Member theo tài khoản, Guest theo IP đã băm (BR-AI-19);
+    /// đọc lúc gọi nên Admin sửa là áp dụng ngay (BR-ADM-12). Vượt thì 429 AI_RATE_LIMITED kèm limitPerMinute.
     /// </summary>
-    private async Task<AppException> QuotaExceededAsync(AiCaller caller, AiQuotaDto quota, CancellationToken ct)
+    private async Task EnsureRateLimitAsync(AiCaller caller, CancellationToken ct)
     {
-        var details = new Dictionary<string, object?>
+        var limit = await settings.GetRequiredAsync<int>(SettingKeys.AiRateLimitPerMinute, ct);
+        var since = clock.GetUtcNow().UtcDateTime - RateLimitWindow;
+        var recent = caller.UserId is { } userId
+            ? await aiPlans.CountRequestsSinceAsync(userId, since, ct)
+            : await aiPlans.CountGuestRequestsSinceAsync(caller.ClientIpHash!, since, ct);
+        if (recent >= limit)
         {
-            ["dailyQuota"] = quota.DailyQuota,
-            ["used"] = quota.Used,
-            ["resetsAt"] = quota.ResetsAt,
-            ["packageName"] = quota.PackageName,
-        };
-        if (caller.IsGuest)
-        {
-            return new AppException(
-                "AI_GUEST_QUOTA_EXCEEDED",
-                "Bạn đã dùng hết lượt AI miễn phí hôm nay. Đăng nhập để có thêm lượt, hoặc quay lại sau 0 giờ.", 429, details);
+            throw new AppException("AI_RATE_LIMITED", "Bạn thao tác quá nhanh, thử lại sau ít phút.", 429,
+                new Dictionary<string, object?> { ["limitPerMinute"] = limit });
         }
-
-        var salesEnabled = await settings.GetOptionalAsync<bool>(SettingKeys.SalesEnabled, ct);
-        return new AppException(
-            "AI_QUOTA_EXCEEDED",
-            salesEnabled
-                ? "Bạn đã dùng hết lượt AI hôm nay. Nâng cấp gói để có thêm lượt."
-                : "Bạn đã dùng hết lượt AI hôm nay. Lượt mới được cấp lúc 0 giờ.",
-            429, details);
-    }
-
-    private Task<AiQuotaDto> QuotaAsync(AiCaller caller, CancellationToken ct) =>
-        caller.UserId is { } userId ? QuotaAsync(userId, ct) : GuestQuotaAsync(caller.ClientIpHash!, ct);
-
-    /// <summary>BR-AI-19: ai.guest_daily_quota lượt mỗi IP mỗi ngày, đếm lần gọi có kết quả từ 0 giờ giờ Việt Nam.</summary>
-    private async Task<AiQuotaDto> GuestQuotaAsync(string clientIpHash, CancellationToken ct)
-    {
-        var quota = await settings.GetRequiredAsync<int>(SettingKeys.GuestDailyQuota, ct);
-        var today = VietnamTime.Today(clock);
-        var used = await aiPlans.CountGuestAnsweredSinceAsync(clientIpHash, VietnamTime.StartOfDayUtc(today), ct);
-        return new AiQuotaDto(
-            GuestPackageName, quota, used, Math.Max(0, quota - used), VietnamTime.StartOfDayUtc(today.AddDays(1)));
-    }
-
-    /// <summary>
-    /// BR-AI-02: lượt mỗi ngày là ai_quota của gói đang dùng, đọc lúc gọi nên Admin sửa là áp dụng ngay (BR-AI-10).
-    /// Gói đã quá end_at mà việc định kỳ chưa kịp chuyển expired thì tính theo gói Free (BR-AI-03).
-    /// Đếm lần gọi có kết quả từ 0 giờ giờ Việt Nam (BR-AI-15).
-    /// </summary>
-    private async Task<AiQuotaDto> QuotaAsync(Guid userId, CancellationToken ct)
-    {
-        var now = clock.GetUtcNow().UtcDateTime;
-        var current = await billing.GetSubscriptionWithPackageAsync(userId, SubscriptionStatus.Active, ct);
-        var package = current?.Package;
-        if (current is null || current.Subscription.EndAt is { } end && end <= now)
-        {
-            var freeId = await settings.GetRequiredAsync<int>(SettingKeys.FreePackageId, ct);
-            package = await billing.GetPackageAsync(freeId, ct);
-        }
-
-        var today = VietnamTime.Today(clock);
-        var used = await aiPlans.CountAnsweredSinceAsync(userId, VietnamTime.StartOfDayUtc(today), ct);
-        var quota = package?.AiQuota ?? 0;
-        return new AiQuotaDto(
-            package?.Name ?? string.Empty, quota, used, Math.Max(0, quota - used), VietnamTime.StartOfDayUtc(today.AddDays(1)));
     }
 
     /// <summary>

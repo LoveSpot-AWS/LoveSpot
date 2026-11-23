@@ -1,0 +1,11 @@
+# Build context là gốc repo; chỉ gửi code AI_service và script khởi động. Dữ liệu cào, test, môi trường ảo không vào image.
+*
+!AI_service/
+!deploy/ai-service/start.sh
+AI_service/data/
+AI_service/tests/
+AI_service/.venv/
+AI_service/venv/
+AI_service/.env
+AI_service/**/__pycache__/
+AI_service/**/*.pyc
