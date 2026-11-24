@@ -142,7 +142,7 @@ Mọi tài khoản luôn thuộc một gói. Từ 20/11/2026 không giới hạn
 | UC-AI-03 | Quản lý plan | Member | Sửa chặng, giờ, ghi chú; lưu; chia sẻ lên tường; đặt chỗ từ một chặng (UC-BKG-01) | Couple kết thúc thì plan chung chỉ còn xem | BR-AI-06, BR-MAT-15 |
 | UC-AI-04 | Mua, nâng cấp gói | Member (Shop chưa dùng gói, BR-AI-11) | Chọn gói → chuyển sang Payment Gateway → cổng báo kết quả → thành công thì kích hoạt gói | Mỗi giao dịch từ cổng chỉ ghi nhận một lần; không hoàn tiền một phần | BR-AI-07, BR-AI-08, BR-AI-09, BR-AI-11, BR-AI-12 |
 | UC-AI-05 | Thanh toán lại | Member | Giao dịch thất bại → chọn thanh toán lại |  | BR-AI-08 |
-| UC-AI-06 | Cấu hình gói | Admin | Tạo gói, sửa giá, quyền lợi, thời hạn; ngừng bán gói | Gói không bị xóa, chỉ ngừng bán; luồng chi tiết chưa chốt | BR-AI-07, BR-AI-10 |
+| UC-AI-06 | Cấu hình gói | Admin | Tạo gói, sửa giá, quyền lợi, thời hạn; ngừng bán gói | Gói không bị xóa, chỉ ngừng bán; mỗi lần sửa gói bắt buộc nhập lý do; ô số lượt AI bị ẩn khi BR-AI-10 tạm không áp dụng; luồng chi tiết chưa chốt | BR-AI-07, BR-AI-10, BR-ADM-15 |
 | UC-AI-07 | Gói hết hạn | Hệ thống định kỳ | Đến hạn → đăng ký chuyển `expired` → tài khoản về gói Free |  | BR-AI-03 |
 | UC-AI-08 | Trợ lý chat AI | Guest, Member | Mở khung chat → hỏi về địa điểm, buổi hẹn → hệ thống kiểm tra giới hạn, lấy địa điểm phù hợp từ Lovespot → AI trả lời kèm địa điểm gợi ý; Member xem lại và xóa từng cuộc trò chuyện | Shop không dùng; Guest tối đa 10 tin/ngày mỗi IP, không lưu lịch sử trên server; Member tối đa 20 tin/phút; chỉ đếm lần AI trả lời được; không trừ lượt của UC-AI-01, UC-AI-02; không có địa điểm phù hợp thì trả lời từ chối, không bịa; xóa tài khoản thì xóa hẳn lịch sử chat | BR-AI-20, BR-AI-21, BR-AI-22, BR-AI-23 |
 | UC-LOV-01 | Góc Tình Yêu: Tarot và Thần số học | Guest, Member | Mở Góc Tình Yêu → rút 1 hoặc 3 lá Tarot, hoặc nhập tên và ngày sinh (một người hoặc cặp đôi) → web tính và hiện kết quả kèm ghi chú "Chỉ mang tính giải trí" | Tính trên trình duyệt, không gửi tên/ngày sinh lên server, không lưu kết quả; không dùng AI, không trừ lượt AI; không tự lấy thông tin Couple hay người khác | BR-LOV-01, BR-LOV-02, BR-LOV-03, BR-LOV-04 |
@@ -170,9 +170,9 @@ Mọi xử phạt do con người xác nhận: Staff cảnh cáo và khóa có t
 | --- | --- | --- | --- | --- | --- |
 | UC-MOD-01 | Báo cáo | Member, Shop | Chọn đối tượng (người dùng, bài, bình luận, địa điểm, tin nhắn, đơn đặt chỗ) → nhập lý do → báo cáo `open` |  | BR-MOD-01 |
 | UC-MOD-02 | Xử lý báo cáo | Staff | Xem báo cáo kèm số lần vi phạm trước đó → xác minh → bác (`rejected`) hoặc xử lý (`resolved`) | Báo cáo địa điểm sai thì sửa hoặc ẩn địa điểm, không phạt ai; vi phạm trong tin nhắn hoặc bài của Shop thì phạt tài khoản Shop | BR-MOD-02, BR-MOD-06, BR-MOD-11 |
-| UC-MOD-03 | Cảnh cáo, khóa có thời hạn | Staff | Chọn loại lỗi, mức phạt, thời hạn, lý do → người bị phạt nhận thông báo | Hệ thống tự phát hiện (`no_show` nhiều lần, Shop hủy nhiều đơn, spam) chỉ gắn cờ hoặc cảnh cáo; khóa phải có Staff xác nhận | BR-MOD-03, BR-MOD-04, BR-BKG-11, BR-BKG-16 |
+| UC-MOD-03 | Cảnh cáo, khóa có thời hạn | Staff, Admin | Từ báo cáo hoặc cờ hệ thống (Staff), hoặc từ màn tài khoản (chỉ Admin) → chọn loại lỗi, mức phạt, thời hạn, lý do → người bị phạt nhận thông báo | Hệ thống tự phát hiện (`no_show` nhiều lần, Shop hủy nhiều đơn, spam) chỉ gắn cờ hoặc cảnh cáo; khóa phải có Staff xác nhận; Staff không xử phạt trực tiếp khi không có báo cáo | BR-MOD-03, BR-MOD-04, BR-MOD-21, BR-BKG-11, BR-BKG-16 |
 | UC-MOD-04 | Ban vĩnh viễn | Admin | Chọn ban kèm lý do → tài khoản `banned` | Lỗi rất nghiêm trọng (ví dụ lừa đảo) bị ban ngay, không qua các bậc; Couple tự kết thúc | BR-MOD-03, BR-MOD-05, BR-MAT-16 |
-| UC-MOD-05 | Gỡ xử phạt | Staff, Admin | Gỡ sớm → ghi thời điểm, người gỡ, lý do | Giữ nguyên quyết định gốc | BR-MOD-07 |
+| UC-MOD-05 | Gỡ xử phạt | Staff, Admin | Chọn loại gỡ (Xử sai hoặc Gỡ sớm) và nhập lý do → ghi thời điểm, người gỡ | Giữ nguyên quyết định gốc; Xử sai không tính vào số lần vi phạm, Gỡ sớm vẫn tính; Staff không gỡ được ban | BR-MOD-06, BR-MOD-07 |
 | UC-MOD-06 | Gửi kháng nghị | Member, Shop | Từ màn hình giới hạn, xem lý do và thời hạn → gửi kháng nghị | Mỗi lần xử phạt tối đa 3 lần kháng nghị | BR-MOD-09, BR-MOD-13 |
 | UC-MOD-07 | Xử lý kháng nghị | Staff, Admin | Chấp nhận → gỡ xử phạt theo UC-MOD-05; hoặc từ chối → người gửi nhận kết quả | Khóa có thời hạn do Staff xử lý; ban vĩnh viễn do Admin xử lý | BR-MOD-10 |
 | UC-MOD-08 | Tự mở khóa khi hết hạn | Hệ thống định kỳ | Hết thời hạn khóa → tài khoản trở lại `active` |  | BR-MOD-08 |
@@ -210,7 +210,7 @@ Các con số dưới đây không viết cứng trong code mà để Admin ch�
 | Khoảng thời gian tính số lần vi phạm | 12 tháng gần nhất | Admin | BR-MOD-06 |
 | Thời hạn lưu nhật ký | Tối thiểu 2 năm, theo nghĩa vụ lưu trữ của Nghị định 147/2024 | Admin, có giới hạn dưới | BR-ADM-10 |
 
-Xử phạt đã được gỡ vì xử sai có tính vào số lần vi phạm hay không chưa chốt; đề xuất: không tính.
+Xử phạt được gỡ vì xử sai hoặc do kháng nghị được chấp nhận không tính vào số lần vi phạm; gỡ sớm vẫn tính (BR-MOD-07).
 
 ## 13. Yêu cầu phi chức năng
 
@@ -257,7 +257,7 @@ Các điểm dưới đây chưa chốt; chốt điểm nào thì ghi vào Busin
 - [ ] Sau khi gỡ nhắc tên, tên trong bài còn hiện dạng chữ thường hay mất hẳn.
 - [ ] Luồng Admin cấu hình gói và luồng nạp dữ liệu địa điểm; danh sách trường của bộ dữ liệu quán.
 - [ ] Danh sách chỉ số thống kê cho Admin.
-- [ ] Giá trị các tham số ở mục 12, gồm việc xử phạt gỡ do xử sai có tính vào số lần vi phạm không.
+- [ ] Giá trị các tham số ở mục 12.
 - [ ] Năm quy tắc đang chờ duyệt: BR-ACC-11, BR-MSG-07, BR-SOC-06, BR-SOC-08, BR-MOD-12.
 
 **Kỹ thuật**

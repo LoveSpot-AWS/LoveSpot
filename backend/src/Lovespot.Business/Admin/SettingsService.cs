@@ -52,6 +52,7 @@ public static class SettingRules
         [SettingKeys.NoShowWindowDays] = Int(1, 365),
         [SettingKeys.ShopCancelFlagThreshold] = Int(1, 100),
         [SettingKeys.ShopCancelWindowDays] = Int(1, 365),
+        [SettingKeys.ViolationWindowMonths] = Int(1, 120),
         [SettingKeys.SalesEnabled] = new(v =>
             v.ValueKind is JsonValueKind.True or JsonValueKind.False ? null : "Phải là true hoặc false."),
         [SettingKeys.AiRateLimitPerMinute] = Int(1, 100),

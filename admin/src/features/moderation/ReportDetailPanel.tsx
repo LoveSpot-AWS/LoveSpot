@@ -165,7 +165,8 @@ export function ReportDetailPanel({ reportId, isAdmin, onBack }: { reportId: str
           <h2>Người vi phạm: {offender.user.fullName}</h2>
           <p>
             Vai trò {offender.role === 'shop' ? 'Shop' : 'Member'} · {ACCOUNT_STATUS[offender.status] ?? offender.status} ·{' '}
-            <strong data-testid="violation-count">{offender.violationCount} lần vi phạm trước đó</strong>
+            <strong data-testid="violation-count">{offender.violationCount} lần vi phạm trước đó</strong>{' '}
+            <span className="muted small">(trong khoảng đếm vi phạm Admin đặt, mặc định 12 tháng; không tính lần gỡ vì xử sai)</span>
             {offender.noShowCount > 0 && ` · ${offender.noShowCount} lần không đến`}
             {offender.shopCancelCount > 0 && ` · Shop hủy ${offender.shopCancelCount} đơn đã xác nhận`}
           </p>

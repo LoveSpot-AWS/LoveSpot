@@ -108,6 +108,21 @@ public sealed class ApiClient(ApiFixture fixture)
     }
 
     /// <summary>Member đã hoàn tất hồ sơ, đồng ý chính sách dev-1. <paramref name="female"/> đổi giới tính để ghép đôi với nhau.</summary>
+    /// <summary>
+    /// BR-MOD-21: Staff chỉ xử phạt khi xử lý báo cáo. Một Member mới báo cáo tài khoản <paramref name="userId"/>, rồi
+    /// <paramref name="handler"/> xử lý báo cáo kèm xử phạt <paramref name="sanction"/>. Kết quả là chi tiết báo cáo; xử phạt vừa
+    /// tạo ở <see cref="SanctionId"/>.
+    /// </summary>
+    public async Task<Res> SanctionViaReport(Who handler, Guid userId, object sanction)
+    {
+        var reporter = await Member("rep");
+        var report = (await Post("/api/reports", reporter.Token, new { targetType = "user", targetId = userId, reason = "Báo cáo thử" })).Ok().Id;
+        return await Post($"/api/admin/reports/{report}/resolve", handler.Token, new { note = "Đã xử lý", hideContent = false, sanction });
+    }
+
+    /// <summary>Id xử phạt tạo từ báo cáo (kết quả của <see cref="SanctionViaReport"/>).</summary>
+    public static string SanctionId(Res resolved) => resolved["sanctions"][0].GetProperty("id").GetString()!;
+
     public async Task<Who> Member(string name, bool female = false, string? email = null, DateOnly? birthDate = null, int[]? interestIds = null)
     {
         var sub = Run(name);

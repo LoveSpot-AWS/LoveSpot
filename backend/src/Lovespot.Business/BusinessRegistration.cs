@@ -91,6 +91,7 @@ public static class BusinessRegistration
 
         services.AddScoped<ModerationAccess>();
         services.AddScoped<SanctionManager>();
+        services.AddScoped<ViolationCounter>();
         services.AddScoped<ISanctionService, SanctionService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IAppealService, AppealService>();

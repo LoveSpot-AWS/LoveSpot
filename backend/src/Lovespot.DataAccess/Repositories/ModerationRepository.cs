@@ -57,8 +57,11 @@ public interface IModerationRepository
     /// <summary>Xử phạt thuộc các loại cho trước, chưa gỡ, đang hiệu lực tại <paramref name="at"/>.</summary>
     Task<bool> AnyInEffectAsync(Guid userId, IReadOnlyCollection<SanctionType> types, DateTime at, CancellationToken ct);
 
-    /// <summary>BR-MOD-06: số lần vi phạm, bỏ các lần được gỡ do kháng nghị được chấp nhận.</summary>
-    Task<int> CountViolationsAsync(Guid userId, CancellationToken ct);
+    /// <summary>
+    /// BR-MOD-06: số lần bị xử phạt bắt đầu từ <paramref name="since"/>, bỏ các lần gỡ vì xử sai (gồm kháng nghị được chấp
+    /// nhận); gỡ sớm vẫn tính.
+    /// </summary>
+    Task<int> CountViolationsAsync(Guid userId, DateTime since, CancellationToken ct);
 
     /// <summary>
     /// Tài khoản có trạng thái <paramref name="status"/> mà không còn xử phạt nào thuộc <paramref name="locking"/> đang hiệu lực
@@ -165,9 +168,9 @@ public sealed class ModerationRepository(AppDbContext db) : IModerationRepositor
         db.UserSanctions.AnyAsync(s => s.UserId == userId && types.Contains(s.Type) && s.LiftedAt == null
             && s.StartAt <= at && (s.EndAt == null || s.EndAt > at), ct);
 
-    public Task<int> CountViolationsAsync(Guid userId, CancellationToken ct) =>
-        db.UserSanctions.CountAsync(s => s.UserId == userId
-            && !db.Appeals.Any(a => a.SanctionId == s.Id && a.Status == AppealStatus.Accepted), ct);
+    public Task<int> CountViolationsAsync(Guid userId, DateTime since, CancellationToken ct) =>
+        db.UserSanctions.CountAsync(s => s.UserId == userId && s.StartAt >= since
+            && (s.LiftType == null || s.LiftType != SanctionLiftType.WrongDecision), ct);
 
     public async Task<IReadOnlyList<User>> GetUsersWithoutLockAsync(
         UserStatus status, IReadOnlyCollection<SanctionType> locking, DateTime at, int take, CancellationToken ct) =>

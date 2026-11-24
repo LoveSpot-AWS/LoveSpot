@@ -34,13 +34,16 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
   `feature/admin-staging-images` (`docs/deploy-staging.md` mục 13); các màn khác của web quản trị vẫn là trang giữ chỗ.
 - [ ] Web quản trị, 7 màn còn trống, chia 3 PR (24/11/2026):
   - [x] PR 1 `feature/admin-moderation`: Báo cáo, xử phạt (UC-MOD-02..05), Kháng nghị (UC-MOD-07), danh mục loại lỗi (Admin,
-    BR-MOD-15). `GET /api/admin/appeals` trả thêm người kháng nghị, xử phạt gốc và `canHandle` (BR-MOD-10).
-  - [ ] PR 2 `feature/admin-shop-params`: Duyệt Shop (UC-PLC-07), Gói và tham số (UC-AI-06, gồm `ai.rate_limit_per_minute`).
+    BR-MOD-15). `GET /api/admin/appeals` trả thêm người kháng nghị, xử phạt gốc và `canHandle` (BR-MOD-10). Bổ sung theo BR mới
+    (24/11/2026): đếm vi phạm trong `moderation.violation_window_months` tháng (mặc định 12, BR-MOD-06); gỡ xử phạt có loại gỡ
+    `wrong_decision`/`early_lift` (migration `SanctionLiftType`, BR-MOD-07); Staff không xử phạt trực tiếp (`MOD_REPORT_REQUIRED`,
+    BR-MOD-21).
+  - [ ] PR 2 `feature/admin-shop-params`: Duyệt Shop (UC-PLC-07), Gói và tham số (UC-AI-06, gồm `ai.rate_limit_per_minute` và
+    `moderation.violation_window_months`). Ẩn ô `aiQuota` trên màn Gói, giữ cột (BR-AI-10); sửa gói bắt buộc lý do (BR-ADM-15).
   - [ ] PR 3 `feature/admin-accounts-stats-audit`: Tài khoản và Staff (UC-ADM-01), Thống kê (UC-ADM-02), Nhật ký và khôi phục
-    (UC-ADM-03, UC-ADM-04).
+    (UC-ADM-03, UC-ADM-04). Thống kê tách số lần gọi AI thành công và số lần trả gợi ý dự phòng (BR-ADM-14); màn Tài khoản có nút
+    Admin xử phạt trực tiếp (BR-MOD-21, API `POST /api/admin/users/{id}/sanctions` đã chỉ cho Admin).
   - [ ] Duyệt quán đề xuất (UC-PLC-05) trên web quản trị: API đã có, màn Địa điểm mới có quản lý ảnh.
-  - [ ] Staff xử phạt trực tiếp không qua báo cáo: API `POST /api/admin/users/{id}/sanctions` có, nhưng Staff không tìm được tài
-    khoản (`GET /api/admin/users` chỉ Admin); màn hiện chỉ xử phạt từ báo cáo.
 
 ## AI trong backend (module AiPlans)
 

@@ -2027,6 +2027,11 @@ namespace Lovespot.DataAccess.Migrations
                         .HasColumnType("text")
                         .HasColumnName("lift_reason");
 
+                    b.Property<string>("LiftType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("lift_type");
+
                     b.Property<DateTime?>("LiftedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("lifted_at");
@@ -2086,6 +2091,8 @@ namespace Lovespot.DataAccess.Migrations
                     b.ToTable("user_sanctions", t =>
                         {
                             t.HasCheckConstraint("ck_user_sanctions_lift", "lifted_at IS NULL OR (lifted_by IS NOT NULL AND lift_reason IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_user_sanctions_lift_type", "(lifted_at IS NULL) = (lift_type IS NULL) AND (lift_type IS NULL OR lift_type IN ('wrong_decision', 'early_lift'))");
 
                             t.HasCheckConstraint("ck_user_sanctions_period", "end_at IS NULL OR end_at > start_at");
                         });

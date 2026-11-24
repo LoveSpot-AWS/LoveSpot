@@ -75,8 +75,9 @@ public class Report : Entity
 }
 
 /// <summary>
-/// Bảng user_sanctions: lịch sử xử phạt, không bao giờ xóa; gỡ sớm thì ghi lifted_at, lifted_by, lift_reason
-/// (BR-MOD-07). Số lần vi phạm đếm bằng truy vấn trên index (user_id, type) (BR-MOD-06).
+/// Bảng user_sanctions: lịch sử xử phạt, không bao giờ xóa; gỡ thì ghi lifted_at, lifted_by, lift_reason, lift_type
+/// (BR-MOD-07). Số lần vi phạm đếm bằng truy vấn trên index (user_id, type) trong cửa sổ moderation.violation_window_months,
+/// bỏ các lần gỡ vì xử sai (BR-MOD-06).
 /// </summary>
 public class UserSanction : Entity
 {
@@ -97,6 +98,16 @@ public class UserSanction : Entity
     public DateTime? LiftedAt { get; set; }
     public Guid? LiftedBy { get; set; }
     public string? LiftReason { get; set; }
+
+    /// <summary>BR-MOD-07: loại gỡ, có khi và chỉ khi đã gỡ. Xử sai không tính vào số lần vi phạm, gỡ sớm vẫn tính (BR-MOD-06).</summary>
+    public SanctionLiftType? LiftType { get; set; }
+}
+
+/// <summary>BR-MOD-07: Xử sai (kháng nghị được chấp nhận cũng ghi loại này) hoặc Gỡ sớm.</summary>
+public enum SanctionLiftType
+{
+    WrongDecision,
+    EarlyLift,
 }
 
 public enum AppealStatus

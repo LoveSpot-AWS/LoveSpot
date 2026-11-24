@@ -6,6 +6,7 @@ export type TargetType = 'user' | 'post' | 'comment' | 'place' | 'message' | 'bo
 export type ReportStatus = 'open' | 'resolved' | 'rejected'
 export type SanctionType = 'warning' | 'suspend' | 'ban'
 export type Severity = 'low' | 'medium' | 'high' | 'critical'
+export type LiftType = 'wrong_decision' | 'early_lift'
 
 export type AdminReport = {
   id: string
@@ -44,6 +45,7 @@ export type Sanction = {
   endAt: string | null
   liftedAt: string | null
   liftReason: string | null
+  liftType: LiftType | null
   inEffect: boolean
   appealsUsed: number
   appeals: Appeal[]
@@ -85,6 +87,12 @@ export const TARGET: Record<TargetType, string> = {
 export const REPORT_STATUS: Record<ReportStatus, string> = { open: 'Chờ xử lý', resolved: 'Đã xử lý', rejected: 'Đã bác' }
 
 export const SANCTION: Record<SanctionType, string> = { warning: 'Cảnh cáo', suspend: 'Khóa có thời hạn', ban: 'Ban vĩnh viễn' }
+
+/** BR-MOD-07: Xử sai không tính vào số lần vi phạm, Gỡ sớm vẫn tính (BR-MOD-06). */
+export const LIFT_TYPE: Record<LiftType, { label: string; hint: string }> = {
+  wrong_decision: { label: 'Xử sai', hint: 'không tính vào số lần vi phạm' },
+  early_lift: { label: 'Gỡ sớm', hint: 'vẫn tính vào số lần vi phạm' },
+}
 
 export const SEVERITY: Record<Severity, string> = { low: 'Thấp', medium: 'Trung bình', high: 'Cao', critical: 'Rất nghiêm trọng' }
 

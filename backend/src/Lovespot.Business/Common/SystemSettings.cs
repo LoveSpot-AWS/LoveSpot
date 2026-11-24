@@ -34,6 +34,9 @@ public static class SettingKeys
 
     public const string ShopCancelWindowDays = "moderation.shop_cancel_window_days";
 
+    /// <summary>BR-MOD-06: số tháng gần nhất dùng để đếm số lần vi phạm (mặc định 12). Seed bởi migration SanctionLiftType.</summary>
+    public const string ViolationWindowMonths = "moderation.violation_window_months";
+
     /// <summary>BR-AI-18: có bán gói hay không; false (giai đoạn miễn phí) thì không có gói để mua. Seed bởi migration AiGuestAndFreeMode.</summary>
     public const string SalesEnabled = "billing.sales_enabled";
 

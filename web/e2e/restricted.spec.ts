@@ -11,7 +11,8 @@ async function violation(request: APIRequestContext, action: 'suspend' | 'ban'):
 }
 
 async function sanction(request: APIRequestContext, member: Account, type: 'suspend' | 'ban', reason: string): Promise<string> {
-  const token = await staffToken(request, type === 'ban' ? 'admin' : 'staff');
+  // BR-MOD-21: Staff chỉ xử phạt qua báo cáo; dựng dữ liệu thì Admin xử phạt trực tiếp.
+  const token = await staffToken(request, 'admin');
   const body = type === 'ban'
     ? { violationTypeId: await violation(request, 'ban'), type, reason }
     : { violationTypeId: await violation(request, 'suspend'), type, durationDays: 7, reason };

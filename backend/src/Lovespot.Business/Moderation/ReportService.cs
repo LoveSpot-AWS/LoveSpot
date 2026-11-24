@@ -33,6 +33,7 @@ public sealed class ReportService(
     IBookingRepository bookings,
     IShopRepository shops,
     ISystemSettings settings,
+    ViolationCounter violations,
     INotifier notifier,
     IExclusiveLock locks,
     IUnitOfWork unitOfWork,
@@ -380,7 +381,7 @@ public sealed class ReportService(
             ProfileCardBuilder.ToLite(user),
             Naming.ToSnakeCase(user.Role.ToString()),
             Naming.ToSnakeCase(user.Status.ToString()),
-            await moderation.CountViolationsAsync(userId, ct),
+            await violations.CountAsync(userId, ct),
             await moderation.CountNoShowsAsync(userId, now.AddDays(-noShowDays), ct),
             await moderation.CountShopCancellationsAsync(userId, now.AddDays(-cancelDays), ct));
     }

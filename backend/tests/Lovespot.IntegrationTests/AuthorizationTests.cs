@@ -121,7 +121,7 @@ public sealed class AuthorizationMatrixTests(ApiFixture fixture)
         var de = await api.Member("mx-de");
         var cp = await api.Member("mx-cp");
         var violation = await ApiFixture.ScalarAsync<int>("select id from violation_types order by id limit 1");
-        (await api.Post($"/api/admin/users/{su.Id}/sanctions", staff.Token, new { violationTypeId = violation, type = "suspend", durationDays = 3, reason = "test" })).Ok();
+        (await api.Post($"/api/admin/users/{su.Id}/sanctions", admin.Token, new { violationTypeId = violation, type = "suspend", durationDays = 3, reason = "test" })).Ok();
         (await api.Post($"/api/admin/users/{ba.Id}/sanctions", admin.Token, new { violationTypeId = violation, type = "ban", reason = "test" })).Ok();
         (await api.Post("/api/me/deactivate", de.Token, new { cancelUpcomingBookings = false })).Ok();
         await ApiFixture.ExecuteAsync("update consents set policy_version = 'old-version' where user_id = @u", ("u", cp.Id));

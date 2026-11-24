@@ -26,11 +26,18 @@ test.beforeAll(async ({ request }) => {
   banned = await createMember(request, 'adm-mod-ban');
   const staff = await staffToken(request);
   const admin = await staffToken(request, 'admin');
+  // Staff không xử phạt trực tiếp (BR-MOD-21).
+  const direct = await request.post(`/api/admin/users/${banned.id}/sanctions`, {
+    headers: { Authorization: `Bearer ${staff}` },
+    data: { violationTypeId: 1, type: 'warning', reason: 'x' }
+  });
+  expect(direct.status()).toBe(403);
+  expect((await direct.json()).code).toBe('MOD_REPORT_REQUIRED');
   const violations = await call<Violation[]>(request, 'GET', '/api/admin/violation-types', staff);
   const byAction = (a: string) => violations.find((v) => v.defaultAction === a)!.id;
 
-  // Một lần vi phạm trước đó (BR-MOD-06), rồi bị báo cáo.
-  await call(request, 'POST', `/api/admin/users/${offender.id}/sanctions`, staff, {
+  // Một lần vi phạm trước đó (BR-MOD-06; Admin phạt trực tiếp, Staff thì không được, BR-MOD-21), rồi bị báo cáo.
+  await call(request, 'POST', `/api/admin/users/${offender.id}/sanctions`, admin, {
     violationTypeId: byAction('warning'), type: 'warning', reason: 'Cảnh cáo lần trước'
   });
   await call(request, 'POST', '/api/reports', reporter.token, { targetType: 'user', targetId: offender.id, reason: `Quấy rối E2E ${run}` });
@@ -109,6 +116,19 @@ test('Staff xử lý báo cáo kèm khóa có thời hạn; từ chối rồi ch
   await expect(page.getByTestId('sanction-row').filter({ hasText: 'Khóa có thời hạn' })).toContainText('Đang hiệu lực');
   await shot(page, '03-bao-cao-da-xu-ly');
 
+  // Gỡ cảnh cáo cũ: bắt buộc chọn loại gỡ và nhập lý do (BR-MOD-07).
+  const warnRow = page.getByTestId('sanction-row').filter({ hasText: 'Cảnh cáo lần trước' });
+  await warnRow.getByRole('button', { name: 'Gỡ xử phạt' }).click();
+  const liftForm = page.getByRole('form', { name: 'Gỡ xử phạt' });
+  await liftForm.getByLabel(/Lý do gỡ/).fill('Đã nhắc nhở, không tái phạm');
+  await expect(liftForm.getByRole('button', { name: 'Xác nhận gỡ' })).toBeDisabled();
+  await liftForm.getByLabel(/^Gỡ sớm/).check();
+  await shot(page, '03b-go-xu-phat');
+  await liftForm.getByRole('button', { name: 'Xác nhận gỡ' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Đã gỡ xử phạt.' })).toBeVisible();
+  await expect(warnRow).toContainText('Gỡ sớm');
+  await expect(warnRow).toContainText('vẫn tính vào số lần vi phạm');
+
   // Người bị khóa kháng nghị (BR-MOD-09).
   const sanctions = await call<{ id: string; type: string }[]>(request, 'GET', '/api/me/sanctions', offender.token);
   const suspend = sanctions.find((s) => s.type === 'suspend')!;
@@ -141,7 +161,11 @@ test('Staff xử lý báo cáo kèm khóa có thời hạn; từ chối rồi ch
   await appeal.getByRole('button', { name: /Xử lý kháng nghị/ }).click();
   await handle.getByRole('button', { name: 'Chấp nhận, gỡ xử phạt' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Đã chấp nhận kháng nghị' })).toBeVisible();
-  const after = await call<{ id: string; liftedAt: string | null }[]>(request, 'GET', '/api/me/sanctions', offender.token);
+  const after = await call<{ id: string; liftedAt: string | null; liftType: string | null }[]>(
+    request, 'GET', '/api/me/sanctions', offender.token
+  );
+  // Kháng nghị được chấp nhận ghi là Xử sai, không tính vào số lần vi phạm (BR-MOD-07).
+  expect(after.find((s) => s.id === suspend.id)).toMatchObject({ liftType: 'wrong_decision' });
   expect(after.find((s) => s.id === suspend.id)!.liftedAt).not.toBeNull();
 
   // Kháng nghị ban vĩnh viễn: Staff chỉ xem (BR-MOD-10).
