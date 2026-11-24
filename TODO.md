@@ -32,6 +32,8 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
   bằng Cognito (như `web/`: hỏi `GET /api/auth/config`, Amplify) thay cho `POST /api/dev/token`; build `admin/` thành image, phục vụ
   `/admin` qua Caddy (`deploy/Caddyfile`, compose staging). Hiện Admin, Staff staging chỉ dùng được API. Xong ở nhánh
   `feature/admin-staging-images` (`docs/deploy-staging.md` mục 13); các màn khác của web quản trị vẫn là trang giữ chỗ.
+- [ ] Web quản trị, việc tiếp theo: các màn duyệt quán đề xuất (UC-PLC-05), báo cáo, xử phạt, tham số hệ thống vẫn là trang giữ chỗ
+  (API đã có); mới có đăng nhập và quản lý ảnh quán.
 
 ## AI trong backend (module AiPlans)
 
@@ -123,10 +125,9 @@ token lưu `localStorage` (kèm Content-Security-Policy, rà chèn HTML thô).
 
 Ảnh quán đã dùng S3 + CloudFront, presigned PUT (BR-PLC-24, UC-PLC-10, 23/11/2026). Còn lại:
 
-- [ ] Cần chủ dự án chốt: Member đề xuất quán (`POST /api/place-proposals`) vẫn nhận `imageUrls` (URL bất kỳ, không xác nhận quyền sử dụng
-  ảnh), trái với BR-PLC-24 (chỉ Staff, Admin, Shop tải ảnh, lưu trong kho của Lovespot). Sửa quán (Staff, Shop) đã chặn `imageUrls`.
-- [ ] Dọn object mồ côi trong bucket ảnh: xin link tải lên mà không xác nhận, hoặc xóa object lỗi sau khi đã xóa dòng `place_images`.
-  Gợi ý: lifecycle rule hoặc việc định kỳ so `places/*` với `place_images`.
+- [ ] Dọn object S3 mồ côi bằng job định kỳ: object xin link tải lên mà không xác nhận, hoặc xóa object lỗi sau khi đã xóa dòng
+  `place_images`. Job so `places/*` trong bucket với `place_images`, chỉ xóa object cũ hơn thời hạn link tải lên (10 phút) để không
+  đụng ảnh đang tải; cần thêm quyền `s3:ListBucket` (prefix `places/`) cho role máy.
 - [ ] Màn quản lý ảnh cho Shop trên web người dùng (API `/api/shop/place/images` đã có).
 - [ ] Ảnh đã xóa còn trong cache CloudFront tới khi hết hạn; cần thì gọi invalidation khi xóa.
 - [ ] Kho ảnh giả của Development giữ ảnh trong bộ nhớ: khởi động lại API thì ảnh đã tải mất (dòng `place_images` vẫn còn).
