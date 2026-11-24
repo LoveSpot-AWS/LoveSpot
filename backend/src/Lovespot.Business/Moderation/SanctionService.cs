@@ -98,10 +98,11 @@ public sealed class SanctionManager(
     }
 
     /// <summary>
-    /// BR-MOD-07: gỡ sớm ghi thời điểm, người gỡ, lý do; giữ nguyên quyết định gốc. Ban chỉ Admin gỡ.
+    /// BR-MOD-07: gỡ xử phạt ghi thời điểm, người gỡ, loại gỡ (Xử sai hoặc Gỡ sớm) và lý do; giữ nguyên quyết định gốc.
+    /// Ban chỉ Admin gỡ.
     /// Tài khoản về active nếu không còn khóa hoặc ban nào đang hiệu lực. Hậu quả của ban (Couple, đơn) không khôi phục.
     /// </summary>
-    public async Task LiftAsync(UserSanction sanction, string reason, CancellationToken ct)
+    public async Task LiftAsync(UserSanction sanction, SanctionLiftType liftType, string reason, CancellationToken ct)
     {
         if (sanction.LiftedAt is not null)
         {
@@ -116,6 +117,7 @@ public sealed class SanctionManager(
         sanction.LiftedAt = clock.GetUtcNow().UtcDateTime;
         sanction.LiftedBy = access.UserId;
         sanction.LiftReason = reason.Trim();
+        sanction.LiftType = liftType;
         await unitOfWork.SaveChangesAsync(ct);
         await RecomputeStatusAsync(sanction.UserId, ct);
     }
@@ -224,6 +226,7 @@ public sealed class SanctionManager(
             return new SanctionDto(
                 s.Id, s.UserId, s.ViolationTypeId, violations.GetValueOrDefault(s.ViolationTypeId, string.Empty),
                 Naming.ToSnakeCase(s.Type.ToString()), s.Reason, s.ReportId, s.StartAt, s.EndAt, s.LiftedAt, s.LiftReason,
+                s.LiftType is { } lt ? Naming.ToSnakeCase(lt.ToString()) : null,
                 InEffect(s, now), own.Count, own);
         }).ToList();
     }
@@ -264,9 +267,18 @@ public sealed class SanctionService(
     public async Task<IReadOnlyList<SanctionDto>> ListOfUserAsync(Guid userId, CancellationToken ct) =>
         await manager.ToDtosAsync(await moderation.ListSanctionsOfUserAsync(userId, ct), ct);
 
-    /// <summary>Xử phạt trực tiếp, không qua báo cáo (UC-MOD-03, UC-MOD-04).</summary>
+    /// <summary>
+    /// Xử phạt trực tiếp, không qua báo cáo (UC-MOD-03, UC-MOD-04): chỉ Admin. BR-MOD-21: Staff chỉ xử phạt khi xử lý một báo cáo
+    /// hoặc cờ hệ thống (POST /api/admin/reports/{id}/resolve), để mọi xử phạt của Staff có bằng chứng đi kèm.
+    /// </summary>
     public async Task<SanctionDto> IssueDirectAsync(Guid userId, SanctionRequest request, CancellationToken ct)
     {
+        if (!access.IsAdmin)
+        {
+            throw new ForbiddenException(
+                "MOD_REPORT_REQUIRED", "Staff chỉ xử phạt khi xử lý một báo cáo hoặc cờ hệ thống (BR-MOD-21).");
+        }
+
         await sanctionValidator.ValidateAndThrowAsync(request, ct);
         UserSanction sanction = null!;
         await locks.RunAsync(ModerationAccess.UserLock(userId), async c =>
@@ -283,7 +295,7 @@ public sealed class SanctionService(
         await locks.RunAsync(ModerationAccess.UserLock(snapshot.UserId), async c =>
         {
             sanction = (await moderation.GetSanctionForUpdateAsync(sanctionId, c))!;
-            await manager.LiftAsync(sanction, request.Reason!, c);
+            await manager.LiftAsync(sanction, SanctionRules.ParseLiftType(request.LiftType!), request.Reason!, c);
         }, ct);
         return (await manager.ToDtosAsync([sanction], ct))[0];
     }
@@ -345,4 +357,17 @@ public sealed class SanctionService(
 
     private static ViolationTypeDto ToDto(ViolationType v) => new(
         v.Id, v.Name, Naming.ToSnakeCase(v.Severity.ToString()), Naming.ToSnakeCase(v.DefaultAction.ToString()));
+}
+
+/// <summary>
+/// BR-MOD-06: số lần vi phạm hiển thị cho Staff, Admin: các lần bị xử phạt trong moderation.violation_window_months tháng gần
+/// nhất, bỏ các lần gỡ vì xử sai (kể cả kháng nghị được chấp nhận); gỡ sớm vẫn tính (BR-MOD-07).
+/// </summary>
+public sealed class ViolationCounter(IModerationRepository moderation, ISystemSettings settings, TimeProvider clock)
+{
+    public async Task<int> CountAsync(Guid userId, CancellationToken ct)
+    {
+        var months = await settings.GetRequiredAsync<int>(SettingKeys.ViolationWindowMonths, ct);
+        return await moderation.CountViolationsAsync(userId, clock.GetUtcNow().UtcDateTime.AddMonths(-months), ct);
+    }
 }

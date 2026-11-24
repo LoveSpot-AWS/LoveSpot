@@ -39,9 +39,16 @@ public class ModerationNoteTests
     public void BR_MOD_16_reject_requires_note() =>
         Assert.False(new RejectReportRequestValidator().Validate(new RejectReportRequest("  ")).IsValid);
 
-    [Fact]
-    public void BR_MOD_07_lift_requires_reason() =>
-        Assert.False(new LiftSanctionRequestValidator().Validate(new LiftSanctionRequest(null)).IsValid);
+    /// <summary>BR-MOD-07: gỡ xử phạt bắt buộc chọn loại gỡ (Xử sai hoặc Gỡ sớm) và nhập lý do.</summary>
+    [Theory]
+    [InlineData("early_lift", "Đã cải thiện", true)]
+    [InlineData("wrong_decision", "Xử nhầm người", true)]
+    [InlineData("early_lift", null, false)]
+    [InlineData("early_lift", "  ", false)]
+    [InlineData(null, "Lý do", false)]
+    [InlineData("appeal", "Lý do", false)]
+    public void BR_MOD_07_lift_requires_type_and_reason(string? liftType, string? reason, bool valid) =>
+        Assert.Equal(valid, new LiftSanctionRequestValidator().Validate(new LiftSanctionRequest(liftType, reason)).IsValid);
 
     [Theory]
     [InlineData("user", true)]

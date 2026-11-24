@@ -88,7 +88,7 @@ public sealed class AccountTests(ApiFixture fixture)
     {
         var (a, partner, _) = await _api.Couple("acc07-sus");
         var violation = await ApiFixture.ScalarAsync<int>("select id from violation_types order by id limit 1");
-        (await _api.Post($"/api/admin/users/{a.Id}/sanctions", (await _api.Staff()).Token,
+        (await _api.Post($"/api/admin/users/{a.Id}/sanctions", (await _api.Admin()).Token,
             new { violationTypeId = violation, type = "suspend", durationDays = 7, reason = "Quấy rối" })).Ok();
 
         Assert.Equal("suspended", await Status(a));

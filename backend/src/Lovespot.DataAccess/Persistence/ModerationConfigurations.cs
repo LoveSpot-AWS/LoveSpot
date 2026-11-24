@@ -58,6 +58,11 @@ public sealed class UserSanctionConfiguration : IEntityTypeConfiguration<UserSan
 
         // Việc định kỳ tự mở khóa khi hết hạn (BR-MOD-08).
         builder.HasIndex(x => new { x.Type, x.EndAt });
+
+        // BR-MOD-07: đã gỡ thì phải có loại gỡ (Xử sai hoặc Gỡ sớm), chưa gỡ thì không có.
+        builder.ToTable(t => t.HasCheckConstraint(
+            "ck_user_sanctions_lift_type",
+            "(lifted_at IS NULL) = (lift_type IS NULL) AND (lift_type IS NULL OR lift_type IN ('wrong_decision', 'early_lift'))"));
         builder.HasIndex(x => x.ReportId);
         builder.HasIndex(x => x.ViolationTypeId);
 

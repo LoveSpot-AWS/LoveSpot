@@ -35,14 +35,21 @@ public sealed class ModerationTests(ApiFixture fixture)
         Assert.Equal("Không vi phạm", mine.GetProperty("resolutionNote").GetString());
     }
 
+    /// <summary>
+    /// BR-MOD-03: Staff khóa có thời hạn, chỉ Admin ban. BR-MOD-21: Staff chỉ xử phạt qua báo cáo (phạt trực tiếp bị 403
+    /// MOD_REPORT_REQUIRED), Admin phạt trực tiếp được.
+    /// </summary>
     [Fact]
     public async Task BR_MOD_03_staff_suspends_only_admin_bans()
     {
         var member = await _api.Member("mod-ban");
         var violation = await Violation();
+        var staff = await _api.Staff();
 
-        (await _api.Post($"/api/admin/users/{member.Id}/sanctions", (await _api.Staff()).Token,
-            new { violationTypeId = violation, type = "ban", reason = "x" })).FailsWith("MOD_ADMIN_ONLY");
+        (await _api.Post($"/api/admin/users/{member.Id}/sanctions", staff.Token,
+            new { violationTypeId = violation, type = "suspend", durationDays = 3, reason = "x" })).Fails(403, "MOD_REPORT_REQUIRED");
+        (await _api.SanctionViaReport(staff, member.Id, new { violationTypeId = violation, type = "ban", reason = "x" }))
+            .FailsWith("MOD_ADMIN_ONLY");
         (await _api.Post($"/api/admin/users/{member.Id}/sanctions", (await _api.Admin()).Token,
             new { violationTypeId = violation, type = "ban", reason = "x" })).Ok();
 
@@ -55,8 +62,8 @@ public sealed class ModerationTests(ApiFixture fixture)
     {
         var member = await _api.Member("mod-appeal");
         var staff = await _api.Staff();
-        var sanction = (await _api.Post($"/api/admin/users/{member.Id}/sanctions", staff.Token,
-            new { violationTypeId = await Violation(), type = "suspend", durationDays = 7, reason = "Quấy rối" })).Ok().Id;
+        var sanction = ApiClient.SanctionId((await _api.SanctionViaReport(staff, member.Id,
+            new { violationTypeId = await Violation(), type = "suspend", durationDays = 7, reason = "Quấy rối" })).Ok());
 
         // BR-MOD-09: vẫn đăng nhập, xem được xử phạt.
         Assert.Contains((await _api.Get("/api/me/sanctions", member.Token)).Ok().Body.EnumerateArray(), s => s.GetProperty("id").GetString() == sanction);

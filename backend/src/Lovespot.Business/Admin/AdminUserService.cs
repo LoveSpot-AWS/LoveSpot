@@ -1,6 +1,7 @@
 using FluentValidation;
 using Lovespot.Business.Accounts;
 using Lovespot.Business.Common;
+using Lovespot.Business.Moderation;
 using Lovespot.DataAccess.Entities;
 using Lovespot.DataAccess.External;
 using Lovespot.DataAccess.Persistence;
@@ -100,7 +101,7 @@ public sealed class AdminUserService(
     IAdminRepository admin,
     IUserRepository users,
     IShopRepository shops,
-    IModerationRepository moderation,
+    ViolationCounter violations,
     IIdentityAdmin identityAdmin,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
@@ -133,7 +134,7 @@ public sealed class AdminUserService(
             user.Id, user.CognitoSub, user.Email, user.FullName, user.Phone, user.AvatarUrl, user.Bio, user.GenderId,
             user.BirthDate, AccountContextResolver.ToRole(user.Role), AccountContextResolver.ToStatus(user.Status),
             user.DeactivatedAt, user.CreatedAt, consent?.PolicyVersion,
-            await moderation.CountViolationsAsync(id, ct),
+            await violations.CountAsync(id, ct),
             subscription is { } s
                 ? new AdminSubscriptionDto(s.Subscription.Id, s.PackageName, s.Subscription.StartAt, s.Subscription.EndAt)
                 : null,

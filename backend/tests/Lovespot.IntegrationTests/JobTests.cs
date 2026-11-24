@@ -51,7 +51,7 @@ public sealed class JobTests(ApiFixture fixture)
     private async Task<Guid> ExpiredSuspension(Who who)
     {
         var violation = await ApiFixture.ScalarAsync<int>("select id from violation_types order by id limit 1");
-        var id = Guid.Parse((await _api.Post($"/api/admin/users/{who.Id}/sanctions", (await _api.Staff()).Token,
+        var id = Guid.Parse((await _api.Post($"/api/admin/users/{who.Id}/sanctions", (await _api.Admin()).Token,
             new { violationTypeId = violation, type = "suspend", durationDays = 7, reason = "Quấy rối" })).Ok().Id);
         await ApiFixture.ExecuteAsync(
             "update user_sanctions set start_at = now() - interval '8 days', end_at = now() - interval '1 minute' where id = @id", ("id", id));
@@ -171,7 +171,7 @@ public sealed class JobTests(ApiFixture fixture)
         var expired = await _api.Member("job-lift");
         var still = await _api.Member("job-lift-still");
         await ExpiredSuspension(expired);
-        (await _api.Post($"/api/admin/users/{still.Id}/sanctions", (await _api.Staff()).Token, new
+        (await _api.Post($"/api/admin/users/{still.Id}/sanctions", (await _api.Admin()).Token, new
         {
             violationTypeId = await ApiFixture.ScalarAsync<int>("select id from violation_types order by id limit 1"),
             type = "suspend", durationDays = 7, reason = "Quấy rối",
@@ -206,7 +206,7 @@ public sealed class JobTests(ApiFixture fixture)
     {
         var twoLocks = await _api.Member("job-two");
         await ExpiredSuspension(twoLocks);
-        (await _api.Post($"/api/admin/users/{twoLocks.Id}/sanctions", (await _api.Staff()).Token, new
+        (await _api.Post($"/api/admin/users/{twoLocks.Id}/sanctions", (await _api.Admin()).Token, new
         {
             violationTypeId = await ApiFixture.ScalarAsync<int>("select id from violation_types order by id limit 1"),
             type = "suspend", durationDays = 3, reason = "Tái phạm",

@@ -129,7 +129,7 @@ public sealed class ModerationRuleTests(ApiFixture fixture)
         var m = await _api.Member("mod05");
         var fraud = await Violation("ban");
 
-        (await _api.Post($"/api/admin/users/{m.Id}/sanctions", (await _api.Staff()).Token,
+        (await _api.SanctionViaReport(await _api.Staff(), m.Id,
             new { violationTypeId = fraud, type = "suspend", durationDays = 7, reason = "Lừa đảo" })).FailsWith("MOD_ADMIN_ONLY");
         (await _api.Post($"/api/admin/users/{m.Id}/sanctions", (await _api.Admin()).Token,
             new { violationTypeId = fraud, type = "ban", reason = "Lừa đảo" })).Ok();
@@ -213,11 +213,12 @@ public sealed class ModerationRuleTests(ApiFixture fixture)
         var m = await _api.Member("mod20");
         var staff = await _api.Staff();
         (await _api.Post("/api/me/deactivate", m.Token, new { cancelUpcomingBookings = false })).Ok();
-        var sanction = (await _api.Post($"/api/admin/users/{m.Id}/sanctions", staff.Token,
+        // Tài khoản tự khóa bị ẩn nên không báo cáo được: Admin phạt trực tiếp (BR-MOD-21), Staff gỡ.
+        var sanction = (await _api.Post($"/api/admin/users/{m.Id}/sanctions", (await _api.Admin()).Token,
             new { violationTypeId = await Violation("suspend"), type = "suspend", durationDays = 7, reason = "Quấy rối" })).Ok().Id;
         Assert.Equal("suspended", await ApiFixture.ScalarAsync<string>("select status from users where id = @u", ("u", m.Id)));
 
-        (await _api.Post($"/api/admin/sanctions/{sanction}/lift", staff.Token, new { reason = "Xử nhầm" })).Ok();
+        (await _api.Post($"/api/admin/sanctions/{sanction}/lift", staff.Token, new { liftType = "wrong_decision", reason = "Xử nhầm" })).Ok();
 
         Assert.Equal("deactivated", await ApiFixture.ScalarAsync<string>("select status from users where id = @u", ("u", m.Id)));
         Assert.True((await _api.Post("/api/me/sign-in", m.Token)).Ok()["reactivated"].GetBoolean());

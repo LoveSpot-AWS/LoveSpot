@@ -116,7 +116,10 @@ public sealed class AppealService(
         });
     }
 
-    /// <summary>BR-MOD-10: chấp nhận thì gỡ xử phạt theo BR-MOD-07. Kháng nghị ban vĩnh viễn chỉ Admin xử lý.</summary>
+    /// <summary>
+    /// BR-MOD-10: chấp nhận thì gỡ xử phạt theo BR-MOD-07, loại gỡ Xử sai (không tính vào số lần vi phạm, BR-MOD-06). Kháng nghị
+    /// ban vĩnh viễn chỉ Admin xử lý.
+    /// </summary>
     public async Task<AppealDto> AcceptAsync(Guid id, HandleAppealRequest request, CancellationToken ct)
     {
         await handleValidator.ValidateAndThrowAsync(request, ct);
@@ -124,7 +127,8 @@ public sealed class AppealService(
         {
             appeal.Status = AppealStatus.Accepted;
             appeal.Response = string.IsNullOrWhiteSpace(request.Response) ? null : request.Response.Trim();
-            await sanctions.LiftAsync(sanction, $"Kháng nghị được chấp nhận. {appeal.Response}".Trim(), c);
+            await sanctions.LiftAsync(
+                sanction, SanctionLiftType.WrongDecision, $"Kháng nghị được chấp nhận. {appeal.Response}".Trim(), c);
         }, ct);
     }
 

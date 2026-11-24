@@ -1,5 +1,6 @@
 using FluentValidation;
 using Lovespot.Business.Relationships;
+using Lovespot.DataAccess.Entities;
 
 namespace Lovespot.Business.Moderation;
 
@@ -75,6 +76,8 @@ public sealed record AdminAppealDto(
     bool CanHandle);
 
 /// <param name="Type">"warning", "suspend", "ban".</param>
+/// <param name="LiftType">"wrong_decision" (Xử sai, không tính vào số lần vi phạm) hoặc "early_lift" (Gỡ sớm, vẫn tính); trống
+/// khi chưa gỡ (BR-MOD-07).</param>
 /// <param name="InEffect">Chưa gỡ và chưa hết hạn.</param>
 public sealed record SanctionDto(
     Guid Id,
@@ -88,6 +91,7 @@ public sealed record SanctionDto(
     DateTime? EndAt,
     DateTime? LiftedAt,
     string? LiftReason,
+    string? LiftType,
     bool InEffect,
     int AppealsUsed,
     IReadOnlyList<AppealDto> Appeals);
@@ -108,7 +112,8 @@ public sealed record ResolveReportRequest(string? Note, bool HideContent, Sancti
 
 public sealed record RejectReportRequest(string? Note);
 
-public sealed record LiftSanctionRequest(string? Reason);
+/// <param name="LiftType">"wrong_decision" (Xử sai) hoặc "early_lift" (Gỡ sớm), bắt buộc (BR-MOD-07).</param>
+public sealed record LiftSanctionRequest(string? LiftType, string? Reason);
 
 public sealed record CreateAppealRequest(string? Content);
 
@@ -134,6 +139,7 @@ internal static class ModerationLimits
     public static readonly string[] TargetTypes = ["user", "post", "comment", "place", "message", "booking"];
     public static readonly string[] SanctionTypes = ["warning", "suspend", "ban"];
     public static readonly string[] Severities = ["low", "medium", "high", "critical"];
+    public static readonly string[] LiftTypes = ["wrong_decision", "early_lift"];
 
     public static bool Text(string? s, int max) => s is not null && s.Trim().Length >= 1 && s.Trim().Length <= max;
 }
@@ -179,9 +185,13 @@ public sealed class RejectReportRequestValidator : AbstractValidator<RejectRepor
 
 public sealed class LiftSanctionRequestValidator : AbstractValidator<LiftSanctionRequest>
 {
-    /// <summary>BR-MOD-07: gỡ sớm phải có lý do.</summary>
-    public LiftSanctionRequestValidator() =>
+    /// <summary>BR-MOD-07: gỡ xử phạt phải chọn loại gỡ (Xử sai hoặc Gỡ sớm) và có lý do.</summary>
+    public LiftSanctionRequestValidator()
+    {
+        RuleFor(x => x.LiftType).Must(t => ModerationLimits.LiftTypes.Contains(t))
+            .WithMessage("Chọn loại gỡ: wrong_decision (Xử sai) hoặc early_lift (Gỡ sớm).");
         RuleFor(x => x.Reason).Must(r => ModerationLimits.Text(r, 1000)).WithMessage("Cần lý do gỡ xử phạt (tối đa 1000 ký tự).");
+    }
 }
 
 public sealed class CreateAppealRequestValidator : AbstractValidator<CreateAppealRequest>
@@ -235,4 +245,11 @@ public sealed class AdminAppealsQueryValidator : AbstractValidator<AdminAppealsQ
         RuleFor(x => x.Page).GreaterThanOrEqualTo(1);
         RuleFor(x => x.PageSize).InclusiveBetween(1, 50);
     }
+}
+
+public static class SanctionRules
+{
+    /// <summary>Giá trị đã qua <see cref="LiftSanctionRequestValidator"/>.</summary>
+    public static SanctionLiftType ParseLiftType(string liftType) =>
+        liftType == "wrong_decision" ? SanctionLiftType.WrongDecision : SanctionLiftType.EarlyLift;
 }
