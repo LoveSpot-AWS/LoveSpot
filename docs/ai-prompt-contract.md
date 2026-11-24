@@ -66,7 +66,9 @@ Model ngôn ngữ (OpenRouter, Bedrock) do `AI_service` gọi, backend không g�
   (chưa có model ngôn ngữ, không đặt `OPENROUTER_API_KEY`, chế độ TOPSIS cố định khi test): `AI_service` từ `04ce8b2` vẫn trả
   `fallback = true` với lý do này. Lý do khác của `AI_service`: `llm_invalid_json`, `llm_invalid_plan`, `llm_truncated` (đầu ra bị
   cắt ở `max_tokens`, `finish_reason = "length"`; từ 24/11/2026), đều không báo gì. Gợi ý quán gọi OpenRouter với
-  `max_tokens = OPENROUTER_SUGGESTION_MAX_TOKENS` (mặc định 2000); lịch trình giữ `OPENROUTER_MAX_TOKENS` (mặc định 600).
+  `max_tokens = OPENROUTER_SUGGESTION_MAX_TOKENS`, lịch trình với `OPENROUTER_ITINERARY_MAX_TOKENS` (đều mặc định 2000).
+  Mỗi lần gọi OpenRouter chờ tối đa `OPENROUTER_CALL_TIMEOUT_SECONDS` (mặc định 20 giây), tổng một yêu cầu tối đa
+  `OPENROUTER_TOTAL_DEADLINE_SECONDS` (24 giây); backend chờ `AI_service` tối đa `Ai:TimeoutSeconds` (mặc định 30 giây).
 - **Trường chưa dùng:** `district`, `anchor_venue_id`, `couple_budget`, `for_couple` (để PR sau).
 | (trống) | | Mọi lần gọi báo lỗi, người dùng nhận 503 `AI_UNAVAILABLE` |
 

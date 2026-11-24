@@ -19,7 +19,12 @@ import numpy as np
 
 logger = logging.getLogger("lovespot.ai.service")
 
-from config import DEFAULT_TOP_K, MAX_CANDIDATES_FOR_LLM, OPENROUTER_SUGGESTION_MAX_TOKENS
+from config import (
+    DEFAULT_TOP_K,
+    MAX_CANDIDATES_FOR_LLM,
+    OPENROUTER_ITINERARY_MAX_TOKENS,
+    OPENROUTER_SUGGESTION_MAX_TOKENS,
+)
 from schemas import (
     PlaceSuggestionRequest,
     PlaceSuggestionsResponse,
@@ -798,7 +803,7 @@ class LoveSpotAiService:
                 user_interests=request.interests
             )
             profile.mark_prompt()
-            llm_res = _call_llm(self.llm_client, prompt, SYSTEM_PLAN_PROMPT)
+            llm_res = _call_llm(self.llm_client, prompt, SYSTEM_PLAN_PROMPT, max_tokens=OPENROUTER_ITINERARY_MAX_TOKENS)
             profile.mark_llm()
             if llm_res.text:
                 parsed_plan, is_valid = parse_and_validate_plan(
@@ -985,7 +990,7 @@ class LoveSpotAiService:
                 user_interests=request.interests
             )
             profile.mark_prompt()
-            llm_res = _call_llm(self.llm_client, prompt, SYSTEM_PLAN_PROMPT)
+            llm_res = _call_llm(self.llm_client, prompt, SYSTEM_PLAN_PROMPT, max_tokens=OPENROUTER_ITINERARY_MAX_TOKENS)
             profile.mark_llm()
             if llm_res.text:
                 parsed_plan, is_valid = parse_and_validate_plan(

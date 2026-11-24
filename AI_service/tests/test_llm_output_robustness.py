@@ -24,6 +24,9 @@ from llm.response_parser import extract_json_from_text, parse_and_validate_sugge
 from schemas import PlaceSuggestionRequest
 from service import LoveSpotAiService
 
+# Chạy được không cần thư mục data và không cần khóa OpenRouter (job CI "AI_service pytest").
+pytestmark = pytest.mark.no_data
+
 ID_A = "11111111-1111-1111-1111-111111111111"
 ID_B = "22222222-2222-2222-2222-222222222222"
 CLEAN = json.dumps(
@@ -264,3 +267,24 @@ def test_service_requests_suggestion_max_tokens():
         resp = _suggest(LoveSpotAiService(llm_client=client))
     assert post.call_args.kwargs["json"]["max_tokens"] == config.OPENROUTER_SUGGESTION_MAX_TOKENS
     assert resp.fallback is False
+
+
+def test_itinerary_max_tokens_and_call_timeout_defaults():
+    assert config.OPENROUTER_ITINERARY_MAX_TOKENS == 2000
+    assert config.OPENROUTER_CALL_TIMEOUT_SECONDS == 20.0
+    assert config.OPENROUTER_CALL_TIMEOUT_SECONDS < config.OPENROUTER_TOTAL_DEADLINE_SECONDS
+
+
+def test_date_plan_requests_itinerary_max_tokens():
+    from schemas import PlanGenerationRequest
+
+    client = OpenRouterClient(api_key="test_key_sk_mock_value", model_id="nvidia/nemotron-3.5-lightning:free")
+    plan = json.dumps({"title": "Lịch trình", "stops": [{"place_id": ID_A, "scheduled_start_time": "18:00",
+                                                         "scheduled_end_time": "19:30", "reason": "Nhà hàng tại Quận 1."}]})
+    with patch("httpx.Client.post", return_value=_http_ok(plan, "stop")) as post:
+        LoveSpotAiService(llm_client=client).generate_plan(
+            PlanGenerationRequest(district="Quận 1", stops=2, anchor_venue_id=ID_A, candidates=_candidates())
+        )
+    payload = post.call_args.kwargs["json"]
+    assert payload["max_tokens"] == config.OPENROUTER_ITINERARY_MAX_TOKENS
+    assert "response_format" not in payload
