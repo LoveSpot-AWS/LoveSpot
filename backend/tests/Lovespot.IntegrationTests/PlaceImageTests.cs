@@ -193,6 +193,34 @@ public sealed class PlaceImageTests(ApiFixture fixture)
     }
 
     /// <summary>
+    /// BR-PLC-24 (24/11/2026): Member đề xuất quán mới không gửi kèm ảnh; ảnh được thêm sau khi quán được duyệt. Request cũ còn gửi
+    /// imageUrls (kể cả mảng rỗng) bị từ chối 400 kèm lý do, không tạo quán; không gửi thì đề xuất bình thường, quán chưa có ảnh.
+    /// </summary>
+    [Fact]
+    public async Task BR_PLC_24_place_proposal_rejects_image_urls()
+    {
+        var member = await _api.Member("img-prop");
+        var name = $"Quán {ApiClient.Run("img-prop")}";
+        var categoryId = await ApiFixture.ScalarAsync<int>("select id from categories order by id limit 1");
+        object Proposal(object? imageUrls) => new { name, address = "1", lat = 10.7, lng = 106.7, categoryId, imageUrls };
+
+        foreach (var urls in new object[] { new[] { "https://example.com/a.jpg" }, Array.Empty<string>() })
+        {
+            var res = (await _api.Post("/api/place-proposals", member.Token, Proposal(urls))).Fails(400, "VALIDATION_FAILED");
+            Assert.Equal(
+                Lovespot.Business.Places.ProposePlaceRequestValidator.ProposalImagesNotAllowed,
+                res["errors"].GetProperty("ImageUrls")[0].GetString());
+        }
+
+        var (owner, _, _) = await _api.Shop("img-prop-shop");
+        (await _api.Post("/api/place-proposals", owner.Token, Proposal(new[] { "https://example.com/b.jpg" }))).Fails(400, "VALIDATION_FAILED");
+        Assert.Equal(0, await ApiClient.Count("select count(*) from places where name = @n", ("n", name)));
+
+        var id = (await _api.Post("/api/place-proposals", member.Token, Proposal(null))).Ok().Id;
+        Assert.Equal(0, await ApiClient.Count("select count(*) from place_images where place_id = @p", ("p", Guid.Parse(id))));
+    }
+
+    /// <summary>
     /// BR-PLC-20 (23/11/2026): trong các quán đủ điều kiện, quán có ảnh thật xếp trước. Quán có ảnh 1 lượt lưu đứng trước quán không
     /// ảnh 3 lượt lưu; với quán chưa có hoạt động (nhóm quán mới cập nhật), quán có ảnh cũng đứng trước.
     /// </summary>

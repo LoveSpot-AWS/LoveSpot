@@ -98,11 +98,9 @@ export interface NewPlace {
   lat?: number;
   lng?: number;
   openHours?: Record<string, string>;
-  /** URL ảnh http(s) đầy đủ (ProposePlaceRequest.ImageUrls). */
-  imageUrls?: string[];
 }
 
-/** Địa điểm active: Member đề xuất, Staff duyệt. Trả id. */
+/** Địa điểm active: Member đề xuất (không kèm ảnh, BR-PLC-24), Staff duyệt. Trả id. */
 export async function createPlace(request: APIRequestContext, proposer: Account, place: NewPlace): Promise<string> {
   const proposal = await call<{ id: string }>(request, 'POST', '/api/place-proposals', proposer.token, {
     address: '12 Lê Lợi, Quận 1, TP.HCM',
@@ -112,6 +110,24 @@ export async function createPlace(request: APIRequestContext, proposer: Account,
   });
   await call(request, 'POST', `/api/admin/place-proposals/${proposal.id}/approve`, await staffToken(request));
   return proposal.id;
+}
+
+/**
+ * Staff thêm ảnh thật cho quán đã duyệt (BR-PLC-24): xin link tải lên, PUT ảnh tới link đó (Development: kho ảnh giả
+ * /api/dev/media; staging: presigned URL của S3), rồi xác nhận. Trả URL hiển thị của ảnh.
+ */
+export async function addPlaceImage(
+  request: APIRequestContext, placeId: string, body: Buffer, contentType = 'image/jpeg'
+): Promise<string> {
+  const staff = await staffToken(request);
+  const base = `/api/admin/places/${placeId}/images`;
+  const upload = await call<{ key: string; uploadUrl: string; contentType: string }>(request, 'POST', `${base}/uploads`, staff, {
+    contentType, size: body.length, rightsConfirmed: true
+  });
+  const put = await request.put(upload.uploadUrl, { headers: { 'Content-Type': upload.contentType }, data: body });
+  expect(put.ok(), `PUT ảnh → ${put.status()}`).toBeTruthy();
+  const images = await call<{ url: string }[]>(request, 'POST', base, staff, { key: upload.key, size: body.length, rightsConfirmed: true });
+  return images[images.length - 1].url;
 }
 
 /** Mở web như đã đăng nhập bằng tài khoản này (token Dev, Demo nằm ở sessionStorage của tab). */
