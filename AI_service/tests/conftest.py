@@ -11,3 +11,6 @@ def pytest_configure(config):
     config.addinivalue_line(
         "markers", "data_integration: marks tests as data integration requiring full dataset and manifest"
     )
+    config.addinivalue_line(
+        "markers", "no_data: runs without AI_DATA_DIR and without OPENROUTER_API_KEY (CI job \"AI_service pytest\")"
+    )

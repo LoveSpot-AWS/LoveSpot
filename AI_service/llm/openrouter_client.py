@@ -13,7 +13,7 @@ import logging
 import os
 import time
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 from config import (
     DEFAULT_OPENROUTER_MODEL,
@@ -36,6 +36,8 @@ class LLMResult:
     """Immutable per-call result object ensuring isolated, race-condition-free state."""
     text: Optional[str] = None
     failure_reason: Optional[str] = None
+    # OpenRouter choices[0].finish_reason ("stop", "length", ...); "length" means output was cut at max_tokens.
+    finish_reason: Optional[str] = None
 
     @property
     def is_success(self) -> bool:
@@ -100,8 +102,12 @@ class OpenRouterClient:
         prompt: str,
         system_instruction: Optional[str] = None,
         timeout: Optional[float] = None,
+        max_tokens: Optional[int] = None,
     ) -> LLMResult:
-        """Generate text from OpenRouter returning an isolated, immutable LLMResult object."""
+        """Generate text from OpenRouter returning an isolated, immutable LLMResult object.
+
+        max_tokens overrides OPENROUTER_MAX_TOKENS for this call (place suggestions use OPENROUTER_SUGGESTION_MAX_TOKENS).
+        """
         if self.mock_mode:
             if getattr(self, "mock_failure_reason", None):
                 return LLMResult(text=None, failure_reason=self.mock_failure_reason)
@@ -140,7 +146,7 @@ class OpenRouterClient:
             "model": self.model_id,
             "messages": messages,
             "temperature": 0.2,
-            "max_tokens": OPENROUTER_MAX_TOKENS,
+            "max_tokens": max_tokens if max_tokens is not None else OPENROUTER_MAX_TOKENS,
         }
 
         # Control hidden reasoning tokens for reasoning models (e.g. Nemotron Lightning)
@@ -179,11 +185,15 @@ class OpenRouterClient:
             )
 
             try:
-                content = self._send_http_request(endpoint, headers, payload, call_timeout)
+                content, finish_reason = self._send_http_request(endpoint, headers, payload, call_timeout)
                 if content:
-                    return LLMResult(text=content, failure_reason=None)
-                else:
-                    return LLMResult(text=None, failure_reason="llm_unavailable")
+                    return LLMResult(text=content, failure_reason=None, finish_reason=finish_reason)
+                if finish_reason == "length":
+                    # Whole budget spent (e.g. on hidden reasoning) before any visible content.
+                    logger.warning("OpenRouter returned no content (finish_reason=length). Triggering fallback.")
+                    return LLMResult(text=None, failure_reason="llm_truncated", finish_reason=finish_reason)
+                logger.warning("OpenRouter returned no content (finish_reason=%s). Triggering fallback.", finish_reason)
+                return LLMResult(text=None, failure_reason="llm_unavailable", finish_reason=finish_reason)
             except Exception as e:
                 err_msg = str(e)
                 err_lower = err_msg.lower()
@@ -242,8 +252,8 @@ class OpenRouterClient:
         headers: Dict[str, str],
         payload: Dict[str, Any],
         timeout: float,
-    ) -> Optional[str]:
-        """Send HTTP request via httpx or urllib with strict error handling."""
+    ) -> Tuple[Optional[str], Optional[str]]:
+        """Send HTTP request via httpx or urllib with strict error handling. Returns (content, finish_reason)."""
         req_data = json.dumps(payload).encode("utf-8")
 
         # Try httpx first if available
@@ -253,7 +263,7 @@ class OpenRouterClient:
                 resp = client.post(endpoint, headers=headers, json=payload)
                 resp.raise_for_status()
                 data = resp.json()
-                return self._extract_content_from_response(data)
+                return self._extract_choice(data)
         except ImportError:
             pass
 
@@ -266,21 +276,28 @@ class OpenRouterClient:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 resp_text = resp.read().decode("utf-8")
                 data = json.loads(resp_text)
-                return self._extract_content_from_response(data)
+                return self._extract_choice(data)
         except urllib.error.HTTPError as he:
             raise RuntimeError(f"HTTPError {he.code}: {he.reason}")
         except urllib.error.URLError as ue:
             raise RuntimeError(f"URLError: {ue.reason}")
 
     @staticmethod
-    def _extract_content_from_response(data: Dict[str, Any]) -> Optional[str]:
-        """Extract completion text from OpenRouter response."""
+    def _extract_choice(data: Dict[str, Any]) -> Tuple[Optional[str], Optional[str]]:
+        """Extract (completion text, finish_reason) from an OpenRouter response."""
         choices = data.get("choices")
-        if not choices or not isinstance(choices, list):
-            return None
+        if not choices or not isinstance(choices, list) or not isinstance(choices[0], dict):
+            return None, None
         first_choice = choices[0]
-        message = first_choice.get("message", {})
-        content = message.get("content")
+        finish_reason = first_choice.get("finish_reason")
+        finish_reason = str(finish_reason) if finish_reason is not None else None
+        message = first_choice.get("message") or {}
+        content = message.get("content") if isinstance(message, dict) else None
         if content and isinstance(content, str):
-            return content.strip()
-        return None
+            return content.strip(), finish_reason
+        return None, finish_reason
+
+    @staticmethod
+    def _extract_content_from_response(data: Dict[str, Any]) -> Optional[str]:
+        """Extract completion text from OpenRouter response (backward-compatible helper)."""
+        return OpenRouterClient._extract_choice(data)[0]

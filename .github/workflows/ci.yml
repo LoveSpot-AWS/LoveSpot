@@ -1,4 +1,5 @@
-# CI cho pull request vào main: build, unit test, integration test (PostgreSQL 16 trong service container), build web và admin.
+# CI cho pull request vào main: build, unit test, integration test (PostgreSQL 16 trong service container), pytest AI_service
+# (không cần dữ liệu), build web và admin.
 # Không có bước AWS, OIDC hay secret; chỉ đọc mã nguồn.
 #
 # Không kích hoạt deploy: deploy-staging.yml nghe workflow_run của workflow tên "CI" với branches: [main] (lọc theo nhánh của
@@ -80,6 +81,30 @@ jobs:
           awk '/bash -s <<.LOVESPOT_DEPLOY./{on=1; next} /^ *LOVESPOT_DEPLOY *$/{on=0} on' deploy/ssm-deploy-staging.yml \
             | sed 's/^          //' > "$RUNNER_TEMP/ssm-deploy-body.sh"
           shellcheck -S error -s bash "$RUNNER_TEMP/ssm-deploy-body.sh" scripts/link-cognito-user.sh deploy/ai-service/start.sh
+
+  # AI_service: chỉ các test đánh dấu no_data (pytest.ini) — không cần thư mục dữ liệu (CSV không nằm trong repo), không cần
+  # khóa OpenRouter (gọi HTTP đều giả lập). Python 3.12 như deploy/ai-service/Dockerfile. Thêm file test mới không cần dữ liệu
+  # thì gắn pytestmark = pytest.mark.no_data.
+  ai-service:
+    name: AI_service pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      APP_ENV: development
+      OPENROUTER_API_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: AI_service/requirements.txt
+      - name: Cài thư viện
+        working-directory: AI_service
+        run: pip install -r requirements.txt
+      - name: pytest (no_data)
+        working-directory: AI_service
+        run: python -m pytest -m no_data -q -p no:cacheprovider
 
   frontend:
     name: Build web và admin

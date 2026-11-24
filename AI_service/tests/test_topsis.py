@@ -18,6 +18,10 @@ from ranking.topsis import (
     compute_preference_match,
     compute_data_confidence,
 )
+import pytest
+
+# Chạy được không cần thư mục data và không cần khóa OpenRouter (job CI "AI_service pytest").
+pytestmark = pytest.mark.no_data
 
 
 def test_topsis_vector_normalization_and_closeness():
