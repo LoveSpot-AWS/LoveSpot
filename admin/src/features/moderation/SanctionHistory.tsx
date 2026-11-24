@@ -1,16 +1,17 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
-import { formatTime, sanctionLabel, type Sanction } from './types'
+import { formatTime, LIFT_TYPE, sanctionLabel, type LiftType, type Sanction } from './types'
 
 /**
- * Lịch sử xử phạt của một tài khoản (BR-MOD-07: không bị xóa) và gỡ sớm (UC-MOD-05): bắt buộc lý do, giữ quyết định gốc.
- * Ban vĩnh viễn chỉ Admin gỡ (API kiểm lại).
+ * Lịch sử xử phạt của một tài khoản (BR-MOD-07: không bị xóa) và gỡ xử phạt (UC-MOD-05): bắt buộc chọn loại gỡ (Xử sai hoặc Gỡ
+ * sớm) và nhập lý do, giữ quyết định gốc. Ban vĩnh viễn chỉ Admin gỡ (API kiểm lại).
  */
 export function SanctionHistory({ userId, isAdmin }: { userId: string; isAdmin: boolean }) {
   const queryClient = useQueryClient()
   const [lifting, setLifting] = useState<string | null>(null)
   const [reason, setReason] = useState('')
+  const [liftType, setLiftType] = useState<LiftType | ''>('')
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
   const sanctions = useQuery({
@@ -20,10 +21,14 @@ export function SanctionHistory({ userId, isAdmin }: { userId: string; isAdmin: 
 
   const lift = useMutation({
     mutationFn: (id: string) =>
-      api<Sanction>(`/api/admin/sanctions/${id}/lift`, { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) }),
+      api<Sanction>(`/api/admin/sanctions/${id}/lift`, {
+        method: 'POST',
+        body: JSON.stringify({ liftType, reason: reason.trim() }),
+      }),
     onSuccess: () => {
       setLifting(null)
       setReason('')
+      setLiftType('')
       setMessage({ ok: true, text: 'Đã gỡ xử phạt.' })
       void queryClient.invalidateQueries({ queryKey: ['user-sanctions', userId] })
       void queryClient.invalidateQueries({ queryKey: ['admin-report'] })
@@ -66,7 +71,8 @@ export function SanctionHistory({ userId, isAdmin }: { userId: string; isAdmin: 
                 <td>
                   {s.liftedAt ? (
                     <>
-                      Đã gỡ {formatTime(s.liftedAt)}
+                      {s.liftType ? LIFT_TYPE[s.liftType].label : 'Đã gỡ'} {formatTime(s.liftedAt)}
+                      {s.liftType && <div className="muted small">{LIFT_TYPE[s.liftType].hint}</div>}
                       <div className="muted small">Lý do gỡ: {s.liftReason}</div>
                     </>
                   ) : s.inEffect ? (
@@ -84,10 +90,11 @@ export function SanctionHistory({ userId, isAdmin }: { userId: string; isAdmin: 
                       title={s.type === 'ban' && !isAdmin ? 'Chỉ Admin gỡ ban vĩnh viễn' : undefined}
                       onClick={() => {
                         setLifting(s.id)
+                        setLiftType('')
                         setMessage(null)
                       }}
                     >
-                      Gỡ sớm
+                      Gỡ xử phạt
                     </button>
                   )}
                 </td>
@@ -105,15 +112,30 @@ export function SanctionHistory({ userId, isAdmin }: { userId: string; isAdmin: 
             lift.mutate(lifting)
           }}
         >
+          <fieldset className="choice">
+            <legend>Loại gỡ (bắt buộc)</legend>
+            {(Object.keys(LIFT_TYPE) as LiftType[]).map((t) => (
+              <label key={t} className="check">
+                <input type="radio" name="lift-type" value={t} checked={liftType === t} onChange={() => setLiftType(t)} />
+                {LIFT_TYPE[t].label} ({LIFT_TYPE[t].hint})
+              </label>
+            ))}
+          </fieldset>
           <label className="field">
             Lý do gỡ (bắt buộc, ghi vào lịch sử xử phạt)
             <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} rows={2} required />
           </label>
           <div className="actions">
-            <button type="submit" className="primary" disabled={!reason.trim() || lift.isPending}>
+            <button type="submit" className="primary" disabled={!liftType || !reason.trim() || lift.isPending}>
               Xác nhận gỡ
             </button>
-            <button type="button" onClick={() => setLifting(null)}>
+            <button
+              type="button"
+              onClick={() => {
+                setLifting(null)
+                setLiftType('')
+              }}
+            >
               Hủy
             </button>
           </div>
