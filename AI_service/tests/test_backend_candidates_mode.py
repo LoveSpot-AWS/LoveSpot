@@ -13,6 +13,9 @@ import pytest
 from service import LoveSpotAiService
 from schemas import PlaceSuggestionRequest, PlanGenerationRequest
 
+# Chạy được không cần thư mục data và không cần khóa OpenRouter (job CI "AI_service pytest").
+pytestmark = pytest.mark.no_data
+
 
 def test_suggest_places_with_backend_candidates():
     """Verify that place_id returned matches the candidate Guid passed by Backend."""

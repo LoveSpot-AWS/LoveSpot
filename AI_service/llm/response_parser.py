@@ -139,35 +139,102 @@ def build_factual_reason_for_venue(venue_data: dict) -> str:
     return reason
 
 
+_THINK_BLOCK = re.compile(r"<think>[\s\S]*?</think>", re.IGNORECASE)
+_CODE_FENCE = re.compile(r"```[ \t]*(?:json|JSON)?[ \t]*\r?\n?([\s\S]*?)```")
+
+
+def _strip_reasoning(text: str) -> str:
+    """Remove <think>...</think> blocks emitted by reasoning models.
+
+    A stray closing tag (opening tag cut off or never sent) keeps only what follows it; an unclosed opening tag drops
+    everything after it, because that is unfinished reasoning, not the answer.
+    """
+    cleaned = _THINK_BLOCK.sub("", text)
+    lower = cleaned.lower()
+    close_idx = lower.rfind("</think>")
+    if close_idx != -1:
+        cleaned = cleaned[close_idx + len("</think>"):]
+        lower = cleaned.lower()
+    open_idx = lower.find("<think>")
+    if open_idx != -1:
+        cleaned = cleaned[:open_idx]
+    return cleaned.strip()
+
+
+def _balanced_objects(text: str):
+    """Yield every top-level balanced {...} substring, left to right.
+
+    Braces inside JSON strings (and escaped quotes) are ignored. An object that never closes (output cut mid-JSON)
+    yields nothing.
+    """
+    depth = 0
+    start = -1
+    in_string = False
+    escaped = False
+    for i, ch in enumerate(text):
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            # Quotes only matter inside an object; prose quotes before the JSON must not hide the opening brace.
+            if depth > 0:
+                in_string = True
+        elif ch == "{":
+            if depth == 0:
+                start = i
+            depth += 1
+        elif ch == "}" and depth > 0:
+            depth -= 1
+            if depth == 0:
+                yield text[start:i + 1]
+
+
+def _loads_dict(candidate: str) -> Optional[dict]:
+    try:
+        value = json.loads(candidate)
+    except (ValueError, TypeError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
 def extract_json_from_text(text: str) -> Optional[dict]:
-    """Extract valid JSON dictionary from raw model text response."""
-    if not text:
+    """Extract a JSON object (dict) from a raw model response.
+
+    Tolerates <think>...</think> reasoning blocks, ```json fences and extra prose before or after the JSON (takes the
+    outermost balanced {...}). Returns None when no complete object exists, e.g. output truncated at max_tokens;
+    never raises.
+    """
+    if not text or not isinstance(text, str):
         return None
 
-    cleaned = text.strip()
+    cleaned = _strip_reasoning(text)
+    if not cleaned:
+        return None
 
-    # 1. Attempt direct parse
-    try:
-        return json.loads(cleaned)
-    except Exception:
-        pass
+    # 1. Whole answer is JSON.
+    direct = _loads_dict(cleaned)
+    if direct is not None:
+        return direct
 
-    # 2. Extract from markdown code fence ```json ... ``` or ``` ... ```
-    match = re.search(r"```(?:json)?\s*([\s\S]*?)\s*```", cleaned, re.IGNORECASE)
-    if match:
-        try:
-            return json.loads(match.group(1).strip())
-        except Exception:
-            pass
+    # 2. Markdown code fences ```json ... ``` (first fence that holds an object wins).
+    for match in _CODE_FENCE.finditer(cleaned):
+        fenced = match.group(1).strip()
+        found = _loads_dict(fenced)
+        if found is None:
+            found = next((d for d in map(_loads_dict, _balanced_objects(fenced)) if d is not None), None)
+        if found is not None:
+            return found
 
-    # 3. Extract between first '{' and last '}'
-    first_brace = cleaned.find("{")
-    last_brace = cleaned.rfind("}")
-    if first_brace != -1 and last_brace != -1 and last_brace > first_brace:
-        try:
-            return json.loads(cleaned[first_brace:last_brace + 1])
-        except Exception:
-            pass
+    # 3. Outermost balanced {...} anywhere in the text (prose before/after, unclosed fence).
+    for candidate in _balanced_objects(cleaned):
+        found = _loads_dict(candidate)
+        if found is not None:
+            return found
 
     return None
 

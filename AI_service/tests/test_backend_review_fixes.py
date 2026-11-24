@@ -297,7 +297,9 @@ def test_concurrency_threadpool_does_not_block_health_check(auth_client):
 def test_timeout_and_deadline_budget():
     """Verify that timeout settings adhere strictly to < 25s deadline requirements."""
     assert config.OPENROUTER_TOTAL_DEADLINE_SECONDS <= 25.0
-    assert config.OPENROUTER_CALL_TIMEOUT_SECONDS <= 12.0
+    # One call (default 20 s, long outputs up to 2000 tokens) must still fit inside the total deadline.
+    assert config.OPENROUTER_CALL_TIMEOUT_SECONDS <= 20.0
+    assert config.OPENROUTER_CALL_TIMEOUT_SECONDS < config.OPENROUTER_TOTAL_DEADLINE_SECONDS
     assert config.OPENROUTER_MAX_RETRIES <= 1
     assert config.OPENROUTER_RETRY_BACKOFF_SECONDS <= 2.0
 

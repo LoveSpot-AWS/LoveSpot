@@ -69,7 +69,8 @@ export const AI_FALLBACK_NOTICE = 'Gợi ý cơ bản do AI đang quá tải.';
 
 /**
  * Chỉ báo "quá tải" khi lý do dự phòng là mô hình quá tải, quá giờ hoặc lỗi HTTP (quyết định 20/11/2026). Lý do khác, ví dụ
- * llm_unavailable (chưa cấu hình mô hình), thì vẫn hiện kết quả xếp hạng nhưng không báo gì.
+ * llm_unavailable (chưa cấu hình mô hình), llm_invalid_json, llm_invalid_plan, llm_truncated (đầu ra bị cắt ở max_tokens), thì vẫn
+ * hiện kết quả xếp hạng nhưng không báo gì.
  */
 const OVERLOAD_REASONS = new Set(['llm_rate_limited', 'llm_timeout', 'llm_http_error']);
 export const showsFallbackNotice = (fallback: boolean | undefined, reason: string | null | undefined): boolean =>

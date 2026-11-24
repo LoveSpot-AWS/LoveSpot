@@ -65,11 +65,18 @@ DEFAULT_OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "nvidia/nemotron-3
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 OPENROUTER_BASE_URL = os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
 OPENROUTER_MAX_TOKENS = int(os.environ.get("OPENROUTER_MAX_TOKENS", "600"))
+# Place suggestions return up to 10 places with a reason each (~1000-1500 tokens of Vietnamese JSON); 600 cut the output
+# mid-JSON on staging (finish_reason "length" -> llm_invalid_json).
+OPENROUTER_SUGGESTION_MAX_TOKENS = int(os.environ.get("OPENROUTER_SUGGESTION_MAX_TOKENS", "2000"))
+# Date plans (title + stops with times and reasons) need the same headroom; OPENROUTER_MAX_TOKENS stays the generic default.
+OPENROUTER_ITINERARY_MAX_TOKENS = int(os.environ.get("OPENROUTER_ITINERARY_MAX_TOKENS", "2000"))
 OPENROUTER_REASONING_MAX_TOKENS = int(os.environ.get("OPENROUTER_REASONING_MAX_TOKENS", "0"))
 
 # OpenRouter Latency & Timeout Control (< 25s total duration budget)
 OPENROUTER_TOTAL_DEADLINE_SECONDS = float(os.environ.get("OPENROUTER_TOTAL_DEADLINE_SECONDS", "24.0"))
-OPENROUTER_CALL_TIMEOUT_SECONDS = float(os.environ.get("OPENROUTER_CALL_TIMEOUT_SECONDS", "10.0"))
+# 2000 output tokens on a free model can take more than 10 s; 20 s per call still fits the 24 s total deadline (the .NET
+# backend waits Ai:TimeoutSeconds, default 30 s). A timed-out call is retried only if a full call still fits the deadline.
+OPENROUTER_CALL_TIMEOUT_SECONDS = float(os.environ.get("OPENROUTER_CALL_TIMEOUT_SECONDS", "20.0"))
 OPENROUTER_MAX_RETRIES = int(os.environ.get("OPENROUTER_MAX_RETRIES", "1"))
 OPENROUTER_RETRY_BACKOFF_SECONDS = float(os.environ.get("OPENROUTER_RETRY_BACKOFF_SECONDS", "1.0"))
 

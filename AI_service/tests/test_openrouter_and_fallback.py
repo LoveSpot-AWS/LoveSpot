@@ -32,6 +32,9 @@ from llm.response_parser import (
     generate_fallback_plan,
 )
 
+# Chạy được không cần thư mục data và không cần khóa OpenRouter (job CI "AI_service pytest").
+pytestmark = pytest.mark.no_data
+
 
 def test_default_model_is_nemotron_3_5():
     """Verify default model is nvidia/nemotron-3.5-lightning:free."""
