@@ -70,8 +70,7 @@ Content-Type: application/json
   "priceMax": 80000,
   "openHours": { "mon-sun": "07:00-22:00" },
   "phone": "0281234567",
-  "tagIds": [{{placeTags.response.body.$[0].id}}, {{placeTags.response.body.$[1].id}}],
-  "imageUrls": ["https://example.com/goc-pho-1.jpg"]
+  "tagIds": [{{placeTags.response.body.$[0].id}}, {{placeTags.response.body.$[1].id}}]
 }
 
 ### Đề xuất 2: sẽ bị từ chối
