@@ -9,7 +9,7 @@ using Lovespot.DataAccess.Repositories;
 namespace Lovespot.Business.Places;
 
 /// <param name="OpenHours">Giờ mở cửa dạng JSON object; cấu trúc chưa chốt cùng danh sách trường dữ liệu quán.</param>
-/// <param name="ImageUrls">URL ảnh đã tải lên (chưa chốt nơi lưu ảnh), theo thứ tự hiển thị.</param>
+/// <param name="ImageUrls">Phải để trống (BR-PLC-24): đề xuất quán không gửi kèm ảnh; ảnh được thêm sau khi quán được duyệt. Giữ trường để request cũ còn gửi nhận lỗi 400 rõ ràng.</param>
 public sealed record ProposePlaceRequest(
     string Name,
     string Address,
@@ -43,6 +43,8 @@ public sealed record PlaceProposalDto(
 
 public sealed class ProposePlaceRequestValidator : AbstractValidator<ProposePlaceRequest>
 {
+    public const string ProposalImagesNotAllowed = "Đề xuất quán không gửi kèm ảnh; ảnh được thêm sau khi quán được duyệt (BR-PLC-24).";
+
     public ProposePlaceRequestValidator()
     {
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
@@ -58,10 +60,8 @@ public sealed class ProposePlaceRequestValidator : AbstractValidator<ProposePlac
             .WithMessage("Giờ mở cửa phải là một JSON object.");
         RuleFor(x => x.TagIds).Must(ids => ids!.Distinct().Count() == ids!.Count && ids!.Count <= 20)
             .When(x => x.TagIds is not null).WithMessage("Tag bị trùng hoặc quá 20 tag.");
-        RuleFor(x => x.ImageUrls!.Count).LessThanOrEqualTo(10).When(x => x.ImageUrls is not null);
-        RuleForEach(x => x.ImageUrls).NotEmpty().MaximumLength(500)
-            .Must(u => Uri.TryCreate(u, UriKind.Absolute, out var uri) && (uri.Scheme == "https" || uri.Scheme == "http"))
-            .WithMessage("Ảnh phải là URL http hoặc https.");
+        // BR-PLC-24: Member đề xuất quán mới không gửi kèm ảnh; ảnh được thêm sau khi quán được duyệt.
+        RuleFor(x => x.ImageUrls).Null().WithMessage(ProposalImagesNotAllowed);
     }
 }
 
@@ -141,8 +141,6 @@ public sealed class PlaceProposalService(
 
         places.Add(place);
         places.AddTags(tagIds.Select(id => new PlaceTag { PlaceId = place.Id, TagId = id, CreatedAt = now }));
-        places.AddImages((request.ImageUrls ?? []).Select((url, i) =>
-            new PlaceImage { PlaceId = place.Id, Url = url, SortOrder = i, CreatedAt = now }));
         await unitOfWork.SaveChangesAsync(ct);
 
         return await GetDtoAsync(place.Id, ct);

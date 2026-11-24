@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { test, expect, createMember, createPlace, call, type Account } from './fixtures';
+import { test, expect, createMember, createPlace, addPlaceImage, call, type Account } from './fixtures';
 import type { Page } from '@playwright/test';
 
 /**
@@ -41,18 +41,19 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-test.beforeAll(async ({ request, baseURL }) => {
+test.beforeAll(async ({ request }) => {
   prefix = `E2E Ảnh ${Date.now().toString(36)}`;
   member = await createMember(request, 'placeholders');
   const categories = await call<{ id: number; name: string }[]>(request, 'GET', '/api/categories');
   const byName = (n: string) => categories.find((c) => c.name === n)!.id;
-  realImage = new URL('/picture/auth-romance-art.jpg', baseURL).toString();
   ids = {
     restaurant: await createPlace(request, member, { name: `${prefix} Nhà hàng`, categoryId: byName('Nhà hàng') }),
     cafe: await createPlace(request, member, { name: `${prefix} Cà phê`, categoryId: byName('Cà phê') }),
     bar: await createPlace(request, member, { name: `${prefix} Quán bar`, categoryId: byName('Quán bar') }),
-    real: await createPlace(request, member, { name: `${prefix} Có ảnh`, categoryId: byName('Nhà hàng'), imageUrls: [realImage] })
+    real: await createPlace(request, member, { name: `${prefix} Có ảnh`, categoryId: byName('Nhà hàng') })
   };
+  // Ảnh thật thêm sau khi quán được duyệt (BR-PLC-24), qua chức năng quản lý ảnh.
+  realImage = await addPlaceImage(request, ids.real, readFileSync(new URL('../public/picture/auth-romance-art.jpg', import.meta.url)));
 });
 
 async function openList(page: Page) {
