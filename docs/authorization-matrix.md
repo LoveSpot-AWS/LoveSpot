@@ -28,6 +28,9 @@ Kết luận rà soát (phần B3):
 - Ảnh quán (UC-PLC-10, BR-PLC-24, 23/11/2026): Staff, Admin quản lý ảnh mọi quán qua `/api/admin/places/{placeId}/images`; Shop
   chỉ quán của mình qua `/api/shop/place/images`, Business chặn Shop chưa duyệt (`PLC_SHOP_NOT_APPROVED`). `/api/dev/media` (kho ảnh giả)
   chỉ có ở Development.
+- Xử phạt trực tiếp (BR-MOD-21, 24/11/2026): `POST /api/admin/users/{userId}/sanctions` chỉ Admin; Staff nhận 403
+  `MOD_REPORT_REQUIRED` (trước cả bước kiểm dữ liệu) và chỉ xử phạt khi xử lý báo cáo hoặc cờ hệ thống
+  (`POST /api/admin/reports/{id}/resolve`). Gỡ xử phạt bắt buộc loại gỡ `wrong_decision` hoặc `early_lift` (BR-MOD-07).
 - Theo quyết định: Shop không dùng gói (BR-AI-11, `BILL_SHOP_NOT_ALLOWED`); Staff, Admin xem được plan đã chia sẻ (BR-AI-16).
 - Ô ✓ ở endpoint có thân request mà vai trò không được dùng (ví dụ Staff gọi `POST /api/posts`) là do request dừng ở bước kiểm dữ liệu
   trước bước kiểm vai trò của Business; code đã được đọc lại để xác nhận có kiểm vai trò. Integration test (phần C) gọi với dữ liệu
@@ -128,7 +131,7 @@ Kết luận rà soát (phần B3):
 | POST /api/admin/reports/{id:guid}/resolve | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
 | POST /api/admin/reports/{id:guid}/reject | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
 | GET /api/admin/users/{userId:guid}/sanctions | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
-| POST /api/admin/users/{userId:guid}/sanctions | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
+| POST /api/admin/users/{userId:guid}/sanctions | StaffOrAdmin | 401 | D | D | D | B | ✓ | D | D | D | D |
 | POST /api/admin/sanctions/{id:guid}/lift | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
 | GET /api/admin/appeals | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
 | POST /api/admin/appeals/{id:guid}/accept | StaffOrAdmin | 401 | D | D | D | ✓ | ✓ | D | D | D | D |
