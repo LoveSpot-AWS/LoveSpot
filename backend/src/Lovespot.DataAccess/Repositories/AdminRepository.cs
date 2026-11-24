@@ -1,6 +1,7 @@
 using Lovespot.DataAccess.Entities;
 using Lovespot.DataAccess.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Lovespot.DataAccess.Repositories;
 
@@ -20,6 +21,12 @@ public enum StatMetric
     Reports,
     Revenue,
     AiRequests,
+
+    /// <summary>Lần gọi AI mô hình ngôn ngữ trả kết quả, không phải gợi ý dự phòng (BR-ADM-14).</summary>
+    AiSuccess,
+
+    /// <summary>Lần gọi AI trả gợi ý dự phòng (BR-AI-15, BR-ADM-14).</summary>
+    AiFallback,
 }
 
 /// <summary>
@@ -58,6 +65,12 @@ public interface IAdminRepository
 
     /// <summary>Lượt AI thành công (có kết quả), giống cách tính hạn mức (BR-AI-05).</summary>
     Task<long> CountAiSuccessAsync(DateTime from, DateTime to, CancellationToken ct);
+
+    /// <summary>
+    /// BR-ADM-14: lần gọi AI theo kết quả, đọc từ ai_requests.response (jsonb): "success" (mô hình ngôn ngữ trả kết quả),
+    /// "fallback/&lt;fallback_reason&gt;" (gợi ý dự phòng, BR-AI-15), "failed" (lỗi, response trống).
+    /// </summary>
+    Task<IReadOnlyList<CountRow>> CountAiOutcomesAsync(DateTime from, DateTime to, CancellationToken ct);
 
     /// <summary>Số liệu theo ngày giờ Việt Nam (UTC+7). Doanh thu theo ngày là tiền thu trừ tiền hoàn của ngày đó.</summary>
     Task<IReadOnlyList<DailyRow>> DailyAsync(StatMetric metric, DateTime from, DateTime to, CancellationToken ct);
@@ -189,8 +202,82 @@ public sealed class AdminRepository(AppDbContext db) : IAdminRepository
     public Task<long> CountAiSuccessAsync(DateTime from, DateTime to, CancellationToken ct) =>
         db.AiRequests.LongCountAsync(r => r.CreatedAt >= from && r.CreatedAt < to && r.Response != null, ct);
 
+    public async Task<IReadOnlyList<CountRow>> CountAiOutcomesAsync(DateTime from, DateTime to, CancellationToken ct)
+    {
+        const string sql = """
+            SELECT CASE
+                       WHEN response IS NULL THEN 'failed'
+                       WHEN COALESCE((response::jsonb ->> 'fallback')::boolean, false)
+                           THEN 'fallback/' || COALESCE(NULLIF(response::jsonb ->> 'fallback_reason', ''), 'unknown')
+                       ELSE 'success'
+                   END AS outcome,
+                   count(*)
+            FROM ai_requests
+            WHERE created_at >= @from AND created_at < @to
+            GROUP BY 1
+            ORDER BY 1
+            """;
+        var rows = new List<CountRow>();
+        await using var cmd = await CommandAsync(sql, from, to, null);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            rows.Add(new CountRow(reader.GetString(0), reader.GetInt64(1)));
+        }
+
+        return rows;
+    }
+
+    /// <summary>Lần gọi AI theo ngày giờ Việt Nam, tách thành công và dự phòng (response jsonb, không dịch được qua LINQ).</summary>
+    private async Task<IReadOnlyList<DailyRow>> DailyAiAsync(bool fallback, DateTime from, DateTime to, CancellationToken ct)
+    {
+        const string sql = """
+            SELECT ((created_at AT TIME ZONE 'UTC') + interval '7 hours')::date AS day, count(*)
+            FROM ai_requests
+            WHERE created_at >= @from AND created_at < @to AND response IS NOT NULL
+              AND COALESCE((response::jsonb ->> 'fallback')::boolean, false) = @fallback
+            GROUP BY 1
+            ORDER BY 1
+            """;
+        var rows = new List<DailyRow>();
+        await using var cmd = await CommandAsync(sql, from, to, fallback);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            rows.Add(new DailyRow(reader.GetFieldValue<DateOnly>(0), reader.GetInt64(1)));
+        }
+
+        return rows;
+    }
+
+    private async Task<System.Data.Common.DbCommand> CommandAsync(string sql, DateTime from, DateTime to, bool? fallback)
+    {
+        var connection = db.Database.GetDbConnection();
+        if (connection.State != System.Data.ConnectionState.Open)
+        {
+            await db.Database.OpenConnectionAsync();
+        }
+
+        var cmd = connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
+        cmd.Parameters.Add(new Npgsql.NpgsqlParameter("from", NpgsqlTypes.NpgsqlDbType.TimestampTz) { Value = from });
+        cmd.Parameters.Add(new Npgsql.NpgsqlParameter("to", NpgsqlTypes.NpgsqlDbType.TimestampTz) { Value = to });
+        if (fallback is { } fb)
+        {
+            cmd.Parameters.Add(new Npgsql.NpgsqlParameter("fallback", NpgsqlTypes.NpgsqlDbType.Boolean) { Value = fb });
+        }
+
+        return cmd;
+    }
+
     public async Task<IReadOnlyList<DailyRow>> DailyAsync(StatMetric metric, DateTime from, DateTime to, CancellationToken ct)
     {
+        if (metric is StatMetric.AiSuccess or StatMetric.AiFallback)
+        {
+            return await DailyAiAsync(metric == StatMetric.AiFallback, from, to, ct);
+        }
+
         // Ngày theo giờ Việt Nam: cộng 7 giờ rồi lấy phần ngày.
         IQueryable<DateTime> times = metric switch
         {

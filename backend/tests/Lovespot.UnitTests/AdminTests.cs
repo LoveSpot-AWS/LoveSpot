@@ -126,7 +126,7 @@ public class StatsRangeTests
     [Fact]
     public void BR_ADM_14_metrics() =>
         Assert.Equal(
-            ["new_users", "new_couples", "new_posts", "bookings", "reports", "revenue", "ai_requests"],
+            ["new_users", "new_couples", "new_posts", "bookings", "reports", "revenue", "ai_requests", "ai_success", "ai_fallback"],
             StatsRange.Metrics.Keys);
 }
 

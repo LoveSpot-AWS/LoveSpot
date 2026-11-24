@@ -8,7 +8,7 @@ namespace Lovespot.Business.Admin;
 /// <param name="To">Ngày kết thúc (giờ Việt Nam), tính cả ngày này. Mặc định hôm nay.</param>
 public sealed record StatsQuery(DateOnly? From, DateOnly? To);
 
-/// <param name="Metric">new_users, new_couples, new_posts, bookings, reports, revenue, ai_requests.</param>
+/// <param name="Metric">new_users, new_couples, new_posts, bookings, reports, revenue, ai_requests, ai_success, ai_fallback.</param>
 public sealed record StatsSeriesQuery(string? Metric, DateOnly? From, DateOnly? To);
 
 public sealed record CountDto(string Key, long Count);
@@ -20,6 +20,11 @@ public sealed record RevenueDto(long Gross, long Refunded, long Net);
 /// <param name="Bookings">Đơn tạo trong khoảng, theo trạng thái hiện tại.</param>
 /// <param name="Reports">Khóa "nguồn/trạng thái", ví dụ "system/open".</param>
 /// <param name="ActiveSubscriptions">Số gói đang hiệu lực lúc xem, theo tên gói (không theo khoảng thời gian).</param>
+/// <param name="AiRequests">Lần gọi AI có kết quả (gồm cả gợi ý dự phòng), không tính lần lỗi.</param>
+/// <param name="AiSuccess">BR-ADM-14: lần gọi AI thành công (mô hình ngôn ngữ trả kết quả).</param>
+/// <param name="AiFallback">BR-ADM-14: lần trả gợi ý dự phòng (BR-AI-15).</param>
+/// <param name="AiFallbackByReason">Lần trả gợi ý dự phòng theo fallback_reason (ví dụ llm_rate_limited, llm_truncated).</param>
+/// <param name="AiFailed">Lần gọi AI lỗi, người dùng nhận báo lỗi (BR-AI-15).</param>
 public sealed record StatsOverviewDto(
     DateOnly From,
     DateOnly To,
@@ -30,7 +35,11 @@ public sealed record StatsOverviewDto(
     IReadOnlyList<CountDto> Reports,
     RevenueDto Revenue,
     IReadOnlyList<CountDto> ActiveSubscriptions,
-    long AiRequests);
+    long AiRequests,
+    long AiSuccess,
+    long AiFallback,
+    IReadOnlyList<CountDto> AiFallbackByReason,
+    long AiFailed);
 
 public sealed record DailyValueDto(DateOnly Day, long Value);
 
@@ -50,6 +59,8 @@ public static class StatsRange
         ["reports"] = StatMetric.Reports,
         ["revenue"] = StatMetric.Revenue,
         ["ai_requests"] = StatMetric.AiRequests,
+        ["ai_success"] = StatMetric.AiSuccess,
+        ["ai_fallback"] = StatMetric.AiFallback,
     };
 
     public static (DateOnly From, DateOnly To) Resolve(DateOnly? from, DateOnly? to, DateOnly today)
@@ -113,6 +124,9 @@ public sealed class StatsService(
         var (start, end) = (VietnamTime.StartOfDayUtc(from), VietnamTime.StartOfDayUtc(to.AddDays(1)));
 
         var (gross, refunded) = await admin.SumRevenueAsync(start, end, ct);
+        var ai = await admin.CountAiOutcomesAsync(start, end, ct);
+        var fallbacks = ai.Where(r => r.Key.StartsWith("fallback/", StringComparison.Ordinal))
+            .Select(r => new CountDto(r.Key["fallback/".Length..], r.Count)).ToList();
         return new StatsOverviewDto(
             from, to,
             Map(await admin.CountNewUsersAsync(start, end, ct)),
@@ -122,7 +136,11 @@ public sealed class StatsService(
             Map(await admin.CountReportsAsync(start, end, ct)),
             new RevenueDto(gross, refunded, gross - refunded),
             Map(await admin.CountActiveSubscriptionsAsync(clock.GetUtcNow().UtcDateTime, ct)),
-            await admin.CountAiSuccessAsync(start, end, ct));
+            await admin.CountAiSuccessAsync(start, end, ct),
+            ai.Where(r => r.Key == "success").Sum(r => r.Count),
+            fallbacks.Sum(r => r.Count),
+            fallbacks,
+            ai.Where(r => r.Key == "failed").Sum(r => r.Count));
     }
 
     public async Task<StatsSeriesDto> SeriesAsync(StatsSeriesQuery query, CancellationToken ct)
