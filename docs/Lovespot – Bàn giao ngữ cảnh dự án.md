@@ -6,7 +6,7 @@ Oct 26, 2026 · @Dac
 
 Mở cuộc trò chuyện mới và dán link của **hai tài liệu** sau, kèm yêu cầu đọc trước khi làm tiếp:
 
-1. **Tài liệu này** (Bàn giao ngữ cảnh): tổng quan, quyết định thiết kế dữ liệu, mã nguồn ERD bản 14, trạng thái tài liệu.
+1. **Tài liệu này** (Bàn giao ngữ cảnh): tổng quan, quyết định thiết kế dữ liệu, mã nguồn ERD bản 15, trạng thái tài liệu.
 2. **[Lovespot – Business Rules](https://claude.ai/artifact/8GUHqxBay9Bzi8AsKpjYFy)**: toàn bộ quy tắc nghiệp vụ đã chốt và danh sách điểm chưa chốt. Đây là nguồn sự thật về quy tắc; khi hai tài liệu khác nhau thì theo Business Rules.
 
 Câu mở đầu gợi ý cho chat mới:
@@ -47,7 +47,7 @@ Business Rules đã xong; bước kế tiếp là cập nhật Use Case Diagram 
 | Tài liệu | Tình trạng |
 | --- | --- |
 | Business Rules | Xong, kèm 22 điểm chưa chốt và các quy tắc Đề xuất chờ duyệt |
-| ERD | Bản 14: mã nguồn và bảng enum ở phần dưới; file Figma "Lovespot-ERD-v11" đã cập nhật lên bản 12 (nên đổi tên file); hai bảng chat AI của bản 13 chưa vẽ trên Figma; cột PLACES.data\_provider của bản 14 chưa vẽ trên Figma |
+| ERD | Bản 15: mã nguồn và bảng enum ở phần dưới; file Figma "Lovespot-ERD-v11" đã cập nhật lên bản 12 (nên đổi tên file); hai bảng chat AI của bản 13 chưa vẽ trên Figma; cột PLACES.data\_provider của bản 14 và USER\_SANCTIONS.lift\_type của bản 15 chưa vẽ trên Figma |
 | Use Case Diagram | Có bản tổng quan nhưng đã cũ: thiếu mạng xã hội, kết nối, chặn, nhắn tin với Shop; vẫn có cổng thanh toán trong đặt chỗ |
 | Swimlane flow | Có trên Figma; một số flow đã cũ (xem phần cuối) |
 | SRS, đặc tả Use Case, Data Dictionary | Chưa có |
@@ -93,7 +93,7 @@ Những quyết định dưới đây giải thích vì sao ERD có hình dạng
 | Kiểm tra lượt AI | Từ 20/11/2026 bỏ đếm lượt theo ngày (nhóm AI chốt không giới hạn lượt): backend chỉ giới hạn tốc độ, đếm AI\_REQUESTS trong 1 phút theo user\_id hoặc client\_ip\_hash và so với ai.rate\_limit\_per\_minute. AI\_service trả fallback và fallback\_reason khi LLM lỗi hoặc hết hạn mức OpenRouter, chỉ để web hiện thông báo và để thống kê. Từ 17/11/2026 (thay quyết định 15/11): AiPlans lấy địa điểm ứng viên từ database rồi gọi service FastAPI riêng (AI\_service, TOPSIS + LLM) qua HTTP nội bộ bằng HttpAiClient có khóa nội bộ; backend loại mọi place\_id ngoài danh sách. LLM: OpenRouter (NVIDIA Nemotron) cho cả dev và production, không dùng Amazon Bedrock (18/11/2026). Review cào chỉ là tín hiệu nội bộ cho AI (BR-PLC-21). | BR-AI-02; khác bước 5 của PDF AWS |
 | Giao diện web (20/11/2026) | Web theo bản nhóm AI đã chốt (6a8a529 + 1ecefd4): bỏ bộ lọc trên Bản đồ và dòng lượt AI còn lại; vẫn giữ 'Gợi ý cho cả hai' cho Couple và ô sở thích cho Guest dạng thu gọn. Thêm Góc Tình Yêu (Tarot, Thần số học), ẩn với Shop. Dark mode các trang còn lại để sau. Ảnh Tarot Rider-Waite-Smith lấy từ Steve-P.org, cần ghi nguồn trước khi deploy. | BR-AI-06, BR-AI-19, BR-LOV-01..04; UC-PLC-01 |
 | Staging chạy thật (23/11/2026) | Thứ tự: staging thật trước, production sau. Staging tắt Demo, đăng nhập Cognito thật, chạy AI\_service + OpenRouter thật trên cùng máy EC2, dữ liệu quán v5 đầy đủ. Production giữ BR-PLC-23: chỉ quán OSM, không review cào. Sửa tận gốc lỗi 403 ảnh: script deploy dùng umask 022 khi git checkout. | BR-PLC-23, BR-AI-02, BR-AI-15 |
-| Admin kiểm duyệt (24/11/2026) | Làm đủ 7 màn admin trước khi quay video, chia 3 PR. Đếm vi phạm trong 12 tháng gần nhất; gỡ xử phạt chọn Xử sai (không tính) hoặc Gỡ sớm (vẫn tính); Staff chỉ xử phạt qua báo cáo, Admin xử phạt trực tiếp được; ô lượt AI của gói ẩn trên web quản trị. | BR-MOD-06, BR-MOD-07, BR-MOD-21, BR-AI-10; UC-MOD-03, UC-MOD-05, UC-AI-06 |
+| Admin kiểm duyệt (24/11/2026) | Làm đủ 7 màn admin trước khi quay video, chia 3 PR. Đếm vi phạm trong 12 tháng gần nhất; gỡ xử phạt chọn Xử sai (không tính) hoặc Gỡ sớm (vẫn tính); Staff chỉ xử phạt qua báo cáo, Admin xử phạt trực tiếp được; ô lượt AI của gói ẩn trên web quản trị. ERD bản 15: thêm USER\_SANCTIONS.lift\_type (wrong\_decision, early\_lift); tham số moderation.violation\_window\_months = 12. | BR-MOD-06, BR-MOD-07, BR-MOD-21, BR-AI-10; UC-MOD-03, UC-MOD-05, UC-AI-06 |
 | Nhập dữ liệu quán cào (17/11/2026) | PLACES.id = UUID v5 từ external\_id (nhập lại không nhân đôi, không đổi cấu trúc bảng). Danh mục: restaurant, fast\_food, food\_court → Nhà hàng; cafe → Cà phê; bakery, ice\_cream → danh mục mới "Bánh & tráng miệng". Tag: chỉ nhập tag món ăn tiếng Việt; tag hẹn hò suy từ review và slug tiếng Anh không nhập (chỉ FastAPI dùng nội bộ). Chưa tạo bảng review trong database: review ở file của FastAPI; tạo bảng khi FastAPI chuyển sang đọc database. File dữ liệu cào không nằm trong git: nhóm AI xóa bằng commit thường, mọi PR liên quan merge vào main bằng Squash and merge (không force push; viết lại lịch sử chỉ khi bắt buộc). Dữ liệu phát hành dạng gói zip có phiên bản + data/manifest.json (sha256), để ở bucket S3 riêng tư, chia sẻ bằng link có hạn; tải bằng scripts/fetch-data. Gói chốt cho giai đoạn test local: v5 (18/11/2026, 3.024 quán / 20.517 review; đã loại Foody HCM và 5 quán sai tọa độ qua data/exclude-venues.json). Không làm gói mới cho tới khi cào thêm dữ liệu; các lỗi dữ liệu còn lại (3 quán Thảo Điền nghi sai tọa độ, khoảng 17 quán OSM thuộc Bình Dương bị xếp vào quận TP.HCM) sửa sau. Chỉ chia sẻ gói đã làm sạch (lệnh Lovespot.Tools sanitize-reviews): bỏ cột author, che số điện thoại, email, link, tên Instagram, số tài khoản ngân hàng trong nội dung review; gói v1, v2 không chia sẻ. Toàn bộ 20.542 review thuộc quán Foody nên dữ liệu production theo BR-PLC-23 sẽ không có review; TOPSIS chấm quán OSM chủ yếu theo giá, khoảng cách, danh mục. Thực thi BR-PLC-23: làm ngay bộ nhập từ chối nguồn không được phép theo cấu hình môi trường; trước khi lên production làm thêm: cấu hình Places:AllowedDataProviders bắt buộc ở Production, kiểm lúc khởi động API không có quán nguồn cấm, gói dữ liệu production riêng chỉ có OSM. Quán và review giấy phép độc quyền (prod\_r, pilot\_p) chỉ dùng dev/staging/demo (BR-PLC-23). District và AnchorPlaceId trong API gợi ý: để PR sau. Trạng thái 17/11: DB dev đã nạp 3.030 quán (OSM 2.149, prod\_r 811, pilot\_p 70; Nhà hàng 1.823, Cà phê 939, Bánh & tráng miệng 268); nhánh feature/ai-service-integration chờ PR của nhóm AI. Nhóm AI còn nợ: kiểm X-Api-Key, gỡ CSV khỏi lịch sử git, bỏ CORS \* và /demo, prompt và câu dự phòng không trích review ngoài. Ghi nguồn OSM: BR-PLC-22. | BR-PLC-17, BR-PLC-21 |
 | Nguồn dữ liệu quán (17/11/2026) | Thêm PLACES.data\_provider (chuỗi, ví dụ osm, prod\_r, pilot\_p): nhà cung cấp dữ liệu của quán nhập vào; để trống với quán do người dùng hoặc Shop tạo. Khác PLACES.source (đường vào hệ thống: imported, user, shop). Bộ nhập điền cột này; quán đã nhập được điền lại theo tiền tố external\_id một lần trong migration. Dùng để ghi nguồn OSM (BR-PLC-22) và đếm theo nguồn. ERD bản 14. | BR-PLC-17, BR-PLC-22 |
 | Phạm vi nhật ký | Không bật trigger nhật ký cho SWIPES, REACTIONS, MESSAGES, AI\_REQUESTS, NOTIFICATIONS | BR-ADM-09 |
@@ -107,7 +107,7 @@ Những quyết định dưới đây giải thích vì sao ERD có hình dạng
 | Trợ lý chat AI | Thêm AI\_CHAT\_CONVERSATIONS (xóa mềm, có nhật ký) và AI\_CHAT\_MESSAGES (role user/assistant, place\_ids là mảng uuid các địa điểm AI gợi ý, ai\_request\_id trỏ về lần gọi AI; không ghi nhật ký như MESSAGES). Chỉ Member có dữ liệu; Guest không lưu. Xóa tài khoản thì xóa hẳn cả hai bảng của người đó. ERD bản 13. | BR-AI-20, BR-AI-21, BR-AI-22, BR-AI-23 |
 | AI cho Guest | AI\_REQUESTS.user\_id cho phép trống với lượt gọi của Guest; thêm client\_ip\_hash (HMAC của IP, không lưu IP gốc) để đếm giới hạn theo IP. CHECK: có user\_id hoặc có client\_ip\_hash. Miễn phí: tham số billing.sales\_enabled = false, ai.guest\_daily\_quota bỏ từ 20/11/2026, thay bằng ai.rate\_limit\_per\_minute = 5 (Guest tính theo IP) | BR-AI-01, BR-AI-18, BR-AI-19 |
 
-## Mã nguồn ERD bản 14
+## Mã nguồn ERD bản 15
 
 Đây là bản ERD mới nhất, dạng Mermaid; dán vào chat mới hoặc công cụ hỗ trợ Mermaid để vẽ lại. Các bảng `ENUM_` chỉ là ghi chú giá trị, không phải bảng thật.
 
@@ -189,7 +189,7 @@ erDiagram
   USER_INTERESTS { uuid user_id PK int tag_id PK datetime created_at }
   CONSENTS { uuid id PK uuid user_id FK string policy_version datetime created_at datetime revoked_at }
   VIOLATION_TYPES { int id PK string name enum severity enum default_action datetime created_at }
-  USER_SANCTIONS { uuid id PK uuid user_id FK int violation_type_id FK uuid report_id FK enum type text reason uuid issued_by FK datetime start_at datetime end_at datetime lifted_at uuid lifted_by FK text lift_reason datetime created_at }
+  USER_SANCTIONS { uuid id PK uuid user_id FK int violation_type_id FK uuid report_id FK enum type text reason uuid issued_by FK datetime start_at datetime end_at datetime lifted_at uuid lifted_by FK enum lift_type text lift_reason datetime created_at }
   APPEALS { uuid id PK uuid sanction_id FK uuid user_id FK text content enum status uuid handled_by FK datetime handled_at text response datetime created_at }
   BLOCKS { uuid blocker_id PK uuid blocked_id PK datetime created_at }
   SWIPES { uuid id PK uuid from_user_id FK uuid to_user_id FK enum action datetime created_at }
@@ -236,6 +236,7 @@ erDiagram
 | TAGS.type | interest, place |
 | VIOLATION\_TYPES.severity | low, medium, high, critical |
 | VIOLATION\_TYPES.default\_action, USER\_SANCTIONS.type | warning, suspend, ban |
+| USER\_SANCTIONS.lift\_type | wrong\_decision, early\_lift (chỉ có khi đã gỡ) |
 | APPEALS.status | pending, accepted, rejected |
 | SWIPES.action | like, skip |
 | MATCHES.status | active, unmatched |
