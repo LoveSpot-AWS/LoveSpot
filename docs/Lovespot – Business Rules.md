@@ -180,7 +180,7 @@ Mọi người dùng đều thuộc một gói; từ 20/11/2026 Lovespot không 
 | BR-AI-07 | Gói dùng chung cho người dùng và Shop; giá 0 là miễn phí. Admin cấu hình gói và mức phí. Gói không bị xóa, chỉ ngừng bán. | Chốt |
 | BR-AI-08 | Mua gói thanh toán qua cổng thanh toán; thanh toán thất bại thì được thanh toán lại. Mỗi giao dịch từ cổng chỉ được ghi nhận một lần. | Chốt |
 | BR-AI-09 | Không có hoàn tiền một phần. | Chốt |
-| BR-AI-10 | Tạm không áp dụng vì không giới hạn lượt AI (BR-AI-02). Khi có lại: Admin sửa số lượt AI của gói thì áp dụng ngay cho mọi người đang dùng gói đó, không giữ quyền lợi cũ đến hết kỳ. | Chốt |
+| BR-AI-10 | Tạm không áp dụng vì không giới hạn lượt AI (BR-AI-02). Khi có lại: Admin sửa số lượt AI của gói thì áp dụng ngay cho mọi người đang dùng gói đó, không giữ quyền lợi cũ đến hết kỳ. Trong thời gian tạm không áp dụng, web quản trị ẩn ô số lượt AI của gói; dữ liệu vẫn được giữ. | Chốt |
 | BR-AI-11 | Tài khoản Shop không được gán gói và không dùng AI gợi ý hay tạo plan; gán gói cho Shop khi có gói thu phí Shop. | Chốt |
 | BR-AI-12 | Mua lại gói đang dùng thì thời hạn được cộng dồn. Mua gói khác thì gói mới có hiệu lực ngay, gói cũ bị hủy, phần còn lại không hoàn (BR-AI-09). Không tự gia hạn; người dùng tự mua lại. | Chốt |
 | BR-AI-13 | Admin được hoàn toàn bộ một giao dịch: hoàn tiền ngoài hệ thống rồi xác nhận trên web quản trị. Giao dịch chuyển sang đã hoàn, gói bị hủy và người dùng về gói Free. Gói đã được gia hạn (BR-AI-12) thì hoàn lần mua nào cũng chỉ trừ số ngày của lần mua đó; người dùng giữ các phần đã trả khác. Gói chỉ có một lần mua thì bị hủy và người dùng về gói Free. | Chốt |
@@ -231,8 +231,8 @@ Mọi xử phạt đều do con người xác nhận: Staff cảnh cáo và khó
 | BR-MOD-03 | Mức xử phạt: cảnh cáo, khóa có thời hạn (Staff quyết), ban vĩnh viễn (chỉ Admin quyết). | Chốt |
 | BR-MOD-04 | Hệ thống tự phát hiện vi phạm (ví dụ `no_show` nhiều lần, spam) chỉ được gắn cờ hoặc cảnh cáo; khóa tài khoản phải có Staff xác nhận. | Chốt |
 | BR-MOD-05 | Loại lỗi có mức độ rất nghiêm trọng (ví dụ lừa đảo) bị ban ngay, không qua các bậc. | Chốt |
-| BR-MOD-06 | Số lần vi phạm được đếm từ lịch sử xử phạt và hiển thị cho Staff khi xử lý báo cáo. Mức phạt riêng cho từng loại lỗi là future. | Chốt |
-| BR-MOD-07 | Lịch sử xử phạt không bị xóa. Gỡ xử phạt sớm thì ghi thời điểm, người gỡ và lý do, giữ nguyên quyết định gốc. | Chốt |
+| BR-MOD-06 | Số lần vi phạm được đếm từ lịch sử xử phạt trong 12 tháng gần nhất (Admin chỉnh được khoảng này, BR-ADM-12) và hiển thị cho Staff khi xử lý báo cáo. Xử phạt được gỡ vì xử sai hoặc do kháng nghị được chấp nhận thì không tính; gỡ sớm vẫn tính (BR-MOD-07). Mức phạt riêng cho từng loại lỗi là future. | Chốt |
+| BR-MOD-07 | Lịch sử xử phạt không bị xóa. Gỡ xử phạt thì ghi thời điểm, người gỡ, loại gỡ và lý do, giữ nguyên quyết định gốc. Loại gỡ gồm Xử sai (không tính vào số lần vi phạm) và Gỡ sớm (vẫn tính); kháng nghị được chấp nhận được ghi là Xử sai. | Chốt |
 | BR-MOD-08 | Khóa có thời hạn hết hạn thì tài khoản tự động trở lại `active`. | Chốt |
 | BR-MOD-09 | Người bị khóa vẫn đăng nhập được vào màn hình giới hạn, thấy lý do, thời hạn và gửi kháng nghị từ đó. | Chốt |
 | BR-MOD-10 | Kháng nghị cho khóa có thời hạn do Staff xử lý; cho ban vĩnh viễn do Admin xử lý. Chấp nhận thì gỡ xử phạt theo BR-MOD-07. | Chốt |
@@ -246,6 +246,7 @@ Mọi xử phạt đều do con người xác nhận: Staff cảnh cáo và khó
 | BR-MOD-18 | Bị ban vĩnh viễn: Couple kết thúc (BR-MAT-16) và người còn lại nhận thông báo Couple đã kết thúc, không nêu lý do; đơn đặt chỗ chưa tới giờ của người bị ban (là khách hoặc là Shop) tự hủy bởi hệ thống, bên kia nhận thông báo, tiền cọc do hai bên tự thỏa thuận (BR-BKG-04). | Chốt |
 | BR-MOD-19 | Hai người đã chặn nhau vẫn báo cáo được tài khoản của nhau và tin nhắn trong lịch sử trò chuyện (BR-MAT-11); bài và bình luận đã bị ẩn với nhau thì không báo cáo được. | Chốt |
 | BR-MOD-20 | Người đang tự khóa tài khoản mà bị khóa có thời hạn: khi hết hạn hoặc được gỡ, tài khoản trở về tự khóa, không tự mở; đăng nhập lại thì mở theo BR-ACC-08. | Chốt |
+| BR-MOD-21 | Staff chỉ xử phạt khi xử lý một báo cáo hoặc cờ hệ thống (BR-MOD-02, BR-MOD-14), để mọi xử phạt của Staff đều có bằng chứng đi kèm. Admin được xử phạt trực tiếp từ màn tài khoản, vẫn bắt buộc chọn loại lỗi và nhập lý do. | Chốt |
 
 ## Góc Tình Yêu
 
@@ -323,8 +324,8 @@ Còn 13 điểm cần quyết trước khi viết SRS, cùng với việc duyệ
 **Xử phạt**
 
 - [ ] Thang xử phạt cụ thể: bao nhiêu lần thì khóa, khóa bao lâu, mấy lần thì ban.
-- [ ] Đếm vi phạm trong toàn bộ lịch sử hay chỉ một khoảng gần đây (Meta dùng một năm, YouTube dùng 90 ngày).
-- [ ] Xử phạt đã được gỡ vì xử sai có tính vào số lần vi phạm không.
+- [x] Đếm vi phạm trong toàn bộ lịch sử hay chỉ một khoảng gần đây (Meta dùng một năm, YouTube dùng 90 ngày).
+- [x] Xử phạt đã được gỡ vì xử sai có tính vào số lần vi phạm không.
 - [x] Mỗi lần xử phạt được kháng nghị mấy lần.
 
 **Dữ liệu**
