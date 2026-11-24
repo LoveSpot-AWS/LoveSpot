@@ -5,9 +5,13 @@ import { LoginPage } from './LoginPage'
 import { navItems } from './navigation'
 import { HomePage, ModulePlaceholder } from '../features/ModulePlaceholder'
 import { PlacesPage } from '../features/places/PlacesPage'
+import { AppealsPage } from '../features/moderation/AppealsPage'
+import { ReportsPage } from '../features/moderation/ReportsPage'
 
 // Trang đã làm thì gắn ở đây; mục còn lại dùng trang giữ chỗ.
 const pages: Record<string, ComponentType> = {
+  '/reports': ReportsPage,
+  '/appeals': AppealsPage,
   '/places': PlacesPage,
 }
 
