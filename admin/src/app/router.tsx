@@ -7,12 +7,16 @@ import { HomePage, ModulePlaceholder } from '../features/ModulePlaceholder'
 import { PlacesPage } from '../features/places/PlacesPage'
 import { AppealsPage } from '../features/moderation/AppealsPage'
 import { ReportsPage } from '../features/moderation/ReportsPage'
+import { PackagesPage } from '../features/packages/PackagesPage'
+import { ShopsPage } from '../features/shops/ShopsPage'
 
 // Trang đã làm thì gắn ở đây; mục còn lại dùng trang giữ chỗ.
 const pages: Record<string, ComponentType> = {
   '/reports': ReportsPage,
   '/appeals': AppealsPage,
   '/places': PlacesPage,
+  '/shops': ShopsPage,
+  '/packages': PackagesPage,
 }
 
 // Phục vụ dưới /admin (Caddy chuyển /admin* sang image admin; vite base '/admin/').
