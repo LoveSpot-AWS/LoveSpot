@@ -18,7 +18,7 @@ export function HomePage() {
   return (
     <section>
       <h1>Quản trị Lovespot</h1>
-      <p className="muted">Chọn một mục ở menu bên trái. Mục "Địa điểm" đã nối API thật để làm mẫu.</p>
+      <p className="muted">Chọn một mục ở menu bên trái.</p>
     </section>
   )
 }

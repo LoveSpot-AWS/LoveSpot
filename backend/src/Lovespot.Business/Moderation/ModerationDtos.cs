@@ -57,6 +57,23 @@ public sealed record ReportDetailDto(
 public sealed record AppealDto(
     Guid Id, Guid SanctionId, Guid UserId, string Content, string Status, string? Response, DateTime CreatedAt, DateTime? HandledAt);
 
+/// <summary>Kháng nghị trên web quản trị: kèm người kháng nghị và xử phạt gốc (loại, lý do, thời hạn, các lần kháng nghị trước).</summary>
+/// <param name="UserStatus">Trạng thái tài khoản hiện tại: "active", "deactivated", "suspended", "banned".</param>
+/// <param name="CanHandle">Người đang xem xử lý được: kháng nghị ban vĩnh viễn chỉ Admin (BR-MOD-10).</param>
+public sealed record AdminAppealDto(
+    Guid Id,
+    Guid SanctionId,
+    Guid UserId,
+    string Content,
+    string Status,
+    string? Response,
+    DateTime CreatedAt,
+    DateTime? HandledAt,
+    UserLiteDto? User,
+    string? UserStatus,
+    SanctionDto? Sanction,
+    bool CanHandle);
+
 /// <param name="Type">"warning", "suspend", "ban".</param>
 /// <param name="InEffect">Chưa gỡ và chưa hết hạn.</param>
 public sealed record SanctionDto(

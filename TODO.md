@@ -32,8 +32,15 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
   bằng Cognito (như `web/`: hỏi `GET /api/auth/config`, Amplify) thay cho `POST /api/dev/token`; build `admin/` thành image, phục vụ
   `/admin` qua Caddy (`deploy/Caddyfile`, compose staging). Hiện Admin, Staff staging chỉ dùng được API. Xong ở nhánh
   `feature/admin-staging-images` (`docs/deploy-staging.md` mục 13); các màn khác của web quản trị vẫn là trang giữ chỗ.
-- [ ] Web quản trị, việc tiếp theo: các màn duyệt quán đề xuất (UC-PLC-05), báo cáo, xử phạt, tham số hệ thống vẫn là trang giữ chỗ
-  (API đã có); mới có đăng nhập và quản lý ảnh quán.
+- [ ] Web quản trị, 7 màn còn trống, chia 3 PR (24/11/2026):
+  - [x] PR 1 `feature/admin-moderation`: Báo cáo, xử phạt (UC-MOD-02..05), Kháng nghị (UC-MOD-07), danh mục loại lỗi (Admin,
+    BR-MOD-15). `GET /api/admin/appeals` trả thêm người kháng nghị, xử phạt gốc và `canHandle` (BR-MOD-10).
+  - [ ] PR 2 `feature/admin-shop-params`: Duyệt Shop (UC-PLC-07), Gói và tham số (UC-AI-06, gồm `ai.rate_limit_per_minute`).
+  - [ ] PR 3 `feature/admin-accounts-stats-audit`: Tài khoản và Staff (UC-ADM-01), Thống kê (UC-ADM-02), Nhật ký và khôi phục
+    (UC-ADM-03, UC-ADM-04).
+  - [ ] Duyệt quán đề xuất (UC-PLC-05) trên web quản trị: API đã có, màn Địa điểm mới có quản lý ảnh.
+  - [ ] Staff xử phạt trực tiếp không qua báo cáo: API `POST /api/admin/users/{id}/sanctions` có, nhưng Staff không tìm được tài
+    khoản (`GET /api/admin/users` chỉ Admin); màn hiện chỉ xử phạt từ báo cáo.
 
 ## AI trong backend (module AiPlans)
 

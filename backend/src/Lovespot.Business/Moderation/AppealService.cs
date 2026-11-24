@@ -1,6 +1,7 @@
 using FluentValidation;
 using Lovespot.Business.Common;
 using Lovespot.Business.Notifications;
+using Lovespot.Business.Relationships;
 using Lovespot.DataAccess.Entities;
 using Lovespot.DataAccess.Locking;
 using Lovespot.DataAccess.Persistence;
@@ -12,7 +13,7 @@ public interface IAppealService
 {
     Task<AppealDto> CreateAsync(Guid sanctionId, CreateAppealRequest request, CancellationToken ct);
     Task<IReadOnlyList<AppealDto>> ListMineAsync(CancellationToken ct);
-    Task<PageResult<AppealDto>> ListAsync(AdminAppealsQuery query, CancellationToken ct);
+    Task<PageResult<AdminAppealDto>> ListAsync(AdminAppealsQuery query, CancellationToken ct);
     Task<AppealDto> AcceptAsync(Guid id, HandleAppealRequest request, CancellationToken ct);
     Task<AppealDto> RejectAsync(Guid id, HandleAppealRequest request, CancellationToken ct);
 }
@@ -23,6 +24,7 @@ public sealed class AppealService(
     ModerationAccess access,
     SanctionManager sanctions,
     IModerationRepository moderation,
+    IUserRepository users,
     INotifier notifier,
     IExclusiveLock locks,
     TimeProvider clock,
@@ -82,7 +84,8 @@ public sealed class AppealService(
     public async Task<IReadOnlyList<AppealDto>> ListMineAsync(CancellationToken ct) =>
         (await moderation.ListAppealsOfUserAsync(UserFeatureGuard.RequireMemberOrShop(currentUser, "MOD_ROLE_NOT_ALLOWED"), ct)).Select(SanctionManager.ToDto).ToList();
 
-    public async Task<PageResult<AppealDto>> ListAsync(AdminAppealsQuery query, CancellationToken ct)
+    /// <summary>UC-MOD-07: hàng đợi kháng nghị kèm xử phạt gốc; Staff thấy cả kháng nghị ban nhưng chỉ Admin xử lý (BR-MOD-10).</summary>
+    public async Task<PageResult<AdminAppealDto>> ListAsync(AdminAppealsQuery query, CancellationToken ct)
     {
         await listValidator.ValidateAndThrowAsync(query, ct);
         AppealStatus? status = query.Status switch
@@ -94,7 +97,23 @@ public sealed class AppealService(
         };
         var page = new PageQuery(query.Page, query.PageSize);
         var rows = await moderation.ListAppealsAsync(status, page.Skip, page.Take, ct);
-        return page.ToResult(rows, SanctionManager.ToDto);
+        var shown = rows.Take(page.PageSize).ToList();
+        var sanctionDtos = (await sanctions.ToDtosAsync(
+            await moderation.ListSanctionsByIdsAsync(shown.Select(a => a.SanctionId).Distinct().ToList(), ct), ct)).ToDictionary(s => s.Id);
+        var people = shown.Count == 0
+            ? new Dictionary<Guid, User>()
+            : (await users.GetManyAsync(shown.Select(a => a.UserId).Distinct().ToList(), ct)).ToDictionary(u => u.Id);
+        return page.ToResult(rows, a =>
+        {
+            var sanction = sanctionDtos.GetValueOrDefault(a.SanctionId);
+            var person = people.GetValueOrDefault(a.UserId);
+            return new AdminAppealDto(
+                a.Id, a.SanctionId, a.UserId, a.Content, Naming.ToSnakeCase(a.Status.ToString()), a.Response, a.CreatedAt, a.HandledAt,
+                person is null ? null : ProfileCardBuilder.ToLite(person),
+                person is null ? null : Naming.ToSnakeCase(person.Status.ToString()),
+                sanction,
+                sanction is not null && (sanction.Type != "ban" || access.IsAdmin));
+        });
     }
 
     /// <summary>BR-MOD-10: chấp nhận thì gỡ xử phạt theo BR-MOD-07. Kháng nghị ban vĩnh viễn chỉ Admin xử lý.</summary>
