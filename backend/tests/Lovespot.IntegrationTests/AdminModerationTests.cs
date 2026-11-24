@@ -285,4 +285,56 @@ public sealed class AdminModerationTests(ApiFixture fixture)
             "update user_sanctions set lifted_at = now(), lifted_by = @a, lift_reason = 'x', lift_type = 'appeal' where id = @id",
             ("a", Guid.Parse("00000000-0000-0000-0000-000000000001")), ("id", id)));
     }
+
+    /// <summary>
+    /// Báo cáo gửi TRƯỚC khi người bị báo cáo tự khóa tài khoản: Staff vẫn mở và xử lý được, kèm xử phạt (BR-MOD-02, BR-MOD-21);
+    /// áp dụng cả báo cáo tài khoản và báo cáo bài viết. Gỡ khóa thì tài khoản trở về tự khóa (BR-MOD-20).
+    /// </summary>
+    [Fact]
+    public async Task Report_filed_before_offender_deactivates_is_still_handled_with_sanction()
+    {
+        var staff = await _api.Staff();
+        var reporter = await _api.Member("adm-deact-rep");
+        var offender = await _api.Member("adm-deact-off");
+        var place = await _api.Place(reporter, $"Quán {ApiClient.Run("adm-deact")}");
+        var post = (await _api.Post("/api/posts", offender.Token, new { postType = "recommend", placeId = place, content = "Bài vi phạm" })).Ok().Id;
+
+        var userReport = (await _api.Post("/api/reports", reporter.Token, new { targetType = "user", targetId = offender.Id, reason = "Quấy rối" })).Ok().Id;
+        var postReport = (await _api.Post("/api/reports", reporter.Token, new { targetType = "post", targetId = post, reason = "Spam" })).Ok().Id;
+
+        (await _api.Post("/api/me/deactivate", offender.Token, new { cancelUpcomingBookings = false })).Ok();
+        Assert.Equal("deactivated", await ApiFixture.ScalarAsync<string>("select status from users where id = @u", ("u", offender.Id)));
+        // Báo cáo mới về người đã tự khóa thì không gửi được (tài khoản bị ẩn); báo cáo gửi trước vẫn nằm trong hàng đợi.
+        (await _api.Post("/api/reports", reporter.Token, new { targetType = "user", targetId = offender.Id, reason = "Lần nữa" })).Fails(404);
+
+        var detail = (await _api.Get($"/api/admin/reports/{userReport}", staff.Token)).Ok();
+        Assert.Equal("open", detail["report"].GetProperty("status").GetString());
+        Assert.Equal(offender.Id.ToString(), detail["offender"].GetProperty("user").GetProperty("id").GetString());
+        Assert.Equal("deactivated", detail["offender"].GetProperty("status").GetString());
+
+        var resolved = (await _api.Post($"/api/admin/reports/{userReport}/resolve", staff.Token, new
+        {
+            note = "Đã xác minh",
+            hideContent = false,
+            sanction = new { violationTypeId = await Violation("suspend"), type = "suspend", durationDays = 3, reason = "Quấy rối" },
+        })).Ok();
+        Assert.Equal("resolved", resolved["report"].GetProperty("status").GetString());
+        var suspension = ApiClient.SanctionId(resolved);
+        Assert.Equal("suspended", await ApiFixture.ScalarAsync<string>("select status from users where id = @u", ("u", offender.Id)));
+
+        var postDetail = (await _api.Get($"/api/admin/reports/{postReport}", staff.Token)).Ok();
+        Assert.Equal(offender.Id.ToString(), postDetail["offender"].GetProperty("user").GetProperty("id").GetString());
+        (await _api.Post($"/api/admin/reports/{postReport}/resolve", staff.Token, new
+        {
+            note = "Đã ẩn bài",
+            hideContent = true,
+            sanction = new { violationTypeId = await Violation("warning"), type = "warning", reason = "Spam" },
+        })).Ok();
+        Assert.Equal(2, await ApiClient.Count(
+            "select count(*) from user_sanctions where user_id = @u and issued_by = @staff and report_id is not null",
+            ("u", offender.Id), ("staff", staff.Id)));
+
+        (await _api.Post($"/api/admin/sanctions/{suspension}/lift", staff.Token, new { liftType = "early_lift", reason = "Đã nhắc nhở" })).Ok();
+        Assert.Equal("deactivated", await ApiFixture.ScalarAsync<string>("select status from users where id = @u", ("u", offender.Id)));
+    }
 }
