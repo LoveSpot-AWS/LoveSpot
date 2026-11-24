@@ -64,7 +64,9 @@ Model ngôn ngữ (OpenRouter, Bedrock) do `AI_service` gọi, backend không g�
   `llm_rate_limited` (OpenRouter 429), `llm_timeout` hoặc `llm_http_error` (`showsFallbackNotice` trong
   `web/src/services/recommendationApi.ts`). Lý do khác thì vẫn hiện kết quả TOPSIS, không báo gì; đặc biệt `llm_unavailable`
   (chưa có model ngôn ngữ, không đặt `OPENROUTER_API_KEY`, chế độ TOPSIS cố định khi test): `AI_service` từ `04ce8b2` vẫn trả
-  `fallback = true` với lý do này. Lý do khác của `AI_service`: `llm_invalid_json`, `llm_invalid_plan`.
+  `fallback = true` với lý do này. Lý do khác của `AI_service`: `llm_invalid_json`, `llm_invalid_plan`, `llm_truncated` (đầu ra bị
+  cắt ở `max_tokens`, `finish_reason = "length"`; từ 24/11/2026), đều không báo gì. Gợi ý quán gọi OpenRouter với
+  `max_tokens = OPENROUTER_SUGGESTION_MAX_TOKENS` (mặc định 2000); lịch trình giữ `OPENROUTER_MAX_TOKENS` (mặc định 600).
 - **Trường chưa dùng:** `district`, `anchor_venue_id`, `couple_budget`, `for_couple` (để PR sau).
 | (trống) | | Mọi lần gọi báo lỗi, người dùng nhận 503 `AI_UNAVAILABLE` |
 
