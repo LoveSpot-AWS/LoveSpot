@@ -42,7 +42,9 @@ public sealed record SimulatePaymentRequest(string? Result, int? Amount = null);
 public sealed record CreatePackageRequest(string? Name, int Price, int? DurationDays, int AiQuota);
 
 /// <summary>Trường null thì giữ nguyên. DurationDays = 0 để bỏ thời hạn (chỉ với gói giá 0).</summary>
-public sealed record UpdatePackageRequest(string? Name, int? Price, int? DurationDays, int? AiQuota);
+/// <param name="AiQuota">Số lượt AI: tạm không áp dụng (BR-AI-10); web quản trị ẩn ô này, cột vẫn giữ.</param>
+/// <param name="Reason">Bắt buộc (BR-ADM-15, UC-AI-06), ghi vào audit_logs.reason.</param>
+public sealed record UpdatePackageRequest(string? Name, int? Price, int? DurationDays, int? AiQuota, string? Reason);
 
 public sealed record RefundRequest(string? Reason);
 
@@ -71,6 +73,7 @@ public sealed class UpdatePackageRequestValidator : AbstractValidator<UpdatePack
         RuleFor(x => x.Price).GreaterThanOrEqualTo(0).When(x => x.Price is not null);
         RuleFor(x => x.AiQuota).GreaterThanOrEqualTo(0).When(x => x.AiQuota is not null);
         RuleFor(x => x.DurationDays).GreaterThanOrEqualTo(0).When(x => x.DurationDays is not null);
+        RuleFor(x => x.Reason).Must(r => !string.IsNullOrWhiteSpace(r)).WithMessage("Cần nhập lý do sửa gói.").MaximumLength(1000);
     }
 }
 

@@ -9,7 +9,20 @@ using Lovespot.DataAccess.Repositories;
 
 namespace Lovespot.Business.Admin;
 
-public sealed record SettingDto(string Key, JsonElement Value, string? Description, Guid? UpdatedBy, DateTime UpdatedAt);
+/// <param name="UpdatedByName">Họ tên người sửa gần nhất (null khi do migration, hệ thống đặt).</param>
+/// <param name="LastReason">Lý do của lần sửa gần nhất, lấy từ audit_logs (BR-ADM-15).</param>
+/// <param name="Editable">Admin chỉnh được trên web quản trị.</param>
+/// <param name="Constraint">Miền giá trị hợp lệ để hiển thị, ví dụ "Số nguyên từ 1 đến 100".</param>
+public sealed record SettingDto(
+    string Key,
+    JsonElement Value,
+    string? Description,
+    Guid? UpdatedBy,
+    DateTime UpdatedAt,
+    string? UpdatedByName,
+    string? LastReason,
+    bool Editable,
+    string? Constraint);
 
 /// <param name="Reason">Bắt buộc (BR-ADM-15), ghi vào audit_logs.reason.</param>
 public sealed record UpdateSettingRequest(JsonElement Value, string? Reason);
@@ -28,22 +41,25 @@ public sealed class UpdateSettingRequestValidator : AbstractValidator<UpdateSett
 /// </summary>
 public static class SettingRules
 {
-    private sealed record Rule(Func<JsonElement, string?> Check);
+    private sealed record Rule(Func<JsonElement, string?> Check, string Hint);
 
     private static Rule Int(int min, int max) => new(v =>
         v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) && n >= min && n <= max
-            ? null : $"Phải là số nguyên từ {min} đến {max}.");
+            ? null : $"Phải là số nguyên từ {min} đến {max}.",
+        max == int.MaxValue ? $"Số nguyên từ {min}" : $"Số nguyên từ {min} đến {max}");
 
     private static readonly Dictionary<string, Rule> Rules = new()
     {
         [SettingKeys.FreePackageId] = Int(1, int.MaxValue),
         [SettingKeys.PolicyVersion] = new(v =>
             v.ValueKind == JsonValueKind.String && v.GetString()!.Trim() is { Length: > 0 and <= 50 } s && s == v.GetString()
-                ? null : "Phải là chuỗi 1–50 ký tự, không có khoảng trắng ở hai đầu."),
+                ? null : "Phải là chuỗi 1–50 ký tự, không có khoảng trắng ở hai đầu.",
+            "Chuỗi 1–50 ký tự, không có khoảng trắng ở hai đầu"),
         [SettingKeys.PolicyUrl] = new(v =>
             v.ValueKind == JsonValueKind.String && v.GetString()!.Length <= 500
             && Uri.TryCreate(v.GetString(), UriKind.Absolute, out var u) && (u.Scheme == "https" || u.Scheme == "http")
-                ? null : "Phải là URL http hoặc https, tối đa 500 ký tự."),
+                ? null : "Phải là URL http hoặc https, tối đa 500 ký tự.",
+            "URL http hoặc https, tối đa 500 ký tự"),
         [PostService.TrashRetentionDaysKey] = Int(1, 365),
         [SettingKeys.PendingPaymentTimeoutMinutes] = Int(1, 1440),
         [SettingKeys.BookingMinLeadMinutes] = Int(0, 1440),
@@ -54,11 +70,15 @@ public static class SettingRules
         [SettingKeys.ShopCancelWindowDays] = Int(1, 365),
         [SettingKeys.ViolationWindowMonths] = Int(1, 120),
         [SettingKeys.SalesEnabled] = new(v =>
-            v.ValueKind is JsonValueKind.True or JsonValueKind.False ? null : "Phải là true hoặc false."),
+            v.ValueKind is JsonValueKind.True or JsonValueKind.False ? null : "Phải là true hoặc false.",
+            "true (đang bán gói) hoặc false (không bán gói)"),
         [SettingKeys.AiRateLimitPerMinute] = Int(1, 100),
     };
 
     public static bool IsEditable(string key) => Rules.ContainsKey(key);
+
+    /// <summary>Miền giá trị để hiển thị; null khi tham số không chỉnh được.</summary>
+    public static string? Hint(string key) => Rules.TryGetValue(key, out var rule) ? rule.Hint : null;
 
     /// <summary>Lỗi của riêng giá trị (kiểu, khoảng); null khi hợp lệ. Key không chỉnh được thì báo lỗi.</summary>
     public static string? Check(string key, JsonElement value) =>
@@ -115,6 +135,8 @@ public interface ISettingsService
 /// </summary>
 public sealed class SettingsService(
     ISystemSettingRepository settings,
+    IAuditLogRepository auditLogs,
+    IUserRepository users,
     SettingValidator settingValidator,
     IExclusiveLock locks,
     IAuditActorScope auditActor,
@@ -125,8 +147,9 @@ public sealed class SettingsService(
     /// <summary>Chỉnh tham số lần lượt, để phép kiểm tra cặp tham số (BR-BKG-17) không bị hai request cùng lúc vượt qua.</summary>
     public const long SettingsLockKey = 7101;
 
+    /// <summary>BR-ADM-12: mọi tham số, kèm lần sửa gần nhất (ai sửa, lúc nào, lý do) và miền giá trị.</summary>
     public async Task<IReadOnlyList<SettingDto>> ListAsync(CancellationToken ct) =>
-        (await settings.ListAsync(ct)).Select(ToDto).ToList();
+        await ToDtosAsync(await settings.ListAsync(ct), ct);
 
     public async Task<SettingDto> UpdateAsync(string key, UpdateSettingRequest request, CancellationToken ct)
     {
@@ -160,9 +183,22 @@ public sealed class SettingsService(
             setting.UpdatedAt = clock.GetUtcNow().UtcDateTime;
         }, ct);
 
-        return ToDto(setting!);
+        return (await ToDtosAsync([setting!], ct))[0];
     }
 
-    internal static SettingDto ToDto(SystemSetting s) =>
-        new(s.Key, JsonDocument.Parse(s.Value).RootElement.Clone(), s.Description, s.UpdatedBy, s.UpdatedAt);
+    private async Task<IReadOnlyList<SettingDto>> ToDtosAsync(IReadOnlyList<SystemSetting> rows, CancellationToken ct)
+    {
+        var reasons = (await auditLogs.ListLatestPerRecordAsync("system_settings", ct))
+            .Where(l => l.RecordId is not null).ToDictionary(l => l.RecordId!, l => l.Reason);
+        var editorIds = rows.Where(r => r.UpdatedBy is not null).Select(r => r.UpdatedBy!.Value).Distinct().ToList();
+        var editors = editorIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : (await users.GetManyAsync(editorIds, ct)).ToDictionary(u => u.Id, u => u.FullName);
+        return rows.Select(r => new SettingDto(
+            r.Key, JsonDocument.Parse(r.Value).RootElement.Clone(), r.Description, r.UpdatedBy, r.UpdatedAt,
+            r.UpdatedBy is { } by ? editors.GetValueOrDefault(by) : null,
+            reasons.GetValueOrDefault(r.Key),
+            SettingRules.IsEditable(r.Key),
+            SettingRules.Hint(r.Key))).ToList();
+    }
 }

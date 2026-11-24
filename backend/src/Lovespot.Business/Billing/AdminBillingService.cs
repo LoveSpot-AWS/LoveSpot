@@ -64,6 +64,8 @@ public sealed class AdminBillingService(
     public async Task<PackageDto> UpdatePackageAsync(int id, UpdatePackageRequest request, CancellationToken ct)
     {
         await updateValidator.ValidateAndThrowAsync(request, ct);
+        // BR-ADM-15, UC-AI-06: mỗi lần sửa gói bắt buộc lý do, ghi vào audit_logs.reason (đặt trước khi mở transaction).
+        auditScope.WithReason(request.Reason!.Trim());
         var package = await billing.GetPackageForUpdateAsync(id, ct) ?? throw PackageNotFound();
         var freeId = await FreePackageIdAsync(ct);
 
