@@ -48,10 +48,11 @@ class GeminiClient:
         self,
         prompt: str,
         system_instruction: Optional[str] = None,
-        timeout: float = 12.0
+        timeout: float = 12.0,
+        max_tokens: Optional[int] = None,
     ) -> LLMResult:
         if self._delegate.mock_mode:
-            return self._delegate.generate_result(prompt, system_instruction, timeout)
+            return self._delegate.generate_result(prompt, system_instruction, timeout, max_tokens=max_tokens)
         return LLMResult(text=None, failure_reason="llm_unavailable")
 
     def generate_text(

@@ -65,6 +65,9 @@ DEFAULT_OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "nvidia/nemotron-3
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 OPENROUTER_BASE_URL = os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
 OPENROUTER_MAX_TOKENS = int(os.environ.get("OPENROUTER_MAX_TOKENS", "600"))
+# Place suggestions return up to 10 places with a reason each (~1000-1500 tokens of Vietnamese JSON); 600 cut the output
+# mid-JSON on staging (finish_reason "length" -> llm_invalid_json). Date plans keep OPENROUTER_MAX_TOKENS.
+OPENROUTER_SUGGESTION_MAX_TOKENS = int(os.environ.get("OPENROUTER_SUGGESTION_MAX_TOKENS", "2000"))
 OPENROUTER_REASONING_MAX_TOKENS = int(os.environ.get("OPENROUTER_REASONING_MAX_TOKENS", "0"))
 
 # OpenRouter Latency & Timeout Control (< 25s total duration budget)

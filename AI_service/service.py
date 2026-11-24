@@ -19,7 +19,7 @@ import numpy as np
 
 logger = logging.getLogger("lovespot.ai.service")
 
-from config import DEFAULT_TOP_K, MAX_CANDIDATES_FOR_LLM
+from config import DEFAULT_TOP_K, MAX_CANDIDATES_FOR_LLM, OPENROUTER_SUGGESTION_MAX_TOKENS
 from schemas import (
     PlaceSuggestionRequest,
     PlaceSuggestionsResponse,
@@ -168,12 +168,32 @@ class TimingProfile:
         return profile
 
 
-def _call_llm(client: Any, prompt: str, system_instruction: str) -> LLMResult:
+def _call_llm(client: Any, prompt: str, system_instruction: str, max_tokens: Optional[int] = None) -> LLMResult:
     """Helper invoking LLM client returning isolated LLMResult without shared mutable state."""
     if hasattr(client, "generate_result"):
+        if max_tokens is not None:
+            return client.generate_result(prompt=prompt, system_instruction=system_instruction, max_tokens=max_tokens)
         return client.generate_result(prompt=prompt, system_instruction=system_instruction)
     raw = client.generate_text(prompt=prompt, system_instruction=system_instruction)
     return LLMResult(text=raw, failure_reason=None if raw else "llm_unavailable")
+
+
+def _invalid_output_reason(llm_res: LLMResult, label: str) -> str:
+    """Classify an LLM answer that failed validation and log why (no prompt, no key, no headers).
+
+    - JSON could not be extracted and finish_reason == "length": output was cut at max_tokens -> "llm_truncated".
+    - JSON could not be extracted otherwise -> "llm_invalid_json".
+    - JSON extracted but content invalid (unknown ids, missing fields) -> "llm_invalid_plan".
+    """
+    raw = llm_res.text or ""
+    if extract_json_from_text(raw) is not None:
+        return "llm_invalid_plan"
+    reason = "llm_truncated" if llm_res.finish_reason == "length" else "llm_invalid_json"
+    logger.warning(
+        "%s: could not parse LLM JSON (reason=%s, finish_reason=%s, raw length=%d, tail=%r)",
+        label, reason, llm_res.finish_reason, len(raw), raw[-200:],
+    )
+    return reason
 
 
 class LoveSpotAiService:
@@ -427,7 +447,7 @@ class LoveSpotAiService:
                 limit=limit
             )
             profile.mark_prompt()
-            llm_res = _call_llm(self.llm_client, prompt, SYSTEM_SUGGESTION_PROMPT)
+            llm_res = _call_llm(self.llm_client, prompt, SYSTEM_SUGGESTION_PROMPT, max_tokens=OPENROUTER_SUGGESTION_MAX_TOKENS)
             profile.mark_llm()
             if llm_res.text:
                 parsed_items, is_valid = parse_and_validate_suggestions(
@@ -441,10 +461,7 @@ class LoveSpotAiService:
                     llm_success = True
                     logger.info("Place suggestions successfully generated via LLM (%s)", self.llm_client.model_id)
                 else:
-                    if extract_json_from_text(llm_res.text) is None:
-                        fallback_reason = "llm_invalid_json"
-                    else:
-                        fallback_reason = "llm_invalid_plan"
+                    fallback_reason = _invalid_output_reason(llm_res, "Place suggestions")
                     logger.warning("Place suggestions LLM validation failed. Fallback reason: %s", fallback_reason)
             else:
                 fallback_reason = llm_res.failure_reason or "llm_unavailable"
@@ -590,7 +607,7 @@ class LoveSpotAiService:
                 limit=limit
             )
             profile.mark_prompt()
-            llm_res = _call_llm(self.llm_client, prompt, SYSTEM_SUGGESTION_PROMPT)
+            llm_res = _call_llm(self.llm_client, prompt, SYSTEM_SUGGESTION_PROMPT, max_tokens=OPENROUTER_SUGGESTION_MAX_TOKENS)
             profile.mark_llm()
             if llm_res.text:
                 parsed_items, is_valid = parse_and_validate_suggestions(
@@ -604,10 +621,7 @@ class LoveSpotAiService:
                     llm_success = True
                     logger.info("Candidate place suggestions generated via LLM (%s)", self.llm_client.model_id)
                 else:
-                    if extract_json_from_text(llm_res.text) is None:
-                        fallback_reason = "llm_invalid_json"
-                    else:
-                        fallback_reason = "llm_invalid_plan"
+                    fallback_reason = _invalid_output_reason(llm_res, "Candidate place suggestions")
                     logger.warning("Candidate place suggestions LLM validation failed. Fallback reason: %s", fallback_reason)
             else:
                 fallback_reason = llm_res.failure_reason or "llm_unavailable"
@@ -799,10 +813,7 @@ class LoveSpotAiService:
                     llm_success = True
                     logger.info("Date plan successfully generated via LLM (%s)", self.llm_client.model_id)
                 else:
-                    if extract_json_from_text(llm_res.text) is None:
-                        fallback_reason = "llm_invalid_json"
-                    else:
-                        fallback_reason = "llm_invalid_plan"
+                    fallback_reason = _invalid_output_reason(llm_res, "Date plan")
                     logger.warning("Date plan LLM validation failed. Fallback reason: %s", fallback_reason)
             else:
                 fallback_reason = llm_res.failure_reason or "llm_unavailable"
@@ -989,10 +1000,7 @@ class LoveSpotAiService:
                     llm_success = True
                     logger.info("Candidate date plan generated via LLM (%s)", self.llm_client.model_id)
                 else:
-                    if extract_json_from_text(llm_res.text) is None:
-                        fallback_reason = "llm_invalid_json"
-                    else:
-                        fallback_reason = "llm_invalid_plan"
+                    fallback_reason = _invalid_output_reason(llm_res, "Candidate date plan")
                     logger.warning("Candidate date plan LLM validation failed. Fallback reason: %s", fallback_reason)
             else:
                 fallback_reason = llm_res.failure_reason or "llm_unavailable"
