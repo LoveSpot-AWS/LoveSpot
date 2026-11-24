@@ -78,7 +78,7 @@ public sealed class AdminModerationController(IReportService reports, ISanctionS
 
     /// <summary>status: pending (mặc định), accepted, rejected, all.</summary>
     [HttpGet("appeals")]
-    public Task<PageResult<AppealDto>> Appeals([FromQuery] AdminAppealsQuery query, CancellationToken ct) => appeals.ListAsync(query, ct);
+    public Task<PageResult<AdminAppealDto>> Appeals([FromQuery] AdminAppealsQuery query, CancellationToken ct) => appeals.ListAsync(query, ct);
 
     [HttpPost("appeals/{id:guid}/accept")]
     public Task<AppealDto> Accept(Guid id, HandleAppealRequest request, CancellationToken ct) => appeals.AcceptAsync(id, request, ct);

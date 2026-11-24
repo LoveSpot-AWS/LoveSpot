@@ -50,6 +50,8 @@ public interface IModerationRepository
 
     Task<IReadOnlyList<UserSanction>> ListSanctionsOfUserAsync(Guid userId, CancellationToken ct);
 
+    Task<IReadOnlyList<UserSanction>> ListSanctionsByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+
     Task<IReadOnlyList<UserSanction>> ListSanctionsOfReportAsync(Guid reportId, CancellationToken ct);
 
     /// <summary>Xử phạt thuộc các loại cho trước, chưa gỡ, đang hiệu lực tại <paramref name="at"/>.</summary>
@@ -152,6 +154,9 @@ public sealed class ModerationRepository(AppDbContext db) : IModerationRepositor
 
     public async Task<IReadOnlyList<UserSanction>> ListSanctionsOfUserAsync(Guid userId, CancellationToken ct) =>
         await db.UserSanctions.AsNoTracking().Where(s => s.UserId == userId).OrderByDescending(s => s.StartAt).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<UserSanction>> ListSanctionsByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+        ids.Count == 0 ? [] : await db.UserSanctions.AsNoTracking().Where(s => ids.Contains(s.Id)).ToListAsync(ct);
 
     public async Task<IReadOnlyList<UserSanction>> ListSanctionsOfReportAsync(Guid reportId, CancellationToken ct) =>
         await db.UserSanctions.AsNoTracking().Where(s => s.ReportId == reportId).ToListAsync(ct);
