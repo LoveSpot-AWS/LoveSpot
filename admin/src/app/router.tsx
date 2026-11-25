@@ -5,6 +5,7 @@ import { LoginPage } from './LoginPage'
 import { navItems } from './navigation'
 import { HomePage, ModulePlaceholder } from '../features/ModulePlaceholder'
 import { PlacesPage } from '../features/places/PlacesPage'
+import { ProposalsPage } from '../features/places/ProposalsPage'
 import { AppealsPage } from '../features/moderation/AppealsPage'
 import { ReportsPage } from '../features/moderation/ReportsPage'
 import { PackagesPage } from '../features/packages/PackagesPage'
@@ -18,6 +19,7 @@ const pages: Record<string, ComponentType> = {
   '/reports': ReportsPage,
   '/appeals': AppealsPage,
   '/places': PlacesPage,
+  '/proposals': ProposalsPage,
   '/shops': ShopsPage,
   '/packages': PackagesPage,
   '/users': UsersPage,

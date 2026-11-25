@@ -11,7 +11,8 @@ export type NavItem = {
 export const navItems: NavItem[] = [
   { path: '/reports', label: 'Báo cáo, xử phạt', roles: ['staff', 'admin'], useCases: 'UC-MOD-02..05' },
   { path: '/appeals', label: 'Kháng nghị', roles: ['staff', 'admin'], useCases: 'UC-MOD-07' },
-  { path: '/places', label: 'Địa điểm', roles: ['staff', 'admin'], useCases: 'UC-PLC-01, UC-PLC-05' },
+  { path: '/places', label: 'Địa điểm', roles: ['staff', 'admin'], useCases: 'UC-PLC-10, BR-PLC-15, BR-PLC-16' },
+  { path: '/proposals', label: 'Địa điểm đề xuất', roles: ['staff', 'admin'], useCases: 'UC-PLC-05' },
   { path: '/shops', label: 'Duyệt Shop', roles: ['admin'], useCases: 'UC-PLC-07' },
   { path: '/packages', label: 'Gói và tham số', roles: ['admin'], useCases: 'UC-AI-06' },
   { path: '/users', label: 'Tài khoản và Staff', roles: ['admin'], useCases: 'UC-ADM-01' },

@@ -40,7 +40,7 @@ test('Member không vào được web quản trị: báo không có quyền', as
 
 test('Staff tải nhiều ảnh (cần xác nhận quyền sử dụng), đổi ảnh đại diện, xóa; web người dùng hiện ảnh thật', async ({ page, browser }) => {
   await devSignIn(page, 'dev-staff', 'staff@lovespot.local');
-  await page.getByRole('link', { name: 'Địa điểm' }).click();
+  await page.getByRole('link', { name: 'Địa điểm', exact: true }).click();
   await page.getByLabel('Tìm quán').fill(placeName);
   await page.getByRole('button', { name: `Quản lý ảnh ${placeName}` }).click();
   await expect(page.getByRole('heading', { name: `Ảnh quán: ${placeName}` })).toBeVisible();
