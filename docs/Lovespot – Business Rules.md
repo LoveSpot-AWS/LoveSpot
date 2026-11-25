@@ -85,7 +85,7 @@ Ghép đôi lọc hai chiều theo giới tính muốn tìm và hỗ trợ đồ
 | BR-MAT-21 | Một bên tự hủy kết nối, không cần bên kia đồng ý; người kia không nhận thông báo. Follow hai chiều giữ nguyên, mỗi người tự bỏ follow nếu muốn. Được kết nối lại bằng lời mời mới. | Chốt |
 | BR-MAT-22 | Người gửi được rút lại lời mời kết nối đang chờ. Người nhận từ chối thì người gửi không nhận thông báo, nút trở về trạng thái ban đầu và được gửi lại ngay. | Chốt |
 | BR-MAT-23 | Bỏ chặn thì hai người trở lại như chưa có quan hệ: match, Couple, kết nối và follow không tự khôi phục. Hai người tìm thấy nhau qua tìm kiếm và gửi lời mời kết nối, follow lại được, nhưng không hiện lại trong ghép đôi (BR-MAT-02). | Chốt |
-| BR-MAT-24 | Người dùng được chặn tài khoản Shop, và Shop được chặn khách. Khi đó hai bên không thấy nhau: người dùng không thấy trang và bài đăng của Shop, không đặt chỗ được; Shop không thấy hồ sơ người dùng; không nhắn tin được, cả hai vẫn thấy lịch sử cuộc trò chuyện. | Chốt |
+| BR-MAT-24 | Người dùng được chặn tài khoản Shop, và Shop được chặn khách. Khi đó hai bên không thấy nhau: người dùng không thấy trang và bài đăng của Shop, không đặt chỗ được; Shop không thấy hồ sơ người dùng; không nhắn tin được, cả hai vẫn thấy lịch sử cuộc trò chuyện. Địa điểm gắn với Shop đó cũng bị ẩn với người dùng: không hiện trên bản đồ, tìm kiếm, quán nổi bật và gợi ý AI. | Chốt |
 | BR-MAT-25 | Người dùng tìm người khác bằng tên, mã QR hoặc link hồ sơ. Người đã chặn nhau không tìm thấy nhau (BR-MAT-11). | Chốt |
 | BR-MAT-26 | Gợi ý ghép đôi chỉ gồm Member đang active, xếp theo số sở thích chung giảm dần, rồi tài khoản mới hơn trước. | Chốt |
 | BR-MAT-27 | Hồ sơ công khai (gợi ý, tìm kiếm, xem hồ sơ) hiện họ tên, ảnh, giới thiệu, giới tính, tuổi (không lộ ngày sinh), sở thích, và Couple nếu công khai theo BR-MAT-05. | Chốt |
@@ -157,13 +157,14 @@ Mạng xã hội theo hướng LinkedIn, chuyên về giới thiệu và recomme
 | BR-SOC-06 | Sửa bài hoặc bình luận thì chỉ gửi thông báo cho người **mới** được nhắc. | Chốt |
 | BR-SOC-07 | Xóa bài là xóa mềm: bài vào thùng rác và khôi phục được trong 30 ngày (Admin chỉnh được thời hạn này); quá hạn thì không khôi phục được nữa. Bài bị Staff ẩn do vi phạm thì người dùng không tự khôi phục được. | Chốt |
 | BR-SOC-08 | Bài, bình luận đã xóa hoặc bị ẩn không xuất hiện trong trang "được nhắc tới" của người dùng hay Shop. | Chốt |
-| BR-SOC-09 | Người được nhắc tên tự gỡ nhắc tên của mình khỏi bài hoặc bình luận của người khác, như Facebook; bài vẫn giữ nguyên. | Chốt |
+| BR-SOC-09 | Người được nhắc tên tự gỡ nhắc tên của mình khỏi bài hoặc bình luận của người khác, như Facebook; bài vẫn giữ nguyên. Sau khi gỡ, tên vẫn hiện trong bài dạng chữ thường, không còn link tới trang cá nhân, và người đó không nhận thông báo từ bài hoặc bình luận ấy nữa. | Chốt |
 | BR-SOC-10 | Bảng tin có hai tab: "Tất cả" (mọi bài, mới nhất trước; mặc định, Guest chỉ có tab này) và "Đang theo dõi" (bài của người và Shop mình follow cùng bài của mình). | Chốt |
 | BR-SOC-11 | Bình luận xóa được bởi tác giả bình luận và chủ bài (với bình luận trên bài của mình); xóa mềm. Bình luận chỉ hai cấp; bình luận gốc đã xóa mà còn trả lời thì hiện dòng "Bình luận đã bị xóa". | Chốt |
 | BR-SOC-12 | Bài và bình luận của tài khoản bị khóa có thời hạn vẫn hiện; của tài khoản bị ban vĩnh viễn hoặc tự khóa (BR-ACC-07) thì ẩn khỏi mọi danh sách. | Chốt |
 | BR-SOC-13 | Tác giả bài gốc nhận thông báo khi bài được chia sẻ lại. Bài gốc bị xóa hoặc bị ẩn thì bài chia sẻ lại vẫn hiện, phần bài gốc ghi "Bài viết không còn". | Chốt |
 | BR-SOC-14 | Các loại reaction ban đầu: Thích, Yêu thích, Ngon, Muốn thử, Haha. Admin quản lý danh sách này. | Chốt |
 | BR-SOC-15 | Shop chỉ đăng được bài shop\_intro (giới thiệu quán của mình) và repost; không đăng review hay recommend, kể cả về quán khác, để tránh quảng cáo cạnh tranh và chê đối thủ. | Chốt |
+| BR-SOC-16 | Ảnh bài đăng do người dùng tải lên kho ảnh riêng của Lovespot, không nhận đường dẫn ảnh từ trang khác. Định dạng và dung lượng như ảnh quán (JPG, PNG hoặc WebP, tối đa 5 MB mỗi ảnh, BR-PLC-24); người đăng chịu trách nhiệm về quyền sử dụng ảnh. Bài bị xóa hẳn thì ảnh của bài cũng bị xóa khỏi kho. | Chốt |
 
 ## AI gợi ý và gói dịch vụ
 
@@ -296,7 +297,7 @@ Còn 13 điểm cần quyết trước khi viết SRS, cùng với việc duyệ
 - [ ] Đã bỏ qua một hồ sơ thì có được thích lại không.
 - [x] Quy trình hủy kết nối chưa được bàn chi tiết.
 - [x] Tìm kiếm người dùng: ai được tìm, ai hiện trong kết quả, người bị chặn có hiện không.
-- [ ] Sau khi người được nhắc tên tự gỡ, tên trong bài còn hiện dạng chữ thường hay mất hẳn.
+- [x] Sau khi người được nhắc tên tự gỡ, tên trong bài còn hiện dạng chữ thường hay mất hẳn.
 - [ ] Chặn giữa người dùng và Shop: địa điểm của quán còn hiện trên bản đồ với người dùng không; đơn đặt chỗ đang có giữa hai bên xử lý thế nào.
 
 **Nhắn tin với Shop**

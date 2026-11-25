@@ -58,7 +58,7 @@ Người dùng đăng ký bằng email hoặc Google, Facebook, phải đủ 18 
 | UC-ACC-02 | Đăng nhập | Guest | Đăng nhập bằng email và mật khẩu, hoặc Google, Facebook | `deactivated` thì đăng nhập là mở lại; `suspended`, `banned` thì vào màn hình giới hạn | BR-ACC-08, BR-MOD-09 |
 | UC-ACC-03 | Quên mật khẩu | Guest | Nhập email hoặc số điện thoại → nhận mã xác nhận → đặt mật khẩu mới | Số điện thoại chỉ dùng được khi đã xác thực | BR-ACC-12 |
 | UC-ACC-04 | Cập nhật hồ sơ | Member, Shop | Sửa ảnh, giới thiệu, sở thích, giới tính muốn tìm; thêm và xác thực số điện thoại | Mọi thay đổi ghi nhật ký; mật khẩu cũ không lưu; quy định sửa ngày sinh, giới tính đang chờ duyệt (BR-ACC-11) | BR-ACC-10 |
-| UC-ACC-05 | Rút lại đồng ý | Member, Shop | Chọn rút đồng ý chính sách dữ liệu → hệ thống ghi thời điểm rút | Hệ quả sau khi rút chưa chốt (mục 15) | BR-ACC-02 |
+| UC-ACC-05 | Rút lại đồng ý | Member, Shop | Chọn rút đồng ý chính sách dữ liệu → hệ thống ghi thời điểm rút | Tài khoản bị chặn như chưa đồng ý: chỉ còn đồng ý lại hoặc xóa tài khoản; hồ sơ bị ẩn như tự khóa | BR-ACC-02, BR-ACC-17 |
 | UC-ACC-06 | Tự khóa tài khoản | Member, Shop | Chọn tự khóa → hệ thống kiểm tra điều kiện → nếu có đơn đặt chỗ sắp tới của mình thì người dùng đồng ý hủy hết → khóa | Chặn khi còn thanh toán `pending`; chặn tài khoản Shop còn đơn của khách sắp tới. Gói trả phí chạy tới hết hạn; hồ sơ, cuộc trò chuyện bị ẩn; Couple giữ nguyên, người kia thấy "tạm khóa" | BR-ACC-06, BR-ACC-07, BR-MAT-16 |
 | UC-ACC-07 | Xóa tài khoản | Member, Shop | Như UC-ACC-06 → ẩn danh hóa thông tin cá nhân, xóa mềm | Giữ giao dịch thanh toán; gói trả phí mất luôn; Couple tự kết thúc; nhật ký không bị xóa | BR-ACC-09, BR-MAT-16, BR-ADM-10 |
 
@@ -78,7 +78,7 @@ Có bốn quan hệ độc lập: match, Couple, kết nối, follow; chặn g�
 | UC-MAT-08 | Chấp nhận, từ chối kết nối | Member | Chấp nhận → kết nối `accepted`, hai người tự động follow nhau |  | BR-MAT-07, BR-MAT-09 |
 | UC-MAT-09 | Hủy kết nối | Member | Chọn hủy → kết nối `removed` | Người kia không được báo; follow giữ nguyên; kết nối lại bằng lời mời mới | BR-MAT-21 |
 | UC-MAT-10 | Follow, bỏ follow | Member | Follow người dùng hoặc trang Shop, không cần đồng ý |  | BR-MAT-08 |
-| UC-MAT-11 | Chặn, bỏ chặn | Member, Shop | Chặn → hai bên không thấy nhau ở ghép đôi, hồ sơ, tìm kiếm; không nhắn tin, cả hai vẫn xem lịch sử; match, Couple, lời mời đang chờ, kết nối, follow bị gỡ; bài và bình luận ẩn hai chiều | Người bị chặn không được báo. Người dùng chặn được Shop và ngược lại; khi đó người dùng không đặt chỗ được. Bỏ chặn: không khôi phục gì, không hiện lại trong ghép đôi | BR-MAT-10, BR-MAT-11, BR-MAT-23, BR-MAT-24 |
+| UC-MAT-11 | Chặn, bỏ chặn | Member, Shop | Chặn → hai bên không thấy nhau ở ghép đôi, hồ sơ, tìm kiếm; không nhắn tin, cả hai vẫn xem lịch sử; match, Couple, lời mời đang chờ, kết nối, follow bị gỡ; bài và bình luận ẩn hai chiều | Người bị chặn không được báo. Người dùng chặn được Shop và ngược lại; khi đó người dùng không đặt chỗ được, đơn chưa tới giờ tự hủy và địa điểm của Shop bị ẩn với người dùng (bản đồ, tìm kiếm, gợi ý AI). Bỏ chặn: không khôi phục gì, không hiện lại trong ghép đôi | BR-MAT-10, BR-MAT-11, BR-MAT-23, BR-MAT-24, BR-MAT-29 |
 | UC-MAT-12 | Tìm kiếm người dùng | Member | Tìm bằng tên, quét mã QR hoặc mở link hồ sơ | Người đã chặn nhau không tìm thấy nhau | BR-MAT-25 |
 
 ## 5. Use case nhóm 3 – Nhắn tin
@@ -120,7 +120,7 @@ Bài đăng hiển thị ngay, không cần duyệt trước; chỉ bài `review
 | Mã | Use case | Actor | Luồng chính | Ràng buộc, ngoại lệ | Quy tắc |
 | --- | --- | --- | --- | --- | --- |
 | UC-SOC-01 | Xem bài đăng | Guest | Xem bảng tin, bài của một người, trang Shop, bài về một địa điểm | Không hiện bài `hidden`, bài đã xóa, bài của người đã chặn nhau | BR-ACC-01, BR-MAT-11 |
-| UC-SOC-02 | Đăng bài | Member | Chọn loại `review` (kèm sao) hoặc `recommend` → gắn địa điểm, ảnh, nội dung → đăng, hiển thị ngay | Yêu cầu xác thực số điện thoại trước khi đăng lần đầu chưa chốt | BR-SOC-01, BR-SOC-02 |
+| UC-SOC-02 | Đăng bài | Member | Chọn loại `review` (kèm sao) hoặc `recommend` → gắn địa điểm, tải ảnh lên, nội dung → đăng, hiển thị ngay | Ảnh tải lên kho riêng, không nhận URL ngoài; yêu cầu xác thực số điện thoại trước khi đăng lần đầu chưa chốt (giai đoạn này chưa bắt buộc vì chưa có nhà cung cấp SMS) | BR-SOC-01, BR-SOC-02, BR-SOC-16 |
 | UC-SOC-03 | Shop đăng bài giới thiệu | Shop | Đăng bài `shop_intro` dưới danh nghĩa quán | Không chấm sao quán của mình | BR-PLC-06, BR-SOC-02 |
 | UC-SOC-04 | Sửa, xóa bài | Member, Shop | Sửa nội dung; xóa → bài vào thùng rác (xóa mềm) | Thông báo khi sửa bài chỉ gửi cho người mới được nhắc tên đang chờ duyệt (BR-SOC-06) | BR-SOC-07 |
 | UC-SOC-05 | Khôi phục bài từ thùng rác | Member, Shop | Mở thùng rác → khôi phục bài trong thời hạn | Bài bị Staff ẩn do vi phạm thì không tự khôi phục được; thời hạn là tham số | BR-SOC-07, BR-ADM-08 |
@@ -129,7 +129,7 @@ Bài đăng hiển thị ngay, không cần duyệt trước; chỉ bài `review
 | UC-SOC-08 | Repost | Member | Chia sẻ lại bài kèm lời bình riêng |  | BR-SOC-04 |
 | UC-SOC-09 | Lưu bài | Member | Lưu hoặc bỏ lưu bài |  | BR-SOC-04 |
 | UC-SOC-10 | Nhắc tên | Member, Shop | Gõ @ chọn người dùng hoặc quán trong bài, bình luận → người được nhắc nhận thông báo | Chỉ nhắc được quán đã có Shop | BR-SOC-05 |
-| UC-SOC-11 | Gỡ nhắc tên | Member, Shop | Người được nhắc chọn gỡ tên mình khỏi bài hoặc bình luận của người khác | Bài giữ nguyên; tên còn hiện dạng chữ thường hay mất hẳn chưa chốt | BR-SOC-09 |
+| UC-SOC-11 | Gỡ nhắc tên | Member, Shop | Người được nhắc chọn gỡ tên mình khỏi bài hoặc bình luận của người khác | Bài giữ nguyên; tên còn hiện dạng chữ thường, bỏ link, người đó không nhận thông báo từ bài nữa | BR-SOC-09 |
 
 ## 8. Use case nhóm 6 – AI và gói dịch vụ
 
@@ -252,11 +252,7 @@ Các điểm dưới đây chưa chốt; chốt điểm nào thì ghi vào Busin
 **Nghiệp vụ**
 
 - [ ] Có bắt buộc xác thực số điện thoại trước khi đăng bài, bình luận lần đầu theo Nghị định 147/2024 không.
-- [ ] Người dùng rút lại đồng ý chính sách dữ liệu thì tài khoản bị ảnh hưởng thế nào.
-- [ ] Chặn giữa người dùng và Shop: địa điểm của quán còn hiện trên bản đồ không; đơn đặt chỗ đang có xử lý thế nào.
-- [ ] Sau khi gỡ nhắc tên, tên trong bài còn hiện dạng chữ thường hay mất hẳn.
 - [ ] Luồng Admin cấu hình gói và luồng nạp dữ liệu địa điểm; danh sách trường của bộ dữ liệu quán.
-- [ ] Danh sách chỉ số thống kê cho Admin.
 - [ ] Giá trị các tham số ở mục 12.
 - [ ] Năm quy tắc đang chờ duyệt: BR-ACC-11, BR-MSG-07, BR-SOC-06, BR-SOC-08, BR-MOD-12.
 
