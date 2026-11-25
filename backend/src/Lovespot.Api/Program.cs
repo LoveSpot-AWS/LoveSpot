@@ -34,8 +34,8 @@ builder.Services.AddSingleton<Lovespot.Business.Notifications.IRealtimePusher, S
 // Việc định kỳ.
 builder.Services.AddHostedService<ScheduledJobsService>();
 
-// CORS cho web người dùng và web quản trị.
-var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+// CORS cho web người dùng và web quản trị: Cors:AllowedOrigins gộp với Cors:PublicOrigins (PUBLIC_ORIGINS), xem Auth/CorsOrigins.cs.
+var allowedOrigins = CorsOrigins.Read(builder.Configuration);
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(allowedOrigins)
     .AllowAnyHeader()
