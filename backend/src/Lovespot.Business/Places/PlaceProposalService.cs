@@ -27,6 +27,7 @@ public sealed record RejectRequest(string Reason);
 
 /// <param name="Source">"user" (Member đề xuất) hoặc "shop" (Shop đề xuất).</param>
 /// <param name="Status">"pending", "active", "rejected" hoặc "hidden".</param>
+/// <param name="ProposerName">Họ tên người đề xuất (hàng đợi duyệt của Staff); null khi tài khoản không còn.</param>
 public sealed record PlaceProposalDto(
     Guid Id,
     string Name,
@@ -39,7 +40,8 @@ public sealed record PlaceProposalDto(
     string Status,
     string? RejectReason,
     Guid? CreatedBy,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    string? ProposerName = null);
 
 public sealed class ProposePlaceRequestValidator : AbstractValidator<ProposePlaceRequest>
 {
@@ -89,6 +91,7 @@ public interface IPlaceProposalService
 /// </summary>
 public sealed class PlaceProposalService(
     IPlaceRepository places,
+    IUserRepository users,
     ICurrentUser currentUser,
     INotifier notifier,
     IUnitOfWork unitOfWork,
@@ -159,7 +162,9 @@ public sealed class PlaceProposalService(
     {
         await pageValidator.ValidateAndThrowAsync(page, ct);
         var rows = await places.GetProposalsAsync(PlaceStatus.Pending, page.Skip, page.Take, ct);
-        return page.ToResult(rows, ToDto);
+        var ids = rows.Where(r => r.CreatedBy is not null).Select(r => r.CreatedBy!.Value).Distinct().ToList();
+        var names = ids.Count == 0 ? [] : (await users.GetManyAsync(ids, ct)).ToDictionary(u => u.Id, u => u.FullName);
+        return page.ToResult(rows, p => ToDto(p) with { ProposerName = p.CreatedBy is { } by ? names.GetValueOrDefault(by) : null });
     }
 
     public async Task<PlaceProposalDto> ApproveAsync(Guid placeId, CancellationToken ct)
