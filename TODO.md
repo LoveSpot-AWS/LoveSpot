@@ -48,6 +48,11 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
     hiện).
   - [ ] Duyệt quán đề xuất (UC-PLC-05) trên web quản trị: API đã có, màn Địa điểm mới có quản lý ảnh.
 
+- [ ] Staging qua CloudFront (`feature/staging-cloudfront`, `docs/deploy-staging.md` mục 14): code xong (CORS nhiều origin
+  `PUBLIC_ORIGINS`, Caddy tin `X-Forwarded-For` từ dải CloudFront `TRUSTED_PROXY_RANGES`, smoke test hai địa chỉ). Chủ dự án tự làm
+  phần AWS: distribution, CORS bucket ảnh, biến `.env.staging`, biến GitHub `STAGING_CLOUDFRONT_URL`. Dải IP CloudFront đổi theo thời
+  gian: cập nhật `TRUSTED_PROXY_RANGES` định kỳ (chưa tự động).
+
 ## AI trong backend (module AiPlans)
 
 AI là service FastAPI riêng `AI_service` (quyết định 17/11/2026, thay quyết định 15/11): AiPlans kiểm giới hạn tốc độ (BR-AI-02, 20/11/2026), lấy ứng viên, gọi

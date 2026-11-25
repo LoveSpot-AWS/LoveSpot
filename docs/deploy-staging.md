@@ -5,7 +5,7 @@ Staging chạy toàn bộ trên một máy EC2 (đang chạy: https://18.138.17.
 Gắn Cognito thật ngay sau lần staging đầu (tài liệu kiến trúc, mục 7).
 
 > **Từ 23/11/2026 staging chạy thật** (mục 12): tắt Demo, đăng nhập Cognito, thêm `ai-service` (AI_service + OpenRouter), dữ liệu
-> quán v5 đầy đủ. Web quản trị ở `/admin` và kho ảnh quán S3 + CloudFront: mục 13. Các mục 3, 4, 9 dưới đây mô tả lần dựng đầu ở chế độ Demo; biến môi trường hiện hành theo `.env.staging.example`
+> quán v5 đầy đủ. Web quản trị ở `/admin` và kho ảnh quán S3 + CloudFront: mục 13. Chạy staging qua tên miền CloudFront, song song địa chỉ sslip.io cũ: mục 14. Các mục 3, 4, 9 dưới đây mô tả lần dựng đầu ở chế độ Demo; biến môi trường hiện hành theo `.env.staging.example`
 > và mục 12.
 
 ```text
@@ -1048,3 +1048,233 @@ Trên trình duyệt:
 | Ảnh trên web lỗi 403 | Bucket policy (bước 2) phải có đúng ARN distribution; `MEDIA_BASE_URL` đúng domain CloudFront |
 | `/admin` trả 502 | `dc ps admin`, `dc logs --tail 50 admin` |
 | Caddy `Restarting` sau deploy | Caddyfile lỗi: `git checkout <SHA trước> -- deploy/Caddyfile && dc restart caddy`, báo nhóm |
+
+## 14. Staging qua CloudFront (25/11/2026)
+
+Mục tiêu: người dùng mở staging qua tên miền mặc định của CloudFront (`https://dxxxx.cloudfront.net`), **không mua tên miền, không
+dùng ACM**, đồng thời địa chỉ cũ `https://18.138.17.19.sslip.io` vẫn chạy như trước để quay về ngay nếu có lỗi.
+
+```text
+Trình duyệt ──https://dxxxx.cloudfront.net──► CloudFront ──HTTPS (SNI, Host = 18.138.17.19.sslip.io)──► Caddy ──► web, admin, api
+Trình duyệt ──https://18.138.17.19.sslip.io──────────────────────────────────────────────────────────► Caddy (như cũ)
+```
+
+**Vì sao Caddy không đổi host:** CloudFront gọi về origin bằng tên `18.138.17.19.sslip.io` (chứng chỉ Let's Encrypt của Caddy khớp
+tên này) và **không** chuyển tiếp header `Host` của người xem (policy `AllViewerExceptHostHeader`). Caddy vẫn chỉ có một site
+`{$SITE_ADDRESS}`. Web, web quản trị gọi API bằng đường dẫn tương đối, CSP dùng `'self'`, nên chạy đúng ở cả hai địa chỉ.
+
+### Khảo sát: chỗ phụ thuộc địa chỉ staging
+
+| Chỗ | Hiện trạng | Việc cho CloudFront |
+| --- | --- | --- |
+| CORS của API | `Cors__AllowedOrigins__0: ${PUBLIC_URL}` (một origin) | Thêm `PUBLIC_ORIGINS` (danh sách, `Cors__PublicOrigins`), API gộp với `PUBLIC_URL` (`Auth/CorsOrigins.cs`). Web gọi API cùng origin nên thực tế không cần CORS; danh sách để đúng khi có trang gọi chéo |
+| Web, web quản trị | Gọi `/api`, `/hubs` bằng đường dẫn tương đối; không có biến build trỏ địa chỉ tuyệt đối | Không đổi |
+| Cognito (web, admin) | Amplify đăng nhập SRP (`loginWith: { email: true }`), **không** dùng Hosted UI, không có callback, logout URL | **Không đổi gì trên Cognito** |
+| Link chính sách | Tham số `accounts.policy_url` = `https://18.138.17.19.sslip.io/#chinh-sach` (dữ liệu, không phải code) | Vẫn mở được từ CloudFront (chuyển sang địa chỉ cũ). Muốn giữ trên CloudFront thì Admin đổi tham số (bước 6) |
+| Caddyfile | Một site `{$SITE_ADDRESS}`; tin `X-Forwarded-For` của ai thì không có (Caddy dùng IP máy kết nối) | Giữ một site. Thêm `trusted_proxies` cho dải IP CloudFront (`TRUSTED_PROXY_RANGES`) để Guest qua CloudFront vẫn tính theo IP thật (BR-AI-19) |
+| `docker-compose.staging.yml` | `PUBLIC_URL`, `SITE_ADDRESS` | Thêm `Cors__PublicOrigins` (api), `TRUSTED_PROXY_RANGES` (caddy), đều tùy chọn |
+| Script deploy SSM | Kiểm sức khỏe trong máy (`docker compose`), không dùng địa chỉ | Không đổi. Biến mới để dạng `# TÊN=` trong `.env.staging.example` nên deploy không đòi |
+| Smoke test sau deploy | `vars.STAGING_URL` | Kiểm thêm `vars.STAGING_CLOUDFRONT_URL` (bỏ qua khi chưa đặt); mỗi địa chỉ kiểm `/health`, `/api/packages`, `/`, `/admin/` |
+| CORS bucket `lovespot-staging-media-762948750428` | `AllowedOrigins` = `https://18.138.17.19.sslip.io` | Thêm origin CloudFront (bước 3): web quản trị mở từ CloudFront PUT ảnh thẳng lên S3 với `Origin` là tên CloudFront |
+| Presigned PUT ảnh | URL ký trỏ thẳng bucket (`https://<bucket>.s3.ap-southeast-1.amazonaws.com`), không chứa địa chỉ trang | Không đổi; chỉ cần CORS bucket |
+| API dựng URL tuyệt đối | Không có (không đọc `Request.Host`; ảnh ghép `MEDIA_BASE_URL`; chưa gửi email có link) | Không cần `X-Forwarded-Host`. API chỉ tin `X-Forwarded-For`, `X-Forwarded-Proto` từ Caddy (`ForwardedHeaders__KnownProxies__0`) như cũ |
+
+### Thứ tự
+
+| Bước | Ở đâu | Việc | Khi nào |
+| --- | --- | --- | --- |
+| 1 | EC2 | Kiểm cú pháp Caddyfile của nhánh | Trước khi merge |
+| 2 | CloudShell | Tạo CloudFront distribution cho trang | Trước hoặc sau khi merge |
+| 3 | CloudShell | CORS bucket ảnh thêm origin CloudFront | Sau bước 2 |
+| 4 | EC2 | `.env.staging`: `PUBLIC_ORIGINS`, `TRUSTED_PROXY_RANGES` | Sau bước 2 |
+| 5 | GitHub | Merge PR; biến `STAGING_CLOUDFRONT_URL` | |
+| 6 | Trình duyệt | Kiểm cả hai địa chỉ | Sau deploy |
+
+### Bước 1. Kiểm cú pháp Caddyfile (EC2, trước khi merge)
+
+Lần deploy này compose thêm biến `TRUSTED_PROXY_RANGES` cho `caddy` nên container caddy **được tạo lại và đọc Caddyfile mới ngay**.
+Caddyfile mới dùng `trusted_proxies_strict` (Caddy 2.8 trở lên; image `caddy:2` hiện là bản 2.x mới nhất):
+
+```bash
+cd ~/lovespot
+git fetch -q origin feature/staging-cloudfront
+git show origin/feature/staging-cloudfront:deploy/Caddyfile > /tmp/Caddyfile.new
+docker run --rm -e SITE_ADDRESS=:80 -e TRUSTED_PROXY_RANGES=127.0.0.1/32 -e MEDIA_BASE_URL=https://example.cloudfront.net \
+  -e MEDIA_UPLOAD_ORIGIN=https://example.s3.ap-southeast-1.amazonaws.com \
+  -v /tmp/Caddyfile.new:/etc/caddy/Caddyfile:ro caddy:2 caddy validate --config /etc/caddy/Caddyfile   # "Valid configuration"
+rm /tmp/Caddyfile.new
+```
+
+Không báo "Valid configuration" thì **không merge**, gửi lại lỗi cho nhóm.
+
+### Bước 2. CloudFront distribution (CloudShell)
+
+Cấu hình đề xuất:
+
+| Mục | Giá trị |
+| --- | --- |
+| Origin | Custom origin `18.138.17.19.sslip.io`, **HTTPS only**, cổng 443, giao thức tối thiểu tới origin **TLSv1.2**, origin response timeout **60 giây** (AI gợi ý, tạo plan có thể tới 30 giây: `Ai:TimeoutSeconds`; mặc định 30 giây của CloudFront sẽ cắt ngang) |
+| Viewer | Redirect HTTP to HTTPS; chứng chỉ mặc định `*.cloudfront.net` (không ACM, không alternate domain name) |
+| Behavior `/api/*`, `/hubs/*`, `/admin/*`, `/health` | Cache policy **Managed-CachingDisabled**; origin request policy **Managed-AllViewerExceptHostHeader** (chuyển tiếp mọi header của người xem trừ `Host`, gồm `Authorization`, `Origin`; mọi query string, cookie); allowed methods **GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE**; nén bật. `/hubs/*` là SignalR: CloudFront hỗ trợ WebSocket sẵn, không cần cấu hình thêm |
+| Behavior mặc định `*` (web tĩnh) | Cache policy **Managed-CachingOptimized** (theo `Cache-Control` của nginx: file có mã băm `public, immutable` 30 ngày, `index.html` `no-cache`); không origin request policy; GET, HEAD; nén bật |
+| Price class | `PriceClass_200` (có châu Á) |
+
+`/admin/*` không cache để bản build mới của web quản trị có hiệu lực ngay (file nhỏ, ít người dùng). `/health` không cache để smoke
+test thấy trạng thái thật.
+
+Kiểm ID của managed policy (ID cố định của AWS, nên đối chiếu trước khi dùng):
+
+```bash
+aws cloudfront list-cache-policies --type managed \
+  --query "CachePolicyList.Items[?CachePolicy.CachePolicyConfig.Name=='Managed-CachingDisabled' || CachePolicy.CachePolicyConfig.Name=='Managed-CachingOptimized'].[CachePolicy.CachePolicyConfig.Name,CachePolicy.Id]" --output table
+aws cloudfront list-origin-request-policies --type managed \
+  --query "OriginRequestPolicyList.Items[?OriginRequestPolicy.OriginRequestPolicyConfig.Name=='Managed-AllViewerExceptHostHeader'].[OriginRequestPolicy.OriginRequestPolicyConfig.Name,OriginRequestPolicy.Id]" --output table
+# Mong đợi: CachingDisabled 4135ea2d-6df8-44a3-9df3-4b5a84be39ad, CachingOptimized 658327ea-f89d-4fab-a63d-7e88639e58f6,
+#           AllViewerExceptHostHeader b689b0a8-53d0-40ab-baf2-68738e2966ac. Khác thì sửa trong file bên dưới.
+```
+
+Tạo distribution:
+
+```bash
+export AWS_REGION=ap-southeast-1
+ORIGIN_HOST=18.138.17.19.sslip.io
+NOCACHE=4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+OPTIMIZED=658327ea-f89d-4fab-a63d-7e88639e58f6
+ALLVIEWER=b689b0a8-53d0-40ab-baf2-68738e2966ac
+dyn() { cat <<EOF
+{"PathPattern":"$1","TargetOriginId":"staging","ViewerProtocolPolicy":"redirect-to-https","Compress":true,
+ "AllowedMethods":{"Quantity":7,"Items":["GET","HEAD","OPTIONS","PUT","POST","PATCH","DELETE"],
+   "CachedMethods":{"Quantity":2,"Items":["GET","HEAD"]}},
+ "CachePolicyId":"$NOCACHE","OriginRequestPolicyId":"$ALLVIEWER"}
+EOF
+}
+cat > /tmp/cf-staging.json <<EOF
+{
+  "CallerReference": "lovespot-staging-$(date +%s)",
+  "Comment": "Lovespot staging qua CloudFront (docs/deploy-staging.md muc 14)",
+  "Enabled": true,
+  "PriceClass": "PriceClass_200",
+  "HttpVersion": "http2and3",
+  "Origins": {"Quantity": 1, "Items": [{
+    "Id": "staging", "DomainName": "$ORIGIN_HOST",
+    "CustomOriginConfig": {"HTTPPort": 80, "HTTPSPort": 443, "OriginProtocolPolicy": "https-only",
+      "OriginSslProtocols": {"Quantity": 1, "Items": ["TLSv1.2"]},
+      "OriginReadTimeout": 60, "OriginKeepaliveTimeout": 5}}]},
+  "DefaultCacheBehavior": {"TargetOriginId": "staging", "ViewerProtocolPolicy": "redirect-to-https", "Compress": true,
+    "AllowedMethods": {"Quantity": 2, "Items": ["GET","HEAD"], "CachedMethods": {"Quantity": 2, "Items": ["GET","HEAD"]}},
+    "CachePolicyId": "$OPTIMIZED"},
+  "CacheBehaviors": {"Quantity": 4, "Items": [$(dyn '/api/*'), $(dyn '/hubs/*'), $(dyn '/admin/*'), $(dyn '/health')]}
+}
+EOF
+aws cloudfront create-distribution --distribution-config file:///tmp/cf-staging.json \
+  --query 'Distribution.[Id,DomainName,Status]' --output table
+```
+
+Ghi lại `DomainName` (dạng `dxxxx.cloudfront.net`; **không ghi vào code**). Đợi `Status` thành `Deployed` (khoảng 5–10 phút):
+
+```bash
+CF_ID=<Id ở trên>
+aws cloudfront get-distribution --id "$CF_ID" --query 'Distribution.Status' --output text
+CF=https://$(aws cloudfront get-distribution --id "$CF_ID" --query 'Distribution.DomainName' --output text); echo "$CF"
+curl -fsS "$CF/health"                                   # Healthy
+curl -s -o /dev/null -w '%{http_code}\n' "$CF/admin/"    # 200
+```
+
+### Bước 3. CORS của bucket ảnh (CloudShell)
+
+Web quản trị mở từ CloudFront PUT ảnh thẳng lên S3; trình duyệt gửi `Origin: https://dxxxx.cloudfront.net`. Thêm origin này, giữ
+origin cũ (cấu hình CORS thay toàn bộ, nên ghi đủ cả hai):
+
+```bash
+B=lovespot-staging-media-762948750428
+OLD=https://18.138.17.19.sslip.io
+aws s3api get-bucket-cors --bucket "$B"          # xem cấu hình hiện tại trước khi thay
+cat > /tmp/cors.json <<EOF
+{"CORSRules":[{"AllowedOrigins":["$OLD","$CF"],"AllowedMethods":["PUT","GET"],"AllowedHeaders":["content-type"],"ExposeHeaders":["ETag"],"MaxAgeSeconds":3000}]}
+EOF
+aws s3api put-bucket-cors --bucket "$B" --cors-configuration file:///tmp/cors.json
+aws s3api get-bucket-cors --bucket "$B" --query 'CORSRules[0].AllowedOrigins'
+```
+
+**Cognito: không cần đổi gì** (web, web quản trị đăng nhập bằng SRP, không có Hosted UI, callback, logout URL).
+
+### Bước 4. Biến môi trường trên EC2
+
+```bash
+cd ~/lovespot
+# Dải IP CloudFront gọi về origin (AWS công bố; đổi theo thời gian, nên cập nhật lại khi Guest báo lượt AI bị chặn bất thường).
+RANGES=$(curl -fsS https://ip-ranges.amazonaws.com/ip-ranges.json \
+  | python3 -c 'import json,sys; print(" ".join(p["ip_prefix"] for p in json.load(sys.stdin)["prefixes"] if p["service"]=="CLOUDFRONT_ORIGIN_FACING"))')
+echo "$RANGES" | wc -w                                   # vài chục dải
+CF=https://<dxxxx.cloudfront.net ở bước 2>
+OLD=$(grep -E '^PUBLIC_URL=' .env.staging | cut -d= -f2)
+sed -i -e '/^PUBLIC_ORIGINS=/d' -e '/^TRUSTED_PROXY_RANGES=/d' .env.staging
+printf 'PUBLIC_ORIGINS=%s,%s\nTRUSTED_PROXY_RANGES=%s\n' "$OLD" "$CF" "$RANGES" >> .env.staging
+grep -E '^(PUBLIC_URL|PUBLIC_ORIGINS)=' .env.staging     # không in TRUSTED_PROXY_RANGES dài; không có khóa nào ở đây
+```
+
+Biến thêm vào `.env.staging`:
+
+| Biến | Giá trị | Bắt buộc |
+| --- | --- | --- |
+| `PUBLIC_ORIGINS` | `https://18.138.17.19.sslip.io,https://dxxxx.cloudfront.net` | Không (trống thì CORS chỉ có `PUBLIC_URL`) |
+| `TRUSTED_PROXY_RANGES` | Các dải `CLOUDFRONT_ORIGIN_FACING`, cách nhau dấu cách | Không (trống thì Guest qua CloudFront bị tính theo IP máy biên CloudFront, giới hạn tốc độ AI dùng chung) |
+
+Giữ nguyên `SITE_ADDRESS`, `PUBLIC_URL`. Không đặt biến trước khi merge cũng được: deploy không đòi hai biến này. Nếu đặt sau khi đã
+deploy: `dc up -d api caddy` để tạo lại hai container với biến mới.
+
+**Vì sao chỉ tin dải CloudFront:** Caddy lấy IP người xem từ `X-Forwarded-For` **chỉ khi** kết nối đến từ dải đã khai báo, đọc từ phải
+sang trái (`trusted_proxies_strict`), rồi gửi đúng một IP sang API; API chỉ tin header từ Caddy. Người gọi thẳng `18.138.17.19.sslip.io`
+tự chèn `X-Forwarded-For` thì bị bỏ qua như cũ.
+
+### Bước 5. Merge, biến GitHub
+
+Merge PR; **CI** xanh rồi **Deploy staging** xanh. Thêm biến repository (Settings → Secrets and variables → Actions → Variables):
+`STAGING_CLOUDFRONT_URL` = `https://dxxxx.cloudfront.net` (không dấu `/` cuối). Smoke test sau deploy kiểm cả `STAGING_URL` và
+`STAGING_CLOUDFRONT_URL`; chưa đặt thì bỏ qua địa chỉ CloudFront.
+
+### Bước 6. Kiểm cả hai địa chỉ
+
+Với **mỗi** địa chỉ (`https://18.138.17.19.sslip.io` và `https://dxxxx.cloudfront.net`), cửa sổ ẩn danh:
+
+- Trang chủ, `#places`, chi tiết quán (ảnh qua CloudFront của kho ảnh) hiện bình thường; Console không có lỗi CSP mới.
+- Đăng nhập Cognito, vào `#profile`; đăng xuất.
+- AI gợi ý (Guest): trả kết quả; gọi nhanh hơn 5 lần mỗi phút thì bị chặn theo đúng IP của máy mình (máy khác vẫn gọi được).
+- `/admin`: đăng nhập Staff, mở Báo cáo; Admin tải một ảnh quán thử ở mục Địa điểm (PUT lên S3 qua CORS), rồi xóa.
+- Thông báo, nhắn tin (SignalR `/hubs`): mở hai tab, gửi tin, tab kia nhận ngay (khi màn nhắn tin có trên web).
+
+Link chính sách (`accounts.policy_url`) đang trỏ `https://18.138.17.19.sslip.io/#chinh-sach`, mở từ CloudFront vẫn được (sang địa chỉ
+cũ). Khi CloudFront đã là địa chỉ chính: Admin đổi tham số ở `/admin` → Gói và tham số → `accounts.policy_url`
+= `https://dxxxx.cloudfront.net/#chinh-sach` (bắt buộc lý do).
+
+### Quay về nếu lỗi
+
+Địa chỉ cũ không phụ thuộc CloudFront: người dùng mở lại `https://18.138.17.19.sslip.io` là dùng được ngay. Sau đó:
+
+1. Tắt distribution (không xóa, bật lại được):
+
+   ```bash
+   aws cloudfront get-distribution-config --id "$CF_ID" > /tmp/cf.json
+   ETAG=$(python3 -c 'import json;print(json.load(open("/tmp/cf.json"))["ETag"])')
+   python3 -c 'import json;d=json.load(open("/tmp/cf.json"))["DistributionConfig"];d["Enabled"]=False;json.dump(d,open("/tmp/cf-off.json","w"))'
+   aws cloudfront update-distribution --id "$CF_ID" --if-match "$ETAG" --distribution-config file:///tmp/cf-off.json \
+     --query 'Distribution.Status' --output text
+   ```
+
+2. Xóa biến GitHub `STAGING_CLOUDFRONT_URL` (smoke test thôi kiểm CloudFront).
+3. Không bắt buộc: bỏ `PUBLIC_ORIGINS`, `TRUSTED_PROXY_RANGES` khỏi `.env.staging` rồi `dc up -d api caddy`; để nguyên cũng không ảnh
+   hưởng địa chỉ cũ. CORS bucket có thêm origin CloudFront cũng vô hại.
+4. Lỗi do Caddyfile mới (Caddy `Restarting`): `git checkout <SHA trước> -- deploy/Caddyfile && dc restart caddy` (như mục 13), báo nhóm.
+
+### Xử lý sự cố
+
+| Hiện tượng | Kiểm tra |
+| --- | --- |
+| CloudFront trả 502 | Origin phải là `18.138.17.19.sslip.io`, HTTPS only, TLSv1.2; `curl -fsS https://18.138.17.19.sslip.io/health` từ ngoài |
+| CloudFront trả 504 khi gọi AI | `OriginReadTimeout` chưa phải 60 giây |
+| Đăng nhập xong, API qua CloudFront trả 401 | Behavior `/api/*` phải dùng `Managed-AllViewerExceptHostHeader` (chuyển tiếp `Authorization`) và `Managed-CachingDisabled` |
+| Caddy trả 404 hoặc lỗi chứng chỉ qua CloudFront | Origin request policy không được chuyển tiếp `Host` của người xem (đừng dùng `Managed-AllViewer`) |
+| Web cũ sau deploy qua CloudFront | `index.html` có `no-cache`; vẫn cũ thì `aws cloudfront create-invalidation --distribution-id "$CF_ID" --paths '/' '/index.html'` |
+| Tải ảnh từ CloudFront lỗi CORS | Bước 3: `AllowedOrigins` có đúng `https://dxxxx.cloudfront.net` (không dấu `/` cuối) |
+| Guest qua CloudFront bị chặn AI dù gọi ít | `TRUSTED_PROXY_RANGES` trống hoặc cũ: làm lại bước 4, `dc up -d caddy` |
+| API không khởi động, log `CORS origin không hợp lệ` | `PUBLIC_ORIGINS` có giá trị có đường dẫn hoặc dấu `/` cuối |
