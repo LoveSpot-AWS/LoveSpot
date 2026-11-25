@@ -198,12 +198,26 @@ jobs:
     needs: deploy
     runs-on: ubuntu-latest
     steps:
-      - name: /health và /api/packages
+      # Kiểm cả địa chỉ gốc (STAGING_URL, sslip.io) và địa chỉ CloudFront (STAGING_CLOUDFRONT_URL, docs/deploy-staging.md mục 14);
+      # biến CloudFront chưa đặt thì bỏ qua. Mỗi địa chỉ: /health, /api/packages, trang web và web quản trị trả 200.
+      - name: /health, /api/packages, web, web quản trị (cả hai địa chỉ)
         env:
           URL: ${{ vars.STAGING_URL }}
+          CLOUDFRONT_URL: ${{ vars.STAGING_CLOUDFRONT_URL }}
         run: |
           set -euo pipefail
-          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "$URL/health" | tee /dev/stderr | grep -q Healthy
-          code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/packages")
-          [ "$code" = 200 ] || { echo "::error::/api/packages trả $code"; exit 1; }
-          echo "Smoke test OK: $URL" >> "$GITHUB_STEP_SUMMARY"
+          check() {
+            local base="${1%/}" code path
+            curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "$base/health" | tee /dev/stderr | grep -q Healthy
+            for path in /api/packages / /admin/; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' "$base$path")
+              [ "$code" = 200 ] || { echo "::error::$base$path trả $code"; exit 1; }
+            done
+            echo "Smoke test OK: $base" >> "$GITHUB_STEP_SUMMARY"
+          }
+          check "$URL"
+          if [ -n "$CLOUDFRONT_URL" ]; then
+            check "$CLOUDFRONT_URL"
+          else
+            echo "Bỏ qua CloudFront: chưa đặt biến STAGING_CLOUDFRONT_URL" >> "$GITHUB_STEP_SUMMARY"
+          fi

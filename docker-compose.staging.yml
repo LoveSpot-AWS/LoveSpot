@@ -77,6 +77,8 @@ services:
       # Chỉ tin X-Forwarded-For từ Caddy (IP cố định bên dưới); header do người ngoài tự gửi bị bỏ qua.
       ForwardedHeaders__KnownProxies__0: 172.30.0.10
       Cors__AllowedOrigins__0: ${PUBLIC_URL}
+      # Thêm các địa chỉ khác của cùng staging, ví dụ CloudFront (phân cách dấu phẩy; mục 14). Trống thì chỉ PUBLIC_URL.
+      Cors__PublicOrigins: ${PUBLIC_ORIGINS:-}
       # Kho ảnh quán (BR-PLC-24, docs/deploy-staging.md mục 13): S3 riêng tư, credential từ role của máy (chỉ PutObject,
       # GetObject, DeleteObject trên places/*); người xem đọc ảnh qua CloudFront (MEDIA_BASE_URL).
       Media__Storage: S3
@@ -162,6 +164,8 @@ services:
         ipv4_address: 172.30.0.10
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      # Dải IP của CloudFront mà Caddy tin X-Forwarded-For (mục 14). Mặc định 127.0.0.1/32: không có proxy nào phía trước.
+      TRUSTED_PROXY_RANGES: ${TRUSTED_PROXY_RANGES:-127.0.0.1/32}
       # CSP (deploy/Caddyfile): ảnh quán qua CloudFront, web quản trị PUT ảnh thẳng lên bucket.
       MEDIA_BASE_URL: ${MEDIA_BASE_URL:?Đặt MEDIA_BASE_URL}
       MEDIA_UPLOAD_ORIGIN: https://${MEDIA_BUCKET:?Đặt MEDIA_BUCKET}.s3.${MEDIA_REGION:?Đặt MEDIA_REGION}.amazonaws.com

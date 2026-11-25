@@ -2,15 +2,34 @@
 # SITE_ADDRESS:
 #   - Có domain hoặc dùng <ip>.sslip.io: Caddy tự lấy và gia hạn chứng chỉ HTTPS (Let's Encrypt), cần mở cổng 80 và 443.
 #   - Chỉ HTTP qua IP: đặt SITE_ADDRESS=:80.
+# Staging qua CloudFront (docs/deploy-staging.md mục 14): CloudFront gọi về đúng host SITE_ADDRESS qua HTTPS (không chuyển tiếp
+# header Host của người xem), nên Caddy vẫn chỉ phục vụ một site; người dùng mở được cả hai địa chỉ.
+
+# IP thật của người gọi (BR-AI-19). Mặc định Caddy coi máy kết nối tới là người gọi. Khi chạy sau CloudFront, chỉ tin
+# X-Forwarded-For từ dải IP của CloudFront (TRUSTED_PROXY_RANGES, compose đặt mặc định 127.0.0.1/32 là không tin ai), đọc từ phải
+# sang trái (trusted_proxies_strict) để giá trị người xem tự chèn vào đầu header không có tác dụng. {client_ip} là IP đã xác định;
+# Caddy gửi đúng một giá trị đó sang API (header_up bên dưới), API chỉ tin header từ Caddy (ForwardedHeaders__KnownProxies__0).
+{
+	servers {
+		trusted_proxies static {$TRUSTED_PROXY_RANGES}
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
+	}
+}
+
 {$SITE_ADDRESS} {
 	encode gzip zstd
 
 	# API và SignalR (WebSocket được Caddy chuyển tiếp tự động).
 	handle /api/* {
-		reverse_proxy api:8080
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 	handle /hubs/* {
-		reverse_proxy api:8080
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 	# /health của API, để kiểm tra từ bên ngoài.
 	handle /health {
