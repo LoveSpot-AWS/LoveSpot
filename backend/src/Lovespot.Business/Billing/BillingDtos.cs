@@ -39,10 +39,17 @@ public sealed record CheckoutRequest(int PackageId);
 /// <param name="Amount">Bỏ trống để dùng đúng số tiền của thanh toán; điền để thử trường hợp lệch số tiền.</param>
 public sealed record SimulatePaymentRequest(string? Result, int? Amount = null);
 
-public sealed record CreatePackageRequest(string? Name, int Price, int? DurationDays, int AiQuota);
+/// <param name="Reason">Bắt buộc (BR-ADM-15: mọi thao tác gói là chỉnh tham số vận hành), ghi vào audit_logs.reason.</param>
+public sealed record CreatePackageRequest(string? Name, int Price, int? DurationDays, int AiQuota, string? Reason);
 
 /// <summary>Trường null thì giữ nguyên. DurationDays = 0 để bỏ thời hạn (chỉ với gói giá 0).</summary>
-public sealed record UpdatePackageRequest(string? Name, int? Price, int? DurationDays, int? AiQuota);
+/// <param name="AiQuota">Số lượt AI: tạm không áp dụng (BR-AI-10); web quản trị ẩn ô này, cột vẫn giữ.</param>
+/// <param name="Reason">Bắt buộc (BR-ADM-15, UC-AI-06), ghi vào audit_logs.reason.</param>
+public sealed record UpdatePackageRequest(string? Name, int? Price, int? DurationDays, int? AiQuota, string? Reason);
+
+/// <summary>Ngừng bán hoặc bán lại gói (BR-AI-07).</summary>
+/// <param name="Reason">Bắt buộc (BR-ADM-15, UC-AI-06), ghi vào audit_logs.reason.</param>
+public sealed record SetPackageActiveRequest(string? Reason);
 
 public sealed record RefundRequest(string? Reason);
 
@@ -56,6 +63,7 @@ public sealed class CreatePackageRequestValidator : AbstractValidator<CreatePack
         RuleFor(x => x.Name).Must(n => n is not null && n.Trim().Length is >= 1 and <= 100).WithMessage("Tên gói từ 1 đến 100 ký tự.");
         RuleFor(x => x.Price).GreaterThanOrEqualTo(0);
         RuleFor(x => x.AiQuota).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.Reason).Must(r => !string.IsNullOrWhiteSpace(r)).WithMessage("Cần nhập lý do tạo gói.").MaximumLength(1000);
         RuleFor(x => x.DurationDays).GreaterThan(0).When(x => x.DurationDays is not null);
         // BR-AI-03: gói trả phí có thời hạn, hết hạn thì về gói Free.
         RuleFor(x => x.DurationDays).NotNull().When(x => x.Price > 0).WithMessage("Gói trả phí cần có số ngày hiệu lực.");
@@ -71,6 +79,7 @@ public sealed class UpdatePackageRequestValidator : AbstractValidator<UpdatePack
         RuleFor(x => x.Price).GreaterThanOrEqualTo(0).When(x => x.Price is not null);
         RuleFor(x => x.AiQuota).GreaterThanOrEqualTo(0).When(x => x.AiQuota is not null);
         RuleFor(x => x.DurationDays).GreaterThanOrEqualTo(0).When(x => x.DurationDays is not null);
+        RuleFor(x => x.Reason).Must(r => !string.IsNullOrWhiteSpace(r)).WithMessage("Cần nhập lý do sửa gói.").MaximumLength(1000);
     }
 }
 
@@ -100,4 +109,11 @@ public sealed class AdminPaymentsQueryValidator : AbstractValidator<AdminPayment
         RuleFor(x => x.Page).GreaterThanOrEqualTo(1);
         RuleFor(x => x.PageSize).InclusiveBetween(1, 50);
     }
+}
+
+public sealed class SetPackageActiveRequestValidator : AbstractValidator<SetPackageActiveRequest>
+{
+    /// <summary>BR-ADM-15, UC-AI-06: ngừng bán, bán lại gói bắt buộc lý do.</summary>
+    public SetPackageActiveRequestValidator() =>
+        RuleFor(x => x.Reason).Must(r => !string.IsNullOrWhiteSpace(r)).WithMessage("Cần nhập lý do.").MaximumLength(1000);
 }

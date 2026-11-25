@@ -18,7 +18,19 @@ public class PackageValidationTests
     [InlineData("Plus", 49000, 30, -1, false)]
     [InlineData("  ", 49000, 30, 10, false)]
     public void Create_package(string name, int price, int? days, int quota, bool valid) =>
-        Assert.Equal(valid, _validator.Validate(new CreatePackageRequest(name, price, days, quota)).IsValid);
+        Assert.Equal(valid, _validator.Validate(new CreatePackageRequest(name, price, days, quota, "Mở gói mới")).IsValid);
+
+    /// <summary>BR-ADM-15, UC-AI-06: tạo, sửa, ngừng bán, bán lại gói đều bắt buộc lý do.</summary>
+    [Theory]
+    [InlineData("Ra mắt gói", true)]
+    [InlineData("   ", false)]
+    [InlineData(null, false)]
+    public void BR_ADM_15_package_actions_require_reason(string? reason, bool valid)
+    {
+        Assert.Equal(valid, _validator.Validate(new CreatePackageRequest("Plus", 49000, 30, 0, reason)).IsValid);
+        Assert.Equal(valid, new UpdatePackageRequestValidator().Validate(new UpdatePackageRequest(null, 59000, null, null, reason)).IsValid);
+        Assert.Equal(valid, new SetPackageActiveRequestValidator().Validate(new SetPackageActiveRequest(reason)).IsValid);
+    }
 }
 
 public class RefundValidationTests

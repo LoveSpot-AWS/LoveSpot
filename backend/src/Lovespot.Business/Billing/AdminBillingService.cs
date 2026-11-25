@@ -13,7 +13,7 @@ public interface IAdminBillingService
     Task<IReadOnlyList<PackageDto>> ListPackagesAsync(CancellationToken ct);
     Task<PackageDto> CreatePackageAsync(CreatePackageRequest request, CancellationToken ct);
     Task<PackageDto> UpdatePackageAsync(int id, UpdatePackageRequest request, CancellationToken ct);
-    Task<PackageDto> SetPackageActiveAsync(int id, bool active, CancellationToken ct);
+    Task<PackageDto> SetPackageActiveAsync(int id, bool active, SetPackageActiveRequest request, CancellationToken ct);
     Task<PageResult<AdminPaymentDto>> ListPaymentsAsync(AdminPaymentsQuery query, CancellationToken ct);
     Task<AdminPaymentDto> ConfirmRefundAsync(Guid paymentId, RefundRequest request, CancellationToken ct);
 }
@@ -29,6 +29,7 @@ public sealed class AdminBillingService(
     TimeProvider clock,
     IValidator<CreatePackageRequest> createValidator,
     IValidator<UpdatePackageRequest> updateValidator,
+    IValidator<SetPackageActiveRequest> activeValidator,
     IValidator<AdminPaymentsQuery> paymentsValidator,
     IValidator<RefundRequest> refundValidator) : IAdminBillingService
 {
@@ -42,6 +43,8 @@ public sealed class AdminBillingService(
     public async Task<PackageDto> CreatePackageAsync(CreatePackageRequest request, CancellationToken ct)
     {
         await createValidator.ValidateAndThrowAsync(request, ct);
+        // BR-ADM-15: mọi thao tác gói bắt buộc lý do, ghi vào audit_logs.reason (đặt trước khi mở transaction).
+        auditScope.WithReason(request.Reason!.Trim());
         var package = new Package
         {
             Name = request.Name!.Trim(),
@@ -64,6 +67,8 @@ public sealed class AdminBillingService(
     public async Task<PackageDto> UpdatePackageAsync(int id, UpdatePackageRequest request, CancellationToken ct)
     {
         await updateValidator.ValidateAndThrowAsync(request, ct);
+        // BR-ADM-15, UC-AI-06: mỗi lần sửa gói bắt buộc lý do, ghi vào audit_logs.reason (đặt trước khi mở transaction).
+        auditScope.WithReason(request.Reason!.Trim());
         var package = await billing.GetPackageForUpdateAsync(id, ct) ?? throw PackageNotFound();
         var freeId = await FreePackageIdAsync(ct);
 
@@ -101,9 +106,14 @@ public sealed class AdminBillingService(
         return BillingMapper.ToDto(package, freeId);
     }
 
-    /// <summary>BR-AI-07: gói không bị xóa, chỉ ngừng bán. Người đang dùng giữ gói tới hết hạn. Gói Free không ngừng bán.</summary>
-    public async Task<PackageDto> SetPackageActiveAsync(int id, bool active, CancellationToken ct)
+    /// <summary>
+    /// BR-AI-07: gói không bị xóa, chỉ ngừng bán. Người đang dùng giữ gói tới hết hạn. Gói Free không ngừng bán. BR-ADM-15:
+    /// ngừng bán, bán lại bắt buộc lý do, ghi vào audit_logs.reason.
+    /// </summary>
+    public async Task<PackageDto> SetPackageActiveAsync(int id, bool active, SetPackageActiveRequest request, CancellationToken ct)
     {
+        await activeValidator.ValidateAndThrowAsync(request, ct);
+        auditScope.WithReason(request.Reason!.Trim());
         var package = await billing.GetPackageForUpdateAsync(id, ct) ?? throw PackageNotFound();
         var freeId = await FreePackageIdAsync(ct);
         if (package.Id == freeId && !active)

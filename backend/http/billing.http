@@ -20,7 +20,7 @@ POST {{baseUrl}}/api/admin/packages
 Authorization: Bearer {{admin.response.body.accessToken}}
 Content-Type: application/json
 
-{ "name": "Plus {{run}}", "price": 49000, "durationDays": 30, "aiQuota": 10 }
+{ "name": "Plus {{run}}", "price": 49000, "durationDays": 30, "aiQuota": 10, "reason": "Mở gói Plus" }
 
 ###
 # @name pro
@@ -28,7 +28,7 @@ POST {{baseUrl}}/api/admin/packages
 Authorization: Bearer {{admin.response.body.accessToken}}
 Content-Type: application/json
 
-{ "name": "Pro {{run}}", "price": 99000, "durationDays": 30, "aiQuota": 30 }
+{ "name": "Pro {{run}}", "price": 99000, "durationDays": 30, "aiQuota": 30, "reason": "Mở gói Pro" }
 
 ### Gói đang bán (Guest xem được); gói Free có purchasable = false
 GET {{baseUrl}}/api/packages
@@ -252,14 +252,17 @@ Authorization: Bearer {{member.response.body.accessToken}}
 GET {{baseUrl}}/api/admin/payments?status=refunded
 Authorization: Bearer {{admin.response.body.accessToken}}
 
-### ---------- Admin: ngừng bán, sửa số lượt AI (áp dụng ngay, BR-AI-10) ----------
+### ---------- Admin: ngừng bán, sửa gói (bắt buộc lý do, BR-ADM-15; số lượt AI tạm không áp dụng, BR-AI-10) ----------
 
 POST {{baseUrl}}/api/admin/packages/{{plus.response.body.id}}/deactivate
 Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "reason": "Tạm ngừng bán (BR-ADM-15)" }
 
 ###
 PATCH {{baseUrl}}/api/admin/packages/{{pro.response.body.id}}
 Authorization: Bearer {{admin.response.body.accessToken}}
 Content-Type: application/json
 
-{ "aiQuota": 50 }
+{ "price": 59000, "reason": "Điều chỉnh giá theo khảo sát (BR-ADM-15)" }

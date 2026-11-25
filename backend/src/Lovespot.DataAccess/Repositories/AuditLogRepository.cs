@@ -81,6 +81,9 @@ public interface IAuditLogRepository
     /// <summary>Dòng nhật ký gần nhất đã xóa bản ghi: xóa hẳn (delete), hoặc xóa mềm (deleted_at từ trống thành có giá trị).</summary>
     Task<AuditLogRow?> FindLatestRemovalAsync(string table, string recordId, CancellationToken ct);
 
+    /// <summary>Dòng nhật ký mới nhất của từng bản ghi trong <paramref name="table"/> (dùng cho bảng nhỏ như system_settings).</summary>
+    Task<IReadOnlyList<AuditLogRow>> ListLatestPerRecordAsync(string table, CancellationToken ct);
+
     /// <summary>Các bảng đang bật ghi nhật ký (có trigger audit_*).</summary>
     Task<IReadOnlyList<string>> ListAuditedTablesAsync(CancellationToken ct);
 
@@ -163,6 +166,11 @@ public sealed class AuditLogRepository(AppDbContext db) : IAuditLogRepository
         await ScalarAsync<long?>(
             "SELECT max(id) FROM audit_logs WHERE table_name = @t AND record_id = @r",
             [Text("t", table), Text("r", recordId)], ct) ?? 0;
+
+    public Task<IReadOnlyList<AuditLogRow>> ListLatestPerRecordAsync(string table, CancellationToken ct) =>
+        QueryLogsAsync(
+            $"SELECT DISTINCT ON (record_id) {Columns} FROM audit_logs WHERE table_name = @t ORDER BY record_id, id DESC",
+            [Text("t", table)], ct);
 
     public async Task<AuditLogRow?> FindLatestRemovalAsync(string table, string recordId, CancellationToken ct) =>
         (await QueryLogsAsync(

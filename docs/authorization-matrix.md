@@ -28,6 +28,8 @@ Kết luận rà soát (phần B3):
 - Ảnh quán (UC-PLC-10, BR-PLC-24, 23/11/2026): Staff, Admin quản lý ảnh mọi quán qua `/api/admin/places/{placeId}/images`; Shop
   chỉ quán của mình qua `/api/shop/place/images`, Business chặn Shop chưa duyệt (`PLC_SHOP_NOT_APPROVED`). `/api/dev/media` (kho ảnh giả)
   chỉ có ở Development.
+- Gói (BR-ADM-15, 25/11/2026): tạo, sửa, ngừng bán, bán lại (`/api/admin/packages`, `.../deactivate`, `.../activate`) đều có thân
+  request bắt buộc `reason`, ghi vào `audit_logs.reason`.
 - Xử phạt trực tiếp (BR-MOD-21, 24/11/2026): `POST /api/admin/users/{userId}/sanctions` chỉ Admin; Staff nhận 403
   `MOD_REPORT_REQUIRED` (trước cả bước kiểm dữ liệu) và chỉ xử phạt khi xử lý báo cáo hoặc cờ hệ thống
   (`POST /api/admin/reports/{id}/resolve`). Gỡ xử phạt bắt buộc loại gỡ `wrong_decision` hoặc `early_lift` (BR-MOD-07).

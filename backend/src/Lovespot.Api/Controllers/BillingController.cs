@@ -77,6 +77,7 @@ public sealed class AdminBillingController(IAdminBillingService admin) : Control
     [HttpGet("packages")]
     public Task<IReadOnlyList<PackageDto>> Packages(CancellationToken ct) => admin.ListPackagesAsync(ct);
 
+    /// <summary>Tạo gói, bắt buộc lý do (BR-ADM-15).</summary>
     [HttpPost("packages")]
     public Task<PackageDto> CreatePackage(CreatePackageRequest request, CancellationToken ct) =>
         admin.CreatePackageAsync(request, ct);
@@ -86,11 +87,15 @@ public sealed class AdminBillingController(IAdminBillingService admin) : Control
     public Task<PackageDto> UpdatePackage(int id, UpdatePackageRequest request, CancellationToken ct) =>
         admin.UpdatePackageAsync(id, request, ct);
 
+    /// <summary>Ngừng bán, bắt buộc lý do (BR-ADM-15).</summary>
     [HttpPost("packages/{id:int}/deactivate")]
-    public Task<PackageDto> Deactivate(int id, CancellationToken ct) => admin.SetPackageActiveAsync(id, false, ct);
+    public Task<PackageDto> Deactivate(int id, SetPackageActiveRequest request, CancellationToken ct) =>
+        admin.SetPackageActiveAsync(id, false, request, ct);
 
+    /// <summary>Bán lại, bắt buộc lý do (BR-ADM-15).</summary>
     [HttpPost("packages/{id:int}/activate")]
-    public Task<PackageDto> Activate(int id, CancellationToken ct) => admin.SetPackageActiveAsync(id, true, ct);
+    public Task<PackageDto> Activate(int id, SetPackageActiveRequest request, CancellationToken ct) =>
+        admin.SetPackageActiveAsync(id, true, request, ct);
 
     [HttpGet("payments")]
     public Task<PageResult<AdminPaymentDto>> Payments([FromQuery] AdminPaymentsQuery query, CancellationToken ct) =>

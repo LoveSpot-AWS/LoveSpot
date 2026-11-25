@@ -83,3 +83,9 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .section-gap { margin-top: 32px; }
 .card-inline table { margin-top: 8px; }
 .badge, td button { white-space: nowrap; }
+
+/* Duyệt Shop, Gói và tham số (UC-PLC-07, UC-AI-06) */
+.notice { background: #fff7ed; border: 1px solid #fdba74; border-radius: 8px; padding: 10px 14px; }
+.setting-form { display: flex; flex-direction: column; gap: 10px; }
+.section-top { margin-top: 12px; }
+code { font-size: 13px; background: var(--bg); padding: 1px 4px; border-radius: 4px; }
