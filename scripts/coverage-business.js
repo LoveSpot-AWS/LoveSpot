@@ -27,6 +27,8 @@ for (const report of reports) {
   const xml = fs.readFileSync(report, "utf8");
   for (const cls of xml.matchAll(/<class [^>]*filename="([^"]+)"[^>]*>([\s\S]*?)<\/class>/g)) {
     const file = cls[1].replace(/\\/g, "/");
+    // Code sinh tự động khi build (thư mục obj/, ví dụ source generator của Regex) không phải code nghiệp vụ.
+    if (file.split("/").includes("obj")) continue;
     if (!files.has(file)) files.set(file, new Map());
     const lines = files.get(file);
     for (const l of cls[2].matchAll(/<line number="(\d+)" hits="(\d+)" branch="(True|False)"(?: condition-coverage="[\d.]+% \((\d+)\/(\d+)\)")?/g)) {
@@ -83,5 +85,16 @@ md += `\n## 15 file còn nhiều dòng chưa phủ nhất\n\n| File | Dòng chư
 for (const f of perFile.sort((a, b) => (b.lines - b.linesHit) - (a.lines - a.linesHit)).slice(0, 15)) {
   md += `| \`${f.file}\` | ${f.lines - f.linesHit} | ${pct(f.linesHit, f.lines)} | ${pct(f.branchesHit, f.branches)} |\n`;
 }
+
+// Nhóm use case (SRS) mà mỗi module phục vụ; bảng đầy đủ theo use case ở docs/fe-coverage.md.
+const useCases = {
+  Accounts: "UC-ACC", Relationships: "UC-MAT", Messaging: "UC-MSG", Places: "UC-PLC", Social: "UC-SOC",
+  AiPlans: "UC-AI-01..03", Billing: "UC-AI-04..07 (đang tắt bán gói, BR-AI-18)", Bookings: "UC-BKG",
+  Moderation: "UC-MOD", Admin: "UC-ADM, tham số vận hành (BR-ADM-12)", Notifications: "thông báo (mọi nhóm)",
+  Jobs: "việc định kỳ (UC-AI-07, UC-BKG-06, UC-MOD-08)",
+};
+md += "\n## Module và nhóm use case\n\nĐối chiếu từng use case với backend, giao diện, test: `docs/fe-coverage.md`.\n\n"
+  + "| Module | Nhóm use case |\n| --- | --- |\n";
+for (const [m, uc] of Object.entries(useCases)) md += `| ${m} | ${uc} |\n`;
 
 process.stdout.write(md);
