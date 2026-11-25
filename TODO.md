@@ -41,8 +41,7 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
   - [x] PR 2 `feature/admin-shop-params`: Duyệt Shop (UC-PLC-07), Gói và tham số (UC-AI-06, gồm `ai.rate_limit_per_minute` và
     `moderation.violation_window_months`). Ẩn ô `aiQuota` trên màn Gói, giữ cột (BR-AI-10); sửa gói bắt buộc lý do (BR-ADM-15);
     `GET /api/admin/settings` trả thêm người sửa, lý do lần sửa gần nhất, miền giá trị.
-  - [ ] Chờ chủ dự án: tạo gói, ngừng bán, bán lại có bắt buộc lý do như sửa gói không (BR-ADM-15 chỉ nói "chỉnh tham số vận
-    hành", UC-AI-06 nói "sửa gói").
+  - [x] Mọi thao tác gói (tạo, sửa, ngừng bán, bán lại) bắt buộc lý do (BR-ADM-15, UC-AI-06 cập nhật 25/11/2026).
   - [ ] PR 3 `feature/admin-accounts-stats-audit`: Tài khoản và Staff (UC-ADM-01), Thống kê (UC-ADM-02), Nhật ký và khôi phục
     (UC-ADM-03, UC-ADM-04). Thống kê tách số lần gọi AI thành công và số lần trả gợi ý dự phòng (BR-ADM-14); màn Tài khoản có nút
     Admin xử phạt trực tiếp (BR-MOD-21, API `POST /api/admin/users/{id}/sanctions` đã chỉ cho Admin).

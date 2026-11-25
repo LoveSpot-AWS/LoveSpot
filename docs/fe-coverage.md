@@ -21,13 +21,13 @@ không cần màn hình nên không đếm.
 | Nhóm | Có | Một phần | Chưa có | Ghi chú |
 | --- | --- | --- | --- | --- |
 | UC-ACC (7) | 2 | 2 | 3 | Thiếu rút đồng ý, tự khóa, xóa tài khoản |
-| UC-PLC (9) | 2 | 1 | 6 | Phía Shop và phía duyệt chưa có gì |
-| UC-AI (7, không tính UC-AI-07 định kỳ) | 1 | 2 | 4 | Quản lý plan có; AI gợi ý, tạo plan một phần; gói, chat AI chưa |
+| UC-PLC (9) | 3 | 1 | 5 | Duyệt Shop có ở web quản trị (25/11/2026); phía Shop, duyệt quán đề xuất chưa có |
+| UC-AI (7, không tính UC-AI-07 định kỳ) | 2 | 2 | 3 | Quản lý plan có; cấu hình gói có ở web quản trị; AI gợi ý, tạo plan một phần; mua gói, chat AI chưa |
 | UC-SOC (11) | 0 | 0 | 11 | Chưa có bảng tin; chỉ hiện review trong chi tiết quán |
 | UC-MAT (12) | 0 | 0 | 12 | Chưa có ghép đôi, Couple, kết nối, follow, chặn, tìm người |
 | UC-MSG (4) | 0 | 0 | 4 | Chưa có nhắn tin, chưa nối SignalR |
 | UC-BKG (5, không tính UC-BKG-06 định kỳ) | 0 | 0 | 5 | Chưa có đặt chỗ |
-| UC-MOD (7, không tính UC-MOD-08 định kỳ) | 1 | 0 | 6 | Có màn hình giới hạn và kháng nghị; chưa có báo cáo, phía Staff |
+| UC-MOD (7, không tính UC-MOD-08 định kỳ) | 6 | 0 | 1 | Màn hình giới hạn, kháng nghị; phía Staff, Admin có ở web quản trị (24/11/2026); người dùng gửi báo cáo chưa có |
 | UC-ADM (4) | 0 | 0 | 4 | `admin/` mới có khung menu và danh sách địa điểm; chưa deploy |
 | **Tổng (66)** | **6** | **5** | **55** | |
 
@@ -141,16 +141,16 @@ Hiện trạng: React Router, menu theo vai trò (`app/navigation.ts`), đăng n
 
 | UC | Tên | Vai trò | Trạng thái | Route | Còn thiếu |
 | --- | --- | --- | --- | --- | --- |
-| UC-MOD-02 | Xử lý báo cáo | Staff | Chưa có | `/reports` | `GET /api/admin/reports`, `.../resolve`, `.../reject` (kèm số lần vi phạm, 5 tin trước, 5 tin sau) |
-| UC-MOD-03 | Cảnh cáo, khóa có thời hạn | Staff | Chưa có | `/reports` | `POST /api/admin/users/{id}/sanctions` |
-| UC-MOD-04 | Ban vĩnh viễn | Admin | Chưa có | `/reports` | Như trên, `type = ban` |
-| UC-MOD-05 | Gỡ xử phạt | Staff, Admin | Chưa có | `/reports` | `POST /api/admin/sanctions/{id}/lift` |
-| UC-MOD-07 | Xử lý kháng nghị | Staff, Admin | Chưa có | `/appeals` | `GET /api/admin/appeals`, `.../accept`, `.../reject` |
+| UC-MOD-02 | Xử lý báo cáo | Staff | Có | `/reports` | `GET /api/admin/reports`, `.../resolve`, `.../reject` (kèm số lần vi phạm, 5 tin trước, 5 tin sau) |
+| UC-MOD-03 | Cảnh cáo, khóa có thời hạn | Staff | Có | `/reports` | `POST /api/admin/users/{id}/sanctions` |
+| UC-MOD-04 | Ban vĩnh viễn | Admin | Có | `/reports` | Như trên, `type = ban` |
+| UC-MOD-05 | Gỡ xử phạt | Staff, Admin | Có | `/reports` | `POST /api/admin/sanctions/{id}/lift` |
+| UC-MOD-07 | Xử lý kháng nghị | Staff, Admin | Có | `/appeals` | `GET /api/admin/appeals`, `.../accept`, `.../reject` |
 | UC-PLC-05 | Duyệt địa điểm đề xuất | Staff | Chưa có | `/places` | `GET /api/admin/place-proposals`, `.../approve`, `.../reject` |
 | (Staff sửa, ẩn địa điểm) | Quản lý địa điểm | Staff | Một phần | `/places` | Đã có danh sách, tìm kiếm; thiếu sửa, ẩn (`GET`, `PATCH /api/admin/places/{id}`) |
-| UC-PLC-07 | Duyệt Shop | Admin | Chưa có | `/shops` | `GET /api/admin/shops`, `.../approve`, `.../reject` |
+| UC-PLC-07 | Duyệt Shop | Admin | Có | `/shops` | `GET /api/admin/shops`, `.../approve`, `.../reject` (từ chối bắt buộc lý do) |
 | UC-PLC-09 | Nạp dữ liệu địa điểm | Admin | Chưa có | – | Hiện chạy bằng công cụ dòng lệnh (`Lovespot.Tools`); chưa có mục menu |
-| UC-AI-06 | Cấu hình gói | Admin | Chưa có | `/packages` | `/api/admin/packages`; tham số vận hành `GET`, `PUT /api/admin/settings` (bắt buộc lý do) |
+| UC-AI-06 | Cấu hình gói | Admin | Có | `/packages` | `/api/admin/packages` (tạo, sửa, ngừng bán, bán lại đều bắt buộc lý do; ẩn ô lượt AI); tham số vận hành `GET`, `PUT /api/admin/settings` (bắt buộc lý do) |
 | (loại lỗi, reaction) | Danh mục loại lỗi, loại reaction | Admin | Chưa có | – | `/api/admin/violation-types`, `/api/admin/reaction-types`; chưa có mục menu |
 | UC-ADM-01 | Quản lý tài khoản và Staff | Admin | Chưa có | `/users` | `GET /api/admin/users`, `POST /api/admin/staff`, vô hiệu, mở lại |
 | UC-ADM-02 | Xem thống kê | Admin | Chưa có | `/stats` | `GET /api/admin/stats/overview`, `/series` |
