@@ -37,7 +37,8 @@ public sealed record AuditLogDto(
     long? RestoredFromLogId,
     string? Reason,
     DateTime CreatedAt,
-    IReadOnlyList<string> ChangedColumns);
+    IReadOnlyList<string> ChangedColumns,
+    string? ActorName);
 
 /// <param name="NotRestorableReason">Null khi khôi phục được.</param>
 public sealed record AuditLogDetailDto(
@@ -54,7 +55,8 @@ public sealed record AuditLogDetailDto(
     string? Reason,
     DateTime CreatedAt,
     bool Restorable,
-    string? NotRestorableReason);
+    string? NotRestorableReason,
+    string? ActorName);
 
 public sealed record AuditTableDto(string Table, bool Restorable, string? NotRestorableReason);
 
@@ -109,6 +111,7 @@ public interface IAuditLogService
 /// </summary>
 public sealed class AuditLogService(
     IAuditLogRepository logs,
+    IUserRepository users,
     RestorePlanner planner,
     IExclusiveLock locks,
     IAuditActorScope auditActor,
@@ -124,9 +127,11 @@ public sealed class AuditLogService(
         var rows = await logs.ListAsync(
             new AuditLogFilter(query.Table, query.RecordId, query.ActorType, query.ActorId, query.Action, query.From, query.To),
             query.Cursor is null ? null : long.Parse(query.Cursor), query.PageSize + 1, ct);
-        var items = rows.Take(query.PageSize).Select(r => new AuditLogDto(
+        var shown = rows.Take(query.PageSize).ToList();
+        var names = await ActorNamesAsync(shown, ct);
+        var items = shown.Select(r => new AuditLogDto(
             r.Id, r.TableName, r.RecordId, r.Action, r.ActorType, r.ActorId, r.RestoredFromLogId, r.Reason, r.CreatedAt,
-            ChangedColumns(r))).ToList();
+            ChangedColumns(r), r.ActorId is { } a ? names.GetValueOrDefault(a) : null)).ToList();
         return new CursorPage<AuditLogDto>(items, rows.Count > query.PageSize ? items[^1].Id.ToString() : null);
     }
 
@@ -136,7 +141,15 @@ public sealed class AuditLogService(
         var why = RestoreCatalog.WhyNotRestorable(r.TableName, r.Action, r.OldData is not null);
         return new AuditLogDetailDto(
             r.Id, r.TableName, r.RecordId, r.Action, Parse(r.OldData), Parse(r.NewData), ChangedColumns(r),
-            r.ActorType, r.ActorId, r.RestoredFromLogId, r.Reason, r.CreatedAt, why is null, why);
+            r.ActorType, r.ActorId, r.RestoredFromLogId, r.Reason, r.CreatedAt, why is null, why,
+            r.ActorId is { } a ? (await ActorNamesAsync([r], ct)).GetValueOrDefault(a) : null);
+    }
+
+    /// <summary>Họ tên người thực hiện (tài khoản đã xóa thì vẫn có dòng users đã ẩn danh; không còn thì null).</summary>
+    private async Task<Dictionary<Guid, string>> ActorNamesAsync(IReadOnlyList<AuditLogRow> rows, CancellationToken ct)
+    {
+        var ids = rows.Where(r => r.ActorId is not null).Select(r => r.ActorId!.Value).Distinct().ToList();
+        return ids.Count == 0 ? [] : (await users.GetManyAsync(ids, ct)).ToDictionary(u => u.Id, u => u.FullName);
     }
 
     public async Task<IReadOnlyList<AuditTableDto>> ListTablesAsync(CancellationToken ct) =>
