@@ -21,14 +21,14 @@ Không đếm việc định kỳ (UC-AI-07, UC-BKG-06, UC-MOD-08: backend có, 
 | UC-ACC | 7 | 7 | 2 | 2 | 3 | – |
 | UC-MAT | 12 | 12 | 0 | 0 | 12 | – |
 | UC-MSG | 4 | 4 | 0 | 0 | 4 | – |
-| UC-PLC | 10 | 8 (UC-PLC-02 dùng link bản đồ) | 3 | 2 | 4 | UC-PLC-09 (nạp bằng script, BR-PLC-17) |
+| UC-PLC | 10 | 8 (UC-PLC-02 dùng link bản đồ) | 4 | 2 | 3 | UC-PLC-09 (nạp bằng script, BR-PLC-17) |
 | UC-SOC | 11 | 11 | 0 | 0 | 11 | – |
 | UC-AI (không tính UC-AI-07) | 7 | 6 | 2 | 2 | 1 | UC-AI-04, UC-AI-05 (BR-AI-18) |
 | UC-LOV | 1 | – (chạy trên trình duyệt) | 1 | 0 | 0 | – |
 | UC-BKG (không tính UC-BKG-06) | 5 | 5 | 0 | 0 | 5 | – |
 | UC-MOD (không tính UC-MOD-08) | 7 | 7 | 6 | 0 | 1 | – |
 | UC-ADM | 4 | 4 | 4 | 0 | 0 | – |
-| **Tổng** | **68** | **64** | **18** | **6** | **41** | **3** |
+| **Tổng** | **68** | **64** | **19** | **6** | **40** | **3** |
 
 Backend thiếu: UC-AI-08 (trợ lý chat AI, code ở nhánh `feature/ai-chat` cũ), UC-PLC-09 (không có API; nạp bằng `Lovespot.Tools`,
 BR-PLC-17), ảnh bài tải lên kho riêng (BR-SOC-16), ẩn địa điểm của Shop đã chặn (BR-MAT-24). Mọi use case còn lại đã có API và
@@ -36,7 +36,7 @@ integration test; phần thiếu chủ yếu là giao diện web người dùng.
 
 ## Phần của Staff
 
-Staff đăng nhập `/admin` thấy đúng 3 mục: **Báo cáo, xử phạt**, **Kháng nghị**, **Địa điểm** (mục chỉ Admin bị ẩn, gõ thẳng đường dẫn
+Staff đăng nhập `/admin` thấy đúng 4 mục: **Báo cáo, xử phạt**, **Kháng nghị**, **Địa điểm**, **Địa điểm đề xuất** (mục chỉ Admin bị ẩn, gõ thẳng đường dẫn
 thì về trang chủ; API trả 403; e2e `admin-shop-params`, `admin-accounts-stats-audit` kiểm). Đối chiếu việc BR giao cho Staff:
 
 | Việc của Staff | Quy tắc | Backend | Giao diện `/admin` | Test |
@@ -46,11 +46,11 @@ thì về trang chủ; API trả 403; e2e `admin-shop-params`, `admin-accounts-s
 | Gỡ xử phạt (Xử sai, Gỡ sớm) | UC-MOD-05, BR-MOD-07 | Có | Có (`/reports`, lịch sử xử phạt) | như trên |
 | Xử lý kháng nghị khóa có thời hạn | UC-MOD-07, BR-MOD-10 | Có | Có (`/appeals`) | như trên |
 | Quản lý ảnh quán | UC-PLC-10, BR-PLC-24 | Có | Có (`/places`) | `PlaceImageTests`; e2e `admin-images` |
-| **Duyệt địa điểm đề xuất** | UC-PLC-05, BR-PLC-02, 10 | Có (`/api/admin/place-proposals`) | **Thiếu** | `PlaceTests` |
-| **Sửa, ẩn, hiện địa điểm** | BR-PLC-15, 16 | Có (`GET`, `PATCH /api/admin/places/{id}`) | **Thiếu** (`/places` chỉ có tìm và ảnh) | `PlaceTests`, `PlaceImageTests` |
+| Duyệt địa điểm đề xuất | UC-PLC-05, BR-PLC-02, 10 | Có (`/api/admin/place-proposals`, có tên người đề xuất) | Có (`/proposals`) | `AdminStaffPlacesTests`, `PlaceTests`; e2e `admin-staff-places` |
+| Sửa, ẩn, hiện địa điểm | BR-PLC-15, 16 | Có (`GET`, `PATCH /api/admin/places/{id}`) | Có (`/places`: lọc trạng thái, Sửa) | `AdminStaffPlacesTests`; e2e `admin-staff-places` |
 | Xem số lần không đến, Shop hủy đơn khi xử lý | BR-BKG-11, 16, BR-MOD-17 | Có | Có (chi tiết báo cáo) | `ModerationRuleTests` |
 
-Kết luận: Staff còn thiếu **2 màn** ở mục Địa điểm; backend đã đủ. Phần Admin còn thiếu giao diện: danh mục loại reaction
+Kết luận (sau PR 4): Staff làm được hết việc BR giao trên `/admin`. Phần Admin còn thiếu giao diện: danh mục loại reaction
 (BR-SOC-03, API `/api/admin/reaction-types` có). Danh mục địa điểm, tag địa điểm, sở thích chưa có API quản trị (TODO).
 
 ## Bỏ qua theo BR (không làm)
@@ -114,12 +114,12 @@ Kết luận: Staff còn thiếu **2 màn** ở mục Địa điểm; backend đ
 | UC-PLC-02 Chỉ đường | Guest | – (link Google Maps) | Một phần | e2e `places` | SRS ghi Map Service trả lộ trình; nhà cung cấp chưa chọn |
 | UC-PLC-03 Lưu địa điểm | Member | Có | Có (nút lưu; tab Yêu thích ở `#profile`) | `PlaceTests`; e2e `places` | |
 | UC-PLC-04 Đề xuất địa điểm | Member, Shop | Có (`/api/place-proposals`, không kèm ảnh) | Thiếu | `PlaceTests`, `PlaceImageTests` | |
-| UC-PLC-05 Duyệt địa điểm đề xuất | Staff | Có | **Thiếu** (Staff) | `PlaceTests` | |
+| UC-PLC-05 Duyệt địa điểm đề xuất | Staff | Có | Có (`/admin/proposals`) | `AdminStaffPlacesTests`, `PlaceTests`; e2e `admin-staff-places` | |
 | UC-PLC-06 Đăng ký nhận quản lý địa điểm | Shop | Có (`/api/shop/account`, `/registration`) | Thiếu | `PlaceTests`, `AdminShopParamsTests` | |
 | UC-PLC-07 Duyệt Shop | Admin | Có | Có (`/admin/shops`) | `AdminShopParamsTests`, `PlaceTests`; e2e `admin-shop-params` | |
 | UC-PLC-08 Cấu hình cọc | Shop | Có (`PUT /api/shop/deposit`) | Thiếu | `BookingTests` | |
 | UC-PLC-09 Nạp dữ liệu địa điểm | Admin | – (script `Lovespot.Tools`) | – | `ScrapedPlaceImportTests`, `PlaceImportProviderPolicyTests` | Bỏ qua (BR-PLC-17) |
-| UC-PLC-10 Quản lý ảnh quán | Staff, Admin, Shop | Có | Một phần (Staff, Admin có ở `/admin/places`; Shop chưa có màn trên web) | `PlaceImageTests`; e2e `admin-images` | Staff sửa, ẩn địa điểm (BR-PLC-15, 16): backend có, giao diện **thiếu** |
+| UC-PLC-10 Quản lý ảnh quán | Staff, Admin, Shop | Có | Một phần (Staff, Admin có ở `/admin/places`; Shop chưa có màn trên web) | `PlaceImageTests`; e2e `admin-images` | Staff sửa, ẩn địa điểm (BR-PLC-15, 16): có ở `/admin/places` |
 
 ### UC-SOC – Mạng xã hội
 

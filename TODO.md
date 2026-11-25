@@ -46,7 +46,13 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
     Thống kê (UC-ADM-02: tách AI thành công, dự phòng theo `fallback_reason`, lỗi; chỉ số theo ngày `ai_success`, `ai_fallback`;
     đọc từ `ai_requests.response` jsonb, không thêm cột), Nhật ký và khôi phục (UC-ADM-03, UC-ADM-04; nhật ký có tên người thực
     hiện).
-  - [ ] Duyệt quán đề xuất (UC-PLC-05) trên web quản trị: API đã có, màn Địa điểm mới có quản lý ảnh.
+  - [x] PR 4 `feature/admin-staff-places`: Địa điểm đề xuất (UC-PLC-05, hàng đợi có tên người đề xuất); sửa, ẩn, hiện địa điểm
+    (BR-PLC-15, BR-PLC-16). Staff làm được hết việc BR giao trên `/admin`.
+- [ ] Các PR tiếp theo (khảo sát 25/11/2026, `docs/fe-coverage.md`), mỗi PR một nhánh mới từ `main` sau khi PR trước merge:
+  5 danh mục loại reaction (Admin, BR-SOC-03); 6 trợ lý chat AI (UC-AI-08, mang code từ `feature/ai-chat` sang, khớp BR-AI-02,
+  fallback, `OPENROUTER_*`); 7 `#account` (UC-ACC-04..07, BR-ACC-17); 8 thông báo, báo cáo (UC-MOD-01); 9 ghép đôi; 10 nhắn tin;
+  11 Couple; 12 kết nối, follow, chặn, tìm người (kèm ẩn địa điểm của Shop đã chặn, BR-MAT-24); 13 bảng tin (kèm ảnh bài tải lên
+  kho riêng, BR-SOC-16, quyền IAM `posts/*`); 14 repost, lưu bài, nhắc tên; 15 đặt chỗ; 16 Shop thiết lập; 17 Shop vận hành.
 
 ## AI trong backend (module AiPlans)
 
