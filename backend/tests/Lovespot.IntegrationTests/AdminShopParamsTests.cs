@@ -84,8 +84,8 @@ public sealed class AdminShopParamsTests(ApiFixture fixture)
     }
 
     /// <summary>
-    /// UC-AI-06, BR-AI-07, BR-ADM-15: chỉ Admin cấu hình gói; sửa gói bắt buộc lý do, lý do ghi vào nhật ký; số lượt AI không gửi
-    /// thì giữ nguyên (BR-AI-10, ô bị ẩn); ngừng bán không xóa gói, mở bán lại được.
+    /// UC-AI-06, BR-AI-07, BR-ADM-15: chỉ Admin cấu hình gói; tạo, sửa, ngừng bán, bán lại đều bắt buộc lý do, lý do ghi vào
+    /// nhật ký; số lượt AI không gửi thì giữ nguyên (BR-AI-10, ô bị ẩn); ngừng bán không xóa gói, bán lại được.
     /// </summary>
     [Fact]
     public async Task UC_AI_06_admin_edits_packages_with_reason_and_never_deletes()
@@ -95,8 +95,15 @@ public sealed class AdminShopParamsTests(ApiFixture fixture)
         var name = $"Gói {ApiClient.Run("pkg")}";
 
         (await _api.Get("/api/admin/packages", staff.Token)).Fails(403);
-        (await _api.Post("/api/admin/packages", staff.Token, new { name, price = 49000, durationDays = 30, aiQuota = 0 })).Fails(403);
-        var id = (await _api.Post("/api/admin/packages", admin.Token, new { name, price = 49000, durationDays = 30, aiQuota = 7 })).Ok().Id;
+        (await _api.Post("/api/admin/packages", staff.Token, new { name, price = 49000, durationDays = 30, aiQuota = 0, reason = "x" })).Fails(403);
+        (await _api.Post("/api/admin/packages", admin.Token, new { name, price = 49000, durationDays = 30, aiQuota = 7 }))
+            .Fails(400, "VALIDATION_FAILED");
+        (await _api.Post("/api/admin/packages", admin.Token, new { name, price = 49000, durationDays = 30, aiQuota = 7, reason = "  " }))
+            .Fails(400, "VALIDATION_FAILED");
+        Assert.Equal(0, await ApiClient.Count("select count(*) from packages where name = @n", ("n", name)));
+        var id = (await _api.Post("/api/admin/packages", admin.Token,
+            new { name, price = 49000, durationDays = 30, aiQuota = 7, reason = "Mở gói tháng" })).Ok().Id;
+        Assert.Equal(1, await AuditReasons(id, "insert", "Mở gói tháng"));
 
         (await _api.Patch($"/api/admin/packages/{id}", staff.Token, new { price = 59000, reason = "x" })).Fails(403);
         (await _api.Patch($"/api/admin/packages/{id}", admin.Token, new { price = 59000 })).Fails(400, "VALIDATION_FAILED");
@@ -112,13 +119,31 @@ public sealed class AdminShopParamsTests(ApiFixture fixture)
             """,
             ("id", id), ("admin", admin.Id)));
 
-        (await _api.Post($"/api/admin/packages/{id}/deactivate", admin.Token)).Ok();
+        // Ngừng bán, bán lại: thiếu lý do thì 400 và gói không đổi.
+        (await _api.Post($"/api/admin/packages/{id}/deactivate", staff.Token, new { reason = "x" })).Fails(403);
+        (await _api.Post($"/api/admin/packages/{id}/deactivate", admin.Token, new { })).Fails(400, "VALIDATION_FAILED");
+        (await _api.Post($"/api/admin/packages/{id}/deactivate", admin.Token, new { reason = " " })).Fails(400, "VALIDATION_FAILED");
+        Assert.True(await IsActive(id));
+        (await _api.Post($"/api/admin/packages/{id}/deactivate", admin.Token, new { reason = "Tạm dừng bán để khảo sát" })).Ok();
         var listed = (await _api.Get("/api/admin/packages", admin.Token)).Ok().Body.EnumerateArray()
             .Single(p => p.GetProperty("id").GetInt32().ToString() == id);
         Assert.False(listed.GetProperty("isActive").GetBoolean());
-        (await _api.Post($"/api/admin/packages/{id}/activate", admin.Token)).Ok();
+        Assert.Equal(1, await AuditReasons(id, "update", "Tạm dừng bán để khảo sát"));
+
+        (await _api.Post($"/api/admin/packages/{id}/activate", admin.Token, new { })).Fails(400, "VALIDATION_FAILED");
+        Assert.False(await IsActive(id));
+        (await _api.Post($"/api/admin/packages/{id}/activate", admin.Token, new { reason = "Bán lại sau khảo sát" })).Ok();
+        Assert.True(await IsActive(id));
+        Assert.Equal(1, await AuditReasons(id, "update", "Bán lại sau khảo sát"));
         Assert.Equal(1, await ApiClient.Count("select count(*) from packages where id = @id", ("id", int.Parse(id))));
     }
+
+    private static Task<int> AuditReasons(string packageId, string action, string reason) => ApiClient.Count(
+        "select count(*) from audit_logs where table_name = 'packages' and record_id = @id and action = @a and reason = @r",
+        ("id", packageId), ("a", action), ("r", reason));
+
+    private static async Task<bool> IsActive(string packageId) =>
+        await ApiFixture.ScalarAsync<bool>("select is_active from packages where id = @id", ("id", int.Parse(packageId)));
 
     /// <summary>
     /// BR-ADM-12, BR-ADM-15: danh sách tham số có ai.rate_limit_per_minute và moderation.violation_window_months, cho biết chỉnh
