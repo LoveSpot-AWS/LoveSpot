@@ -22,14 +22,16 @@ const EMPTY: Draft = { name: '', price: '0', durationDays: '', reason: '' }
 const money = new Intl.NumberFormat('vi-VN')
 
 /**
- * UC-AI-06 Gói và tham số (chỉ Admin). Gói: tạo, sửa (bắt buộc lý do, BR-ADM-15), ngừng bán hoặc bán lại; gói không bị xóa
- * (BR-AI-07). Ô số lượt AI bị ẩn khi BR-AI-10 tạm không áp dụng; dữ liệu vẫn giữ. Hiện rõ khi đang không bán gói (BR-AI-18).
+ * UC-AI-06 Gói và tham số (chỉ Admin). Gói: tạo, sửa, ngừng bán, bán lại, mọi thao tác đều bắt buộc lý do và được ghi nhật
+ * ký (BR-ADM-15); gói không bị xóa (BR-AI-07). Ô số lượt AI bị ẩn khi BR-AI-10 tạm không áp dụng; dữ liệu vẫn giữ. Hiện rõ khi đang không bán gói (BR-AI-18).
  */
 export function PackagesPage() {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<number | 'new' | null>(null)
   const [draft, setDraft] = useState<Draft>(EMPTY)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  const [toggling, setToggling] = useState<Package | null>(null)
+  const [toggleReason, setToggleReason] = useState('')
 
   const packages = useQuery({ queryKey: ['admin-packages'], queryFn: () => api<Package[]>('/api/admin/packages') })
   const settings = useQuery({ queryKey: ['admin-settings'], queryFn: () => api<Setting[]>('/api/admin/settings') })
@@ -51,7 +53,10 @@ export function PackagesPage() {
       }
       return editing === 'new'
         ? // BR-AI-10 tạm không áp dụng: gói mới không có số lượt AI (ô bị ẩn), cột vẫn giữ.
-          api<Package>('/api/admin/packages', { method: 'POST', body: JSON.stringify({ ...body, aiQuota: 0 }) })
+          api<Package>('/api/admin/packages', {
+            method: 'POST',
+            body: JSON.stringify({ ...body, aiQuota: 0, reason: draft.reason.trim() }),
+          })
         : api<Package>(`/api/admin/packages/${editing}`, {
             method: 'PATCH',
             body: JSON.stringify({ ...body, reason: draft.reason.trim() }),
@@ -62,8 +67,16 @@ export function PackagesPage() {
   })
 
   const toggle = useMutation({
-    mutationFn: (p: Package) => api<Package>(`/api/admin/packages/${p.id}/${p.isActive ? 'deactivate' : 'activate'}`, { method: 'POST' }),
-    onSuccess: (p) => done(p.isActive ? `Đã bán lại gói ${p.name}.` : `Đã ngừng bán gói ${p.name}.`)(),
+    mutationFn: (p: Package) =>
+      api<Package>(`/api/admin/packages/${p.id}/${p.isActive ? 'deactivate' : 'activate'}`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: toggleReason.trim() }),
+      }),
+    onSuccess: (p) => {
+      setToggling(null)
+      setToggleReason('')
+      done(p.isActive ? `Đã bán lại gói ${p.name}.` : `Đã ngừng bán gói ${p.name}.`)()
+    },
     onError: fail,
   })
 
@@ -96,14 +109,12 @@ export function PackagesPage() {
           />
         </label>
       </div>
-      {!isNew && (
-        <label className="field">
-          Lý do sửa (bắt buộc, ghi nhật ký)
-          <textarea value={draft.reason} onChange={(e) => setDraft({ ...draft, reason: e.target.value })} maxLength={1000} rows={2} />
-        </label>
-      )}
+      <label className="field">
+        {isNew ? 'Lý do tạo gói' : 'Lý do sửa'} (bắt buộc, ghi nhật ký)
+        <textarea value={draft.reason} onChange={(e) => setDraft({ ...draft, reason: e.target.value })} maxLength={1000} rows={2} />
+      </label>
       <div className="actions">
-        <button type="submit" className="primary" disabled={!draft.name.trim() || (!isNew && !draft.reason.trim()) || save.isPending}>
+        <button type="submit" className="primary" disabled={!draft.name.trim() || !draft.reason.trim() || save.isPending}>
           {isNew ? 'Tạo gói' : 'Lưu'}
         </button>
         <button type="button" onClick={() => setEditing(null)}>
@@ -177,10 +188,9 @@ export function PackagesPage() {
                         disabled={toggle.isPending || (p.isFree && p.isActive)}
                         title={p.isFree && p.isActive ? 'Gói Free gán cho người dùng mới, không ngừng bán được (BR-AI-03)' : undefined}
                         onClick={() => {
-                          if (!p.isActive || window.confirm(`Ngừng bán gói ${p.name}? Gói không bị xóa, bán lại được (BR-AI-07).`)) {
-                            setMessage(null)
-                            toggle.mutate(p)
-                          }
+                          setToggling(p)
+                          setToggleReason('')
+                          setMessage(null)
                         }}
                       >
                         {p.isActive ? 'Ngừng bán' : 'Bán lại'}
@@ -192,6 +202,33 @@ export function PackagesPage() {
             )}
           </tbody>
         </table>
+      )}
+      {toggling && (
+        <form
+          className="card-inline"
+          aria-label={toggling.isActive ? 'Ngừng bán gói' : 'Bán lại gói'}
+          onSubmit={(e) => {
+            e.preventDefault()
+            toggle.mutate(toggling)
+          }}
+        >
+          <h2>
+            {toggling.isActive ? 'Ngừng bán' : 'Bán lại'} gói {toggling.name}
+          </h2>
+          {toggling.isActive && <p className="muted small">Gói không bị xóa và bán lại được (BR-AI-07).</p>}
+          <label className="field">
+            Lý do (bắt buộc, ghi nhật ký)
+            <textarea value={toggleReason} onChange={(e) => setToggleReason(e.target.value)} maxLength={1000} rows={2} />
+          </label>
+          <div className="actions">
+            <button type="submit" className={toggling.isActive ? 'danger' : 'primary'} disabled={!toggleReason.trim() || toggle.isPending}>
+              Xác nhận {toggling.isActive ? 'ngừng bán' : 'bán lại'}
+            </button>
+            <button type="button" onClick={() => setToggling(null)}>
+              Hủy
+            </button>
+          </div>
+        </form>
       )}
       {isNew ? (
         <div className="card-inline">{form}</div>

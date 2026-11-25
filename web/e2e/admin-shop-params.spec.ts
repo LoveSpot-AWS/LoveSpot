@@ -103,7 +103,7 @@ test('Admin từ chối Shop (bắt buộc lý do), Shop nộp lại, Admin duy�
   await shot(page, '08-duyet-shop-da-duyet');
 });
 
-test('Admin tạo, sửa gói (bắt buộc lý do, không có ô lượt AI), ngừng bán và bán lại; sửa tham số', async ({ page, request }) => {
+test('Admin tạo, sửa, ngừng bán, bán lại gói (đều bắt buộc lý do, không có ô lượt AI); sửa tham số', async ({ page, request }) => {
   const name = `Gói E2E ${run}`;
   await devSignIn(page, 'dev-admin', 'admin@lovespot.local');
   await page.getByRole('link', { name: 'Gói và tham số' }).click();
@@ -120,6 +120,8 @@ test('Admin tạo, sửa gói (bắt buộc lý do, không có ô lượt AI), n
   await create.getByLabel('Tên gói').fill(name);
   await create.getByLabel(/^Giá/).fill('49000');
   await create.getByLabel(/^Thời hạn/).fill('30');
+  await expect(create.getByRole('button', { name: 'Tạo gói' })).toBeDisabled();
+  await create.getByLabel(/Lý do tạo gói/).fill('Mở gói tháng E2E');
   await create.getByRole('button', { name: 'Tạo gói' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Đã tạo gói.' })).toBeVisible();
   const row = page.getByTestId('package-row').filter({ hasText: name });
@@ -136,13 +138,22 @@ test('Admin tạo, sửa gói (bắt buộc lý do, không có ô lượt AI), n
   await expect(page.getByRole('status').filter({ hasText: 'Đã lưu gói.' })).toBeVisible();
   await expect(row).toContainText('59.000 đ');
 
-  page.once('dialog', (d) => void d.accept());
-  await row.getByRole('button', { name: `Ngừng bán gói ${name}` }).click();
+  // Ngừng bán, bán lại: bắt buộc lý do (BR-ADM-15).
+  async function toggle(action: 'Ngừng bán' | 'Bán lại', reason: string) {
+    await row.getByRole('button', { name: `${action} gói ${name}` }).click();
+    const form = page.getByRole('form', { name: `${action} gói` });
+    const submit = form.getByRole('button', { name: `Xác nhận ${action.toLowerCase()}` });
+    await expect(submit).toBeDisabled();
+    await form.getByLabel(/^Lý do/).fill(reason);
+    if (reason === 'Tạm dừng E2E') await shot(page, '09b-goi-ngung-ban');
+    await submit.click();
+    await expect(page.getByRole('status').filter({ hasText: `Đã ${action.toLowerCase()} gói ${name}.` })).toBeVisible();
+  }
+  await toggle('Ngừng bán', 'Tạm dừng E2E');
   await expect(row).toContainText('Ngừng bán');
-  await row.getByRole('button', { name: `Bán lại gói ${name}` }).click();
+  await toggle('Bán lại', 'Bán lại E2E');
   await expect(row).toContainText('Đang bán');
-  page.once('dialog', (d) => void d.accept());
-  await row.getByRole('button', { name: `Ngừng bán gói ${name}` }).click();
+  await toggle('Ngừng bán', 'Dọn gói thử E2E');
   await expect(row.getByRole('button', { name: `Bán lại gói ${name}` })).toBeVisible();
 
   // Tham số: kiểm miền giá trị, bắt buộc lý do, hiện lần sửa gần nhất (giữ nguyên giá trị 12 để không ảnh hưởng test khác).
