@@ -15,6 +15,11 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
 
 ## Triển khai
 
+- [ ] Staging qua CloudFront (`feature/staging-cloudfront`, `docs/deploy-staging.md` mục 14): code xong (CORS nhiều origin
+  `PUBLIC_ORIGINS`, Caddy tin `X-Forwarded-For` từ dải CloudFront `TRUSTED_PROXY_RANGES`, smoke test hai địa chỉ). Chủ dự án tự làm
+  phần AWS: distribution, CORS bucket ảnh, biến `.env.staging`, biến GitHub `STAGING_CLOUDFRONT_URL`. Dải IP CloudFront đổi theo thời
+  gian: cập nhật `TRUSTED_PROXY_RANGES` định kỳ (chưa tự động).
+
 - [ ] Mọi môi trường đã có cơ sở dữ liệu (Docker của từng người, AWS) chạy lại `backend/db/sql/001_audit_logs.sql`:
   hàm trigger đổi ngày 08/11/2026 để ghi `audit_logs.reason` (lý do hoàn tiền, BR-AI-13) và ngày 11/11/2026 để ghi
   `action = restore`, `restored_from_log_id` khi khôi phục từ nhật ký (BR-ADM-06). Local của máy dev đã chạy cả hai lần.
@@ -47,11 +52,6 @@ Việc đã quyết nhưng chưa làm, chờ một giai đoạn hoặc module kh
     đọc từ `ai_requests.response` jsonb, không thêm cột), Nhật ký và khôi phục (UC-ADM-03, UC-ADM-04; nhật ký có tên người thực
     hiện).
   - [ ] Duyệt quán đề xuất (UC-PLC-05) trên web quản trị: API đã có, màn Địa điểm mới có quản lý ảnh.
-
-- [ ] Staging qua CloudFront (`feature/staging-cloudfront`, `docs/deploy-staging.md` mục 14): code xong (CORS nhiều origin
-  `PUBLIC_ORIGINS`, Caddy tin `X-Forwarded-For` từ dải CloudFront `TRUSTED_PROXY_RANGES`, smoke test hai địa chỉ). Chủ dự án tự làm
-  phần AWS: distribution, CORS bucket ảnh, biến `.env.staging`, biến GitHub `STAGING_CLOUDFRONT_URL`. Dải IP CloudFront đổi theo thời
-  gian: cập nhật `TRUSTED_PROXY_RANGES` định kỳ (chưa tự động).
 
 ## AI trong backend (module AiPlans)
 
